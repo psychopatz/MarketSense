@@ -36,5 +36,17 @@
     "UI_MarketSenseCatalog_DescriptionOrigin": "Pinagmulan",
     "UI_MarketSenseCatalog_Ready": "HANDA",
     "UI_MarketSenseCatalog_NotEligible": "HINDI KUWALIPIKADO",
-    "UI_MarketSenseCatalog_YieldLabel": "Output"
+    "UI_MarketSenseCatalog_YieldLabel": "Output",
+    "UI_MarketSenseStudio_Title": "MarketSense Economy Studio",
+    "UI_MarketSenseStudio_ToolTitle": "Economy Studio at mga Preset",
+    "UI_MarketSenseStudio_ToolDescription": "Ayusin ang presyo, kategorya, bihira, mod, override, whitelist/blacklist, at ibahagi ang preset.",
+    "UI_MarketSenseStudio_HubTitle": "Ekonomiya",
+    "UI_MarketSenseStudio_HubTooltip": "Buksan ang MarketSense Economy Studio (ayusin ang presyo, override at preset)",
+    "UI_MarketSenseStudio_OpenButton": "BUKSAN ANG ECONOMY STUDIO...",
+    "UI_MarketSenseStudio_OpenButtonTooltip": "Ayusin ang kategorya, subkategorya, bihira, mod, item override, whitelist/blacklist, at mag-import/export ng preset.",
+    "UI_MarketSenseStudio_SandboxSummaryDefault": "Aktibong Polisiya: Default (gamit ang Sandbox slider sa itaas)",
+    "UI_MarketSenseStudio_ResetDraft": "I-reset sa Default",
+    "UI_MarketSenseStudio_StageWorld": "Ihanda para sa Bagong Mundo",
+    "UI_MarketSenseStudio_ApplyWorld": "Ilapat sa Mundo",
+    "UI_MarketSenseStudio_ReadOnly": "Tingin Lamang (Admin)"
 }

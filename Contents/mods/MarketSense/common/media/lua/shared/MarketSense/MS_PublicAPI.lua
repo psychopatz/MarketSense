@@ -2,6 +2,9 @@ require "MarketSense/MS_Debug"
 require "MarketSense/MS_ItemsRegistry"
 require "MarketSense/MS_RuntimeRules"
 require "MarketSense/Pricing/MS_MarketModifiers"
+local PolicySchema = require "MarketSense/Policy/MS_PolicySchema"
+local PolicyStore = require "MarketSense/Policy/MS_PolicyStore"
+local PolicyEngine = require "MarketSense/Policy/MS_PolicyEngine"
 
 MarketSense = MarketSense or {}
 
@@ -299,6 +302,10 @@ local function stopRequestQueue()
 end
 
 function API.RefreshSandboxPolicy()
+    if PolicyEngine and type(PolicyEngine.ApplyPolicy) == "function" then
+        PolicyEngine.ApplyPolicy(PolicyEngine.GetActivePolicy())
+        return true
+    end
     if MarketSense.Config and type(MarketSense.Config.applySandboxOptions) == "function" then
         MarketSense.Config.applySandboxOptions()
     end
@@ -315,9 +322,18 @@ function API.ResetSessionState()
     if MarketSense.ItemsRegistry and type(MarketSense.ItemsRegistry.cancelPendingRebuild) == "function" then
         MarketSense.ItemsRegistry.cancelPendingRebuild()
     end
+    if PolicyEngine and type(PolicyEngine.ResetPolicy) == "function" then
+        PolicyEngine.ResetPolicy({ skipCatalogRefresh = true })
+    end
     Cache.clear()
     if MarketSense.YieldResolver and type(MarketSense.YieldResolver.clear) == "function" then
         MarketSense.YieldResolver.clear()
+    end
+    if MarketSense.EconomyStudioWindow and MarketSense.EconomyStudioWindow.instance then
+        pcall(function()
+            MarketSense.EconomyStudioWindow.instance:close()
+        end)
+        MarketSense.EconomyStudioWindow.instance = nil
     end
     if MarketSense.ItemCatalogDebugWindow and MarketSense.ItemCatalogDebugWindow.instance then
         pcall(function()
@@ -454,6 +470,61 @@ end
 
 function API.GetRuntimeRules()
     return RuntimeRules and RuntimeRules.getRules and RuntimeRules.getRules() or {}
+end
+
+function API.GetPolicy()
+    return PolicyEngine.GetActivePolicy()
+end
+
+function API.GetPolicyRevision()
+    return PolicyEngine.GetRevision()
+end
+
+function API.GetPolicyFingerprint()
+    return PolicyEngine.GetFingerprint()
+end
+
+function API.ApplyPolicy(policy, options)
+    return PolicyEngine.ApplyPolicy(policy, options)
+end
+
+function API.ResetPolicy(options)
+    return PolicyEngine.ResetPolicy(options)
+end
+
+function API.ExportPolicyShareCode(policy)
+    return PolicySchema.EncodeShareCode(policy or PolicyEngine.GetActivePolicy())
+end
+
+function API.ImportPolicyShareCode(shareCode, applyNow)
+    local decoded, err, warnings = PolicySchema.DecodeShareCode(shareCode)
+    if not decoded then return nil, err end
+    if applyNow == true then
+        PolicyEngine.ApplyPolicy(decoded)
+    end
+    return decoded, nil, warnings
+end
+
+function API.PreviewPolicyForItem(fullType, draftPolicy)
+    local entry = getLiveCatalogEntry(fullType)
+    if not entry then return nil, "item_not_found" end
+    return PolicyEngine.PreviewEntry(entry, draftPolicy)
+end
+
+function API.SavePreset(name, policy)
+    return PolicyStore.SavePreset(name, policy or PolicyEngine.GetActivePolicy())
+end
+
+function API.LoadPreset(slugOrName)
+    return PolicyStore.LoadPreset(slugOrName)
+end
+
+function API.ListPresets()
+    return PolicyStore.ListPresets()
+end
+
+function API.DeletePreset(slugOrName)
+    return PolicyStore.DeletePreset(slugOrName)
 end
 
 -- Extension hooks for other mods. These affect lazy pricing immediately and

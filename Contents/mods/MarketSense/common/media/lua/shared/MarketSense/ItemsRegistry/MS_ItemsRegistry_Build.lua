@@ -327,6 +327,9 @@ function Build.buildLiveEntry(fullType, itemData, sourceOrigin, category, primar
             entry.primaryPrefix = finalized.primaryPrefix or entry.primaryPrefix
         end
     end
+    if MarketSense.PolicyEngine and type(MarketSense.PolicyEngine.IsEntryBlocked) == "function" then
+        entry.policyBlocked = MarketSense.PolicyEngine.IsEntryBlocked(entry) == true
+    end
     return entry
 end
 

@@ -216,8 +216,24 @@ function RuntimeRules.loadFromFile(force)
     return true
 end
 
+function RuntimeRules.setPolicyOverlay(rulesOverlay, itemOverrides, disabledMods)
+    RuntimeRules._policyRules = type(rulesOverlay) == "table" and rulesOverlay or nil
+    RuntimeRules._policyItems = type(itemOverrides) == "table" and itemOverrides or nil
+    RuntimeRules._policyDisabledMods = type(disabledMods) == "table" and disabledMods or nil
+    return true
+end
+
 function RuntimeRules.isWhitelisted(fullType)
     RuntimeRules.loadFromFile(false)
+    local pRules = RuntimeRules._policyRules
+    if pRules then
+        if pRules.whitelistSet and pRules.whitelistSet[fullType] == true then
+            return true
+        end
+        if matchesPatterns(fullType, pRules.whitelistPatterns) then
+            return true
+        end
+    end
     if matchesPatterns(fullType, RuntimeRules.whitelistPatterns) then
         return true
     end
@@ -228,6 +244,15 @@ function RuntimeRules.isBlacklisted(fullType)
     RuntimeRules.loadFromFile(false)
     if RuntimeRules.isWhitelisted(fullType) then
         return false
+    end
+    local pRules = RuntimeRules._policyRules
+    if pRules then
+        if pRules.blacklistSet and pRules.blacklistSet[fullType] == true then
+            return true
+        end
+        if matchesPatterns(fullType, pRules.blacklistPatterns) then
+            return true
+        end
     end
     if matchesPatterns(fullType, RuntimeRules.blacklistPatterns) then
         return true
@@ -241,6 +266,10 @@ end
 
 function RuntimeRules.getOverride(fullType)
     RuntimeRules.loadFromFile(false)
+    local pItems = RuntimeRules._policyItems
+    if pItems and type(pItems[fullType]) == "table" then
+        return pItems[fullType]
+    end
     return RuntimeRules.overrideData[fullType]
 end
 

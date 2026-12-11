@@ -30,6 +30,16 @@ Modifiers.tagModifiers = tagModifiers
 Modifiers.categoryModifiers = categoryModifiers
 Modifiers.subcategoryModifiers = subcategoryModifiers
 Modifiers.itemModifiers = itemModifiers
+Modifiers._policyOverlay = Modifiers._policyOverlay or nil
+
+function Modifiers.setPolicyOverlay(compiled)
+    Modifiers._policyOverlay = type(compiled) == "table" and compiled or nil
+    return true
+end
+
+function Modifiers.getPolicyOverlay()
+    return Modifiers._policyOverlay
+end
 
 local function copyRule(rule)
     return type(rule) == "table" and Core.deepCopy(rule) or {}
@@ -379,7 +389,10 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         rawOnly = rawOnly,
     }
 
-    local itemRule = itemModifiers[ctx and ctx.fullType or ""] or DB.getItem(ctx and ctx.fullType)
+    local overlay = Modifiers._policyOverlay
+    local fullType = ctx and ctx.fullType or (details and details.fullType) or ""
+    local policyItemRule = overlay and overlay.items and overlay.items[fullType] or nil
+    local itemRule = policyItemRule or itemModifiers[fullType] or DB.getItem(fullType)
     if itemRule and itemRule.price ~= nil then
         summary.absoluteOverride = true
         summary.overrideReason = itemRule.reason or "Exact item price override"
@@ -431,6 +444,15 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         summary,
         nil
     )
+    local policyCatRule = overlay and overlay.categories and overlay.categories[category] or nil
+    if policyCatRule then
+        -- Note: policyCatRule.mult (pricePercent) is already layered into Config.pricing.categoryMultipliers.
+        working = applyRuleFast(working, {
+            add = policyCatRule.add,
+            minPrice = policyCatRule.minPrice,
+            reason = policyCatRule.reason or "Policy category rule",
+        }, "policy category", details, audit, summary, nil)
+    end
     summary.categoryAdd = working - beforeCategory
 
     local subcategory = tostring(ensureHierarchy(details) or "General")
@@ -446,6 +468,10 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         summary,
         nil
     )
+    local policySubRule = overlay and overlay.subcategories and overlay.subcategories[subcategoryKey] or nil
+    if policySubRule then
+        working = applyRuleFast(working, policySubRule, "policy subcategory:" .. subcategoryKey, details, audit, summary, nil)
+    end
     summary.subcategoryAdd = working - beforeSubcategory
 
     local rareScale = number(Config and Config.pricing and Config.pricing.rarePremiumMultiplier, 1.0)
@@ -453,6 +479,7 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         and details.expandedTags
         or uniqueTags(details)
     local seenTags = {}
+    local policyTags = overlay and overlay.tags or nil
     for index = 1, #tagList do
         local tag = tostring(tagList[index] or "")
         if tag ~= "" and not seenTags[tag] then
@@ -473,23 +500,44 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
                     summary.tagAdd = summary.tagAdd + (working - before)
                 end
             end
+            local pTagRule = policyTags and policyTags[tag] or nil
+            if pTagRule then
+                local before = working
+                working = applyRuleFast(working, pTagRule, "policy tag:" .. tag, details, audit, summary, nil)
+                if working ~= before then
+                    summary.applied[#summary.applied + 1] = "policy:" .. tag
+                    summary.tagAdd = summary.tagAdd + (working - before)
+                end
+            end
         end
     end
 
-    local moduleRule = DB.getModule(ctx and ctx.moduleName)
+    local moduleName = ctx and ctx.moduleName or (details and details.moduleName)
+    local sourceModId = ctx and ctx.sourceModId or (details and details.sourceModId)
+    local moduleRule = DB.getModule(moduleName)
     local beforeModule = working
     working = applyRuleFast(working, moduleRule, "module modifier", details, audit, summary, nil)
+    local policyModRule = overlay and overlay.mods
+        and ((sourceModId and overlay.mods[sourceModId]) or (moduleName and overlay.mods[moduleName])) or nil
+    if policyModRule then
+        working = applyRuleFast(working, policyModRule, "policy mod", details, audit, summary, nil)
+    end
     summary.moduleAdd = working - beforeModule
 
-    local registeredItem = itemModifiers[ctx and ctx.fullType or ""]
+    local registeredItem = itemModifiers[fullType]
     if registeredItem then
         local beforeItem = working
-        working = applyRuleFast(working, registeredItem, "item modifier:" .. tostring(ctx.fullType), details, audit, summary, nil)
-        summary.itemAdd = working - beforeItem
-    elseif itemRule then
+        working = applyRuleFast(working, registeredItem, "item modifier:" .. tostring(fullType), details, audit, summary, nil)
+        summary.itemAdd = summary.itemAdd + (working - beforeItem)
+    elseif itemRule and itemRule ~= policyItemRule then
         local beforeItem = working
-        working = applyRuleFast(working, itemRule, "item modifier:" .. tostring(ctx.fullType), details, audit, summary, nil)
-        summary.itemAdd = working - beforeItem
+        working = applyRuleFast(working, itemRule, "item modifier:" .. tostring(fullType), details, audit, summary, nil)
+        summary.itemAdd = summary.itemAdd + (working - beforeItem)
+    end
+    if policyItemRule then
+        local beforeItem = working
+        working = applyRuleFast(working, policyItemRule, "policy item:" .. tostring(fullType), details, audit, summary, nil)
+        summary.itemAdd = summary.itemAdd + (working - beforeItem)
     end
 
     if skipVariation then
@@ -508,7 +556,9 @@ end
 -- Zero-allocation fast path for catalog batch finalization (no audit/summary tables).
 function Modifiers.applyFast(fullType, moduleName, category, subcategory, expandedTags, details, value)
     local working = number(value, 0)
-    local itemRule = itemModifiers[fullType] or DB.getItem(fullType)
+    local overlay = Modifiers._policyOverlay
+    local policyItemRule = overlay and overlay.items and overlay.items[fullType] or nil
+    local itemRule = policyItemRule or itemModifiers[fullType] or DB.getItem(fullType)
     if itemRule and itemRule.price ~= nil then
         local overridePrice = number(itemRule.price, working)
         if Config and Config.pricing and Config.pricing.variationAbsoluteOverrides == true then
@@ -521,15 +571,30 @@ function Modifiers.applyFast(fullType, moduleName, category, subcategory, expand
     if catRule then
         working = applyRuleFast(working, catRule, "", details, nil, nil, nil)
     end
+    local policyCatRule = overlay and overlay.categories and overlay.categories[category] or nil
+    if policyCatRule then
+        if policyCatRule.add and policyCatRule.add ~= 0 then
+            working = working + policyCatRule.add
+        end
+        if policyCatRule.minPrice then
+            working = math.max(working, policyCatRule.minPrice)
+        end
+    end
 
     if subcategory and subcategory ~= "" then
-        local subRule = subcategoryModifiers[category .. "." .. subcategory]
+        local subKey = category .. "." .. subcategory
+        local subRule = subcategoryModifiers[subKey]
         if subRule then
             working = applyRuleFast(working, subRule, "", details, nil, nil, nil)
+        end
+        local policySubRule = overlay and overlay.subcategories and overlay.subcategories[subKey] or nil
+        if policySubRule then
+            working = applyRuleFast(working, policySubRule, "", details, nil, nil, nil)
         end
     end
 
     local rareScale = number(Config and Config.pricing and Config.pricing.rarePremiumMultiplier, 1.0)
+    local policyTags = overlay and overlay.tags or nil
     if type(expandedTags) == "table" then
         for i = 1, #expandedTags do
             local tag = expandedTags[i]
@@ -543,6 +608,10 @@ function Modifiers.applyFast(fullType, moduleName, category, subcategory, expand
             if rule then
                 working = applyRuleFast(working, rule, "", details, nil, nil, RARE_PREMIUM_TAGS[tag] and rareScale or nil)
             end
+            local pTagRule = policyTags and policyTags[tag] or nil
+            if pTagRule then
+                working = applyRuleFast(working, pTagRule, "", details, nil, nil, nil)
+            end
         end
     end
 
@@ -550,9 +619,18 @@ function Modifiers.applyFast(fullType, moduleName, category, subcategory, expand
     if modRule then
         working = applyRuleFast(working, modRule, "", details, nil, nil, nil)
     end
+    local sourceModId = details and details.sourceModId or nil
+    local policyModRule = overlay and overlay.mods
+        and ((sourceModId and overlay.mods[sourceModId]) or (moduleName and overlay.mods[moduleName])) or nil
+    if policyModRule then
+        working = applyRuleFast(working, policyModRule, "", details, nil, nil, nil)
+    end
 
-    if itemRule then
+    if itemRule and itemRule ~= policyItemRule then
         working = applyRuleFast(working, itemRule, "", details, nil, nil, nil)
+    end
+    if policyItemRule then
+        working = applyRuleFast(working, policyItemRule, "", details, nil, nil, nil)
     end
 
     local pricing = Config and Config.pricing or {}

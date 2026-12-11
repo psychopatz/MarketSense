@@ -182,9 +182,18 @@ function Runtime.refreshCatalogPrices()
     local finalizeFast = Shared.Pricing and Shared.Pricing.finalizeCatalogEntryPrice
     local finalizeFull = Shared.Pricing and Shared.Pricing.finalizeIntrinsicSnapshot
     local cfg = MarketSense and MarketSense.ItemRuntimeConfig or Config
-    local stockMult = tonumber(cfg and cfg.stock and cfg.stock.globalMultiplier) or 1.0
+    local globalStockMult = tonumber(cfg and cfg.stock and cfg.stock.globalMultiplier) or 1.0
     local stockCap = tonumber(cfg and cfg.stock and cfg.stock.maxCap) or 100
-    for _, entry in pairs(catalog.items) do
+    local policyEngine = MarketSense and MarketSense.PolicyEngine or nil
+    local compiled = policyEngine and type(policyEngine.GetCompiled) == "function"
+        and policyEngine.GetCompiled() or nil
+    local pCats = compiled and compiled.categories or nil
+    local pSubs = compiled and compiled.subcategories or nil
+    local pMods = compiled and compiled.mods or nil
+    local pItems = compiled and compiled.items or nil
+    local eligibilityChanged = false
+
+    for fullType, entry in pairs(catalog.items) do
         if type(finalizeFast) == "function" then
             local price, sourceLabel = finalizeFast(entry)
             if price ~= nil then
@@ -198,13 +207,46 @@ function Runtime.refreshCatalogPrices()
                 entry.pricingSource = details.source or "intrinsic-cache"
             end
         end
+
+        -- Live stock scaling (global * category * subcategory * mod, or exact item stock override)
         local baseStock = entry.baseStock
         if type(baseStock) == "table" and type(entry.stock) == "table" then
-            local scaledMax = math.min(stockCap, math.max(0, math.floor((baseStock.max * stockMult) + 0.5)))
-            local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseStock.min * stockMult) + 0.5)))
-            entry.stock.min = scaledMin
-            entry.stock.max = scaledMax
+            local itemRule = pItems and pItems[fullType] or nil
+            if itemRule and type(itemRule.stock) == "table" then
+                local sMax = itemRule.stock.max ~= nil and itemRule.stock.max or baseStock.max
+                local sMin = itemRule.stock.min ~= nil and itemRule.stock.min or baseStock.min
+                if sMin > sMax then sMin = sMax end
+                entry.stock.min = math.max(0, sMin)
+                entry.stock.max = math.max(0, sMax)
+            else
+                local stockMult = globalStockMult
+                local catRule = pCats and pCats[entry.category] or nil
+                if catRule and catRule.stockMult then stockMult = stockMult * catRule.stockMult end
+                local subRule = pSubs and pSubs[tostring(entry.category or "Misc") .. "." .. tostring(entry.subcategory or "General")] or nil
+                if subRule and subRule.stockMult then stockMult = stockMult * subRule.stockMult end
+                local modRule = pMods and (pMods[entry.sourceModId] or pMods[entry.moduleName]) or nil
+                if modRule and modRule.stockMult then stockMult = stockMult * modRule.stockMult end
+                local scaledMax = math.min(stockCap, math.max(0, math.floor((baseStock.max * stockMult) + 0.5)))
+                local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseStock.min * stockMult) + 0.5)))
+                entry.stock.min = scaledMin
+                entry.stock.max = scaledMax
+            end
         end
+
+        -- Live mid-game whitelist/blacklist/disabled-mod eligibility toggle (no 4k rebuild!)
+        local wasBlocked = entry.policyBlocked == true
+        local nowBlocked = policyEngine and type(policyEngine.IsEntryBlocked) == "function"
+            and policyEngine.IsEntryBlocked(entry) == true or false
+        if nowBlocked ~= wasBlocked then
+            entry.policyBlocked = nowBlocked
+            eligibilityChanged = true
+        end
+    end
+
+    if eligibilityChanged then
+        MarketSense.Config = MarketSense.Config or {}
+        MarketSense.Config.ItemRegistryRevision = (tonumber(MarketSense.Config.ItemRegistryRevision) or 0) + 1
+        Registry.state.queryIndex = nil
     end
 
     Registry.state.appliedPricingRevision = currentRev

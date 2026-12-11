@@ -69,6 +69,7 @@ local function buildIndex()
     for fullType, entry in pairs(catalog.items) do
         if type(fullType) == "string" and fullType ~= ""
             and type(entry) == "table"
+            and entry.policyBlocked ~= true
         then
             add(index.all, fullType)
             local category = tostring(entry.category or "")
@@ -174,6 +175,7 @@ function Query.get(fullType, options)
     local catalog = Registry.state.catalog
     local entry = catalog.items[fullType]
     if type(entry) ~= "table" then return nil, "item_not_found" end
+    if entry.policyBlocked == true then return nil, "item_blacklisted" end
     options = type(options) == "table" and options or {}
     return descriptor(entry, options.includeTags == true)
 end

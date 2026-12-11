@@ -178,7 +178,9 @@ function Pricing.applyBalances(ctx, details, audit)
     -- condition, and stock modifiers. The band is a normal-price reference,
     -- not a final ceiling.
     local itemEntry = DB.getItem(ctx.fullType)
-    local exactPrice = tonumber(details.exactPrice)
+    local overlay = MarketModifiers.getPolicyOverlay and MarketModifiers.getPolicyOverlay() or nil
+    local policyItem = overlay and overlay.items and overlay.items[ctx.fullType] or nil
+    local exactPrice = tonumber(policyItem and policyItem.price) or tonumber(details.exactPrice)
     local hasExactPrice = not details._ignoreExactPrice
         and not details._instancePricing
         and ((itemEntry and itemEntry.price ~= nil) or exactPrice ~= nil)
@@ -253,7 +255,9 @@ function Pricing.finalizeCatalogEntryPrice(entry)
     if type(entry) ~= "table" then return Config.pricing.minPrice or 1, "intrinsic-cache" end
     local fullType = entry.fullType
     local itemEntry = DB.getItem(fullType)
-    local exactPrice = tonumber(entry.exactPrice)
+    local overlay = MarketModifiers.getPolicyOverlay and MarketModifiers.getPolicyOverlay() or nil
+    local policyItem = overlay and overlay.items and overlay.items[fullType] or nil
+    local exactPrice = tonumber(policyItem and policyItem.price) or tonumber(entry.exactPrice)
     local hasExactPrice = (itemEntry and itemEntry.price ~= nil) or exactPrice ~= nil
     if hasExactPrice then
         local overridePrice = exactPrice or itemEntry.price

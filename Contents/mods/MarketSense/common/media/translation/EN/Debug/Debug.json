@@ -36,5 +36,17 @@
     "UI_MarketSenseCatalog_DescriptionOrigin": "Origin",
     "UI_MarketSenseCatalog_Ready": "READY",
     "UI_MarketSenseCatalog_NotEligible": "NOT ELIGIBLE",
-    "UI_MarketSenseCatalog_YieldLabel": "Yield"
+    "UI_MarketSenseCatalog_YieldLabel": "Yield",
+    "UI_MarketSenseStudio_Title": "MarketSense Economy Studio",
+    "UI_MarketSenseStudio_ToolTitle": "Economy Studio & Presets",
+    "UI_MarketSenseStudio_ToolDescription": "Fine-tune prices, categories, rarity, mods, overrides, whitelist/blacklist, and share presets.",
+    "UI_MarketSenseStudio_HubTitle": "Economy",
+    "UI_MarketSenseStudio_HubTooltip": "Open MarketSense Economy Studio (configure prices, overrides & presets)",
+    "UI_MarketSenseStudio_OpenButton": "OPEN ECONOMY STUDIO...",
+    "UI_MarketSenseStudio_OpenButtonTooltip": "Fine-tune categories, subcategories, rarity, mods, per-item overrides, whitelist/blacklist, and import/export shareable presets.",
+    "UI_MarketSenseStudio_SandboxSummaryDefault": "Active Policy: Default (using Sandbox sliders above)",
+    "UI_MarketSenseStudio_ResetDraft": "Reset Defaults",
+    "UI_MarketSenseStudio_StageWorld": "Stage for New World",
+    "UI_MarketSenseStudio_ApplyWorld": "Apply to World",
+    "UI_MarketSenseStudio_ReadOnly": "Read-Only (Admin)"
 }
