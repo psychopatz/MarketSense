@@ -123,43 +123,52 @@ local function overlayGlobalOntoConfig(compiled)
     if type(cfg) ~= "table" then return end
     local g = compiled.global or {}
 
-    local presets = {
-        [1] = { price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
-        [2] = { price = 0.65, stock = 1.40, rare = 0.75, condition = 0.80 },
-        [3] = { price = 1.50, stock = 0.65, rare = 1.40, condition = 1.20 },
-        [4] = { price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
-    }
+    local presetId = g.economyPreset or cfg.pricing.economyPreset or 1
+    local preset = Schema.GetPresetProfile(presetId)
+    cfg.pricing.economyPreset = presetId
 
-    if g.economyPreset ~= nil then
-        cfg.pricing.economyPreset = g.economyPreset
-    end
-    local preset = presets[cfg.pricing.economyPreset or 1] or presets[1]
+    -- WYSIWYG preset values: when a preset (Standard/Abundant/Harsh) is active,
+    -- its explicit percentages become the baseline; explicit slider values override
+    -- directly without double-multiplying.
+    local usePresetDefaults = (g.economyPreset ~= nil)
+    local gp = g.globalPricePercent
+        or (usePresetDefaults and preset.globalPricePercent)
+        or cfg.pricing.globalPricePercent
+        or preset.globalPricePercent
+    cfg.pricing.globalPricePercent = gp
+    cfg.pricing.baseMultiplier = gp / 100.0
 
-    if g.globalPricePercent ~= nil then
-        cfg.pricing.globalPricePercent = g.globalPricePercent
-    end
-    cfg.pricing.baseMultiplier = preset.price * ((cfg.pricing.globalPricePercent or 100) / 100.0)
+    local gs = g.globalStockPercent
+        or (usePresetDefaults and preset.globalStockPercent)
+        or cfg.stock.globalStockPercent
+        or preset.globalStockPercent
+    cfg.stock.globalStockPercent = gs
+    cfg.stock.globalMultiplier = gs / 100.0
 
-    if g.globalStockPercent ~= nil then
-        cfg.stock.globalStockPercent = g.globalStockPercent
-    end
-    cfg.stock.globalMultiplier = preset.stock * ((cfg.stock.globalStockPercent or 100) / 100.0)
+    local rp = g.rareItemPremiumPercent
+        or (usePresetDefaults and preset.rareItemPremiumPercent)
+        or cfg.pricing.rareItemPremiumPercent
+        or preset.rareItemPremiumPercent
+    cfg.pricing.rareItemPremiumPercent = rp
+    cfg.pricing.rarePremiumMultiplier = rp / 100.0
 
-    if g.rareItemPremiumPercent ~= nil then
-        cfg.pricing.rareItemPremiumPercent = g.rareItemPremiumPercent
-    end
-    cfg.pricing.rarePremiumMultiplier = preset.rare * ((cfg.pricing.rareItemPremiumPercent or 100) / 100.0)
+    local cp = g.usedConditionImpactPercent
+        or (usePresetDefaults and preset.usedConditionImpactPercent)
+        or cfg.pricing.usedConditionImpactPercent
+        or preset.usedConditionImpactPercent
+    cfg.pricing.usedConditionImpactPercent = cp
+    cfg.pricing.conditionImpactMultiplier = cp / 100.0
 
-    if g.usedConditionImpactPercent ~= nil then
-        cfg.pricing.usedConditionImpactPercent = g.usedConditionImpactPercent
+    local vp = g.priceVariationPercent
+    if vp == nil then
+        vp = usePresetDefaults and preset.priceVariationPercent
+            or cfg.pricing.variationPercent
+            or preset.priceVariationPercent
     end
-    cfg.pricing.conditionImpactMultiplier = preset.condition * ((cfg.pricing.usedConditionImpactPercent or 100) / 100.0)
+    cfg.pricing.variationPercent = vp
+    cfg.pricing.variationStrength = vp / 100.0
+    cfg.pricing.variationEnabled = vp > 0
 
-    if g.priceVariationPercent ~= nil then
-        cfg.pricing.variationPercent = g.priceVariationPercent
-        cfg.pricing.variationStrength = g.priceVariationPercent / 100.0
-        cfg.pricing.variationEnabled = g.priceVariationPercent > 0
-    end
     if g.priceVariationSeed ~= nil then
         cfg.pricing.variationSalt = g.priceVariationSeed
     end

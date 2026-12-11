@@ -46,6 +46,7 @@
     "UI_MarketSenseStudio_OpenButtonTooltip": "Fine-tune categories, subcategories, rarity, mods, per-item overrides, whitelist/blacklist, and import/export shareable presets.",
     "UI_MarketSenseStudio_SandboxSummaryDefault": "Active Policy: Default (using Sandbox sliders above)",
     "UI_MarketSenseStudio_ResetDraft": "Reset Defaults",
+    "UI_MarketSenseStudio_Close": "Close",
     "UI_MarketSenseStudio_StageWorld": "Stage for New World",
     "UI_MarketSenseStudio_ApplyWorld": "Apply to World",
     "UI_MarketSenseStudio_ReadOnly": "Read-Only (Admin)"

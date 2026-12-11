@@ -26,6 +26,75 @@ Schema.ROOT_CATEGORIES = {
     "Resource", "Building", "Misc",
 }
 
+Schema.PRESET_PROFILES = {
+    [1] = {
+        id = 1,
+        name = "Standard (Default)",
+        shortName = "Standard",
+        globalPricePercent = 100,
+        globalStockPercent = 100,
+        rareItemPremiumPercent = 100,
+        usedConditionImpactPercent = 100,
+        priceVariationPercent = 8,
+    },
+    [2] = {
+        id = 2,
+        name = "Abundant (Cheaper & More Stock)",
+        shortName = "Abundant",
+        globalPricePercent = 65,
+        globalStockPercent = 140,
+        rareItemPremiumPercent = 75,
+        usedConditionImpactPercent = 80,
+        priceVariationPercent = 8,
+    },
+    [3] = {
+        id = 3,
+        name = "Harsh (Expensive & Scarce)",
+        shortName = "Harsh",
+        globalPricePercent = 150,
+        globalStockPercent = 65,
+        rareItemPremiumPercent = 140,
+        usedConditionImpactPercent = 120,
+        priceVariationPercent = 10,
+    },
+    [4] = {
+        id = 4,
+        name = "Custom (Economy Studio)",
+        shortName = "Custom",
+        globalPricePercent = 100,
+        globalStockPercent = 100,
+        rareItemPremiumPercent = 100,
+        usedConditionImpactPercent = 100,
+        priceVariationPercent = 8,
+    },
+}
+
+function Schema.GetPresetProfile(presetId)
+    local id = tonumber(presetId) or 1
+    return Schema.PRESET_PROFILES[id] or Schema.PRESET_PROFILES[1]
+end
+
+function Schema.MatchBuiltInPreset(globalTable)
+    local g = type(globalTable) == "table" and globalTable or {}
+    local gp = tonumber(g.globalPricePercent) or 100
+    local gs = tonumber(g.globalStockPercent) or 100
+    local rp = tonumber(g.rareItemPremiumPercent) or 100
+    local cp = tonumber(g.usedConditionImpactPercent) or 100
+    local vp = tonumber(g.priceVariationPercent) or 8
+    for id = 1, 3 do
+        local p = Schema.PRESET_PROFILES[id]
+        if gp == p.globalPricePercent
+            and gs == p.globalStockPercent
+            and rp == p.rareItemPremiumPercent
+            and cp == p.usedConditionImpactPercent
+            and vp == p.priceVariationPercent
+        then
+            return id
+        end
+    end
+    return 4
+end
+
 local function _sortAsc(a, b)
     return a < b
 end
@@ -436,6 +505,45 @@ local function formatModifierSummary(rule)
     return table.concat(parts, " | ")
 end
 
+local GLOBAL_LABELS = {
+    economyPreset              = { title = "Economy Preset",              unit = "preset", default = 1 },
+    globalPricePercent         = { title = "Global Item Prices",          unit = "%",      default = 100 },
+    globalStockPercent         = { title = "Global Trader Stock",         unit = "%",      default = 100 },
+    rareItemPremiumPercent     = { title = "Rare & Luxury Premium",       unit = "%",      default = 100 },
+    usedConditionImpactPercent = { title = "Used & Damaged Value Impact", unit = "%",      default = 100 },
+    priceVariationPercent      = { title = "Per-Save Price Variation",    unit = "%",      default = 8 },
+    priceVariationSeed         = { title = "Price Variation Seed",        unit = "",       default = 1 },
+}
+
+local function formatGlobalDiff(key, value)
+    local spec = GLOBAL_LABELS[key]
+    if key == "economyPreset" then
+        local profile = Schema.GetPresetProfile(value)
+        return profile.name .. string.format(
+            "  (Prices %d%%, Stock %d%%, Rare %d%%, Wear %d%%)",
+            profile.globalPricePercent,
+            profile.globalStockPercent,
+            profile.rareItemPremiumPercent,
+            profile.usedConditionImpactPercent
+        )
+    end
+    if not spec then return tostring(value) end
+    if spec.unit == "%" then
+        return tostring(value) .. "%  (default " .. tostring(spec.default) .. "%)"
+    end
+    return tostring(value) .. "  (default " .. tostring(spec.default) .. ")"
+end
+
+local function friendlyItemTitle(fullType)
+    if type(getItemNameFromFullType) == "function" then
+        local ok, name = pcall(getItemNameFromFullType, fullType)
+        if ok and type(name) == "string" and name ~= "" and name ~= fullType then
+            return name .. " (" .. tostring(fullType) .. ")"
+        end
+    end
+    return tostring(fullType)
+end
+
 function Schema.DiffSummary(policy, catalogItems, activeModSet)
     local clean = Schema.Sanitize(policy)
     local rows = {}
@@ -445,11 +553,14 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
     }
 
     for k, v in pairs(clean.global) do
+        local spec = GLOBAL_LABELS[k]
         counts.global = counts.global + 1
         rows[#rows + 1] = {
             section = "global",
+            sectionLabel = "Global",
             key = k,
-            summary = tostring(v),
+            displayTitle = spec and spec.title or tostring(k),
+            summary = formatGlobalDiff(k, v),
             dormant = false,
         }
     end
@@ -457,16 +568,21 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         counts.categories = counts.categories + 1
         rows[#rows + 1] = {
             section = "categories",
+            sectionLabel = "Category",
             key = k,
+            displayTitle = "Category: " .. tostring(k),
             summary = formatModifierSummary(rule),
             dormant = false,
         }
     end
     for k, rule in pairs(clean.subcategories) do
         counts.subcategories = counts.subcategories + 1
+        local pretty = string.gsub(tostring(k), "%.", " -> ", 1)
         rows[#rows + 1] = {
             section = "subcategories",
+            sectionLabel = "Subcategory",
             key = k,
+            displayTitle = "Subcategory: " .. pretty,
             summary = formatModifierSummary(rule),
             dormant = false,
         }
@@ -475,7 +591,9 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         counts.tags = counts.tags + 1
         rows[#rows + 1] = {
             section = "tags",
+            sectionLabel = "Tag / Rarity",
             key = k,
+            displayTitle = "Tag: " .. tostring(k),
             summary = formatModifierSummary(rule),
             dormant = false,
         }
@@ -488,7 +606,9 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         if isDormant then counts.dormant = counts.dormant + 1 end
         rows[#rows + 1] = {
             section = "mods",
+            sectionLabel = "Mod",
             key = k,
+            displayTitle = "Mod: " .. tostring(k),
             summary = formatModifierSummary(rule),
             dormant = isDormant,
         }
@@ -499,7 +619,9 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         if isDormant then counts.dormant = counts.dormant + 1 end
         rows[#rows + 1] = {
             section = "items",
+            sectionLabel = "Item Override",
             key = k,
+            displayTitle = "Item: " .. friendlyItemTitle(k),
             summary = formatModifierSummary(rule),
             dormant = isDormant,
         }
@@ -510,8 +632,10 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         if isDormant then counts.dormant = counts.dormant + 1 end
         rows[#rows + 1] = {
             section = "blacklist",
+            sectionLabel = "Blacklist",
             key = fullType,
-            summary = "Blacklisted (hidden from market)",
+            displayTitle = "Blacklisted: " .. friendlyItemTitle(fullType),
+            summary = "Hidden from traders and market catalog",
             dormant = isDormant,
         }
     end
@@ -519,8 +643,10 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         counts.blacklist = counts.blacklist + 1
         rows[#rows + 1] = {
             section = "blacklistPatterns",
+            sectionLabel = "Blacklist Pattern",
             key = pat,
-            summary = "Blacklist pattern",
+            displayTitle = "Blacklist Pattern: " .. tostring(pat),
+            summary = "Hides every matching item ID from market",
             dormant = false,
         }
     end
@@ -530,8 +656,10 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         if isDormant then counts.dormant = counts.dormant + 1 end
         rows[#rows + 1] = {
             section = "whitelist",
+            sectionLabel = "Whitelist",
             key = fullType,
-            summary = "Whitelisted (force-allowed)",
+            displayTitle = "Whitelisted: " .. friendlyItemTitle(fullType),
+            summary = "Force-allowed (overrides blacklist rules)",
             dormant = isDormant,
         }
     end
@@ -539,8 +667,10 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         counts.whitelist = counts.whitelist + 1
         rows[#rows + 1] = {
             section = "whitelistPatterns",
+            sectionLabel = "Whitelist Pattern",
             key = pat,
-            summary = "Whitelist pattern",
+            displayTitle = "Whitelist Pattern: " .. tostring(pat),
+            summary = "Force-allows matching item IDs",
             dormant = false,
         }
     end

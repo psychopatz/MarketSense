@@ -46,6 +46,7 @@
     "UI_MarketSenseStudio_OpenButtonTooltip": "Ayusin ang kategorya, subkategorya, bihira, mod, item override, whitelist/blacklist, at mag-import/export ng preset.",
     "UI_MarketSenseStudio_SandboxSummaryDefault": "Aktibong Polisiya: Default (gamit ang Sandbox slider sa itaas)",
     "UI_MarketSenseStudio_ResetDraft": "I-reset sa Default",
+    "UI_MarketSenseStudio_Close": "Isara",
     "UI_MarketSenseStudio_StageWorld": "Ihanda para sa Bagong Mundo",
     "UI_MarketSenseStudio_ApplyWorld": "Ilapat sa Mundo",
     "UI_MarketSenseStudio_ReadOnly": "Tingin Lamang (Admin)"

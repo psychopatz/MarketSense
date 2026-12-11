@@ -160,26 +160,54 @@ function MarketSense.Config.reloadExported()
 end
 
 local ECONOMY_PRESETS = {
-    [1] = { name = "Standard", price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
-    [2] = { name = "Abundant", price = 0.65, stock = 1.40, rare = 0.75, condition = 0.80 },
-    [3] = { name = "Harsh",    price = 1.50, stock = 0.65, rare = 1.40, condition = 1.20 },
-    [4] = { name = "Custom",   price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
+    [1] = {
+        id = 1,
+        name = "Standard (Default)",
+        shortName = "Standard",
+        globalPricePercent = 100,
+        globalStockPercent = 100,
+        rareItemPremiumPercent = 100,
+        usedConditionImpactPercent = 100,
+        priceVariationPercent = 8,
+    },
+    [2] = {
+        id = 2,
+        name = "Abundant (Cheaper & More Stock)",
+        shortName = "Abundant",
+        globalPricePercent = 65,
+        globalStockPercent = 140,
+        rareItemPremiumPercent = 75,
+        usedConditionImpactPercent = 80,
+        priceVariationPercent = 8,
+    },
+    [3] = {
+        id = 3,
+        name = "Harsh (Expensive & Scarce)",
+        shortName = "Harsh",
+        globalPricePercent = 150,
+        globalStockPercent = 65,
+        rareItemPremiumPercent = 140,
+        usedConditionImpactPercent = 120,
+        priceVariationPercent = 10,
+    },
+    [4] = {
+        id = 4,
+        name = "Custom (Economy Studio)",
+        shortName = "Custom",
+        globalPricePercent = 100,
+        globalStockPercent = 100,
+        rareItemPremiumPercent = 100,
+        usedConditionImpactPercent = 100,
+        priceVariationPercent = 8,
+    },
 }
 
-local CATEGORY_PRICE_OPTIONS = {
-    { category = "Food",        option = "CategoryFoodPricePercent" },
-    { category = "Beverage",    option = "CategoryBeveragePricePercent" },
-    { category = "Liquid",      option = "CategoryLiquidPricePercent" },
-    { category = "Medical",     option = "CategoryMedicalPricePercent" },
-    { category = "Weapon",      option = "CategoryWeaponPricePercent" },
-    { category = "Tool",        option = "CategoryToolPricePercent" },
-    { category = "Clothing",    option = "CategoryClothingPricePercent" },
-    { category = "Container",   option = "CategoryContainerPricePercent" },
-    { category = "Electronics", option = "CategoryElectronicsPricePercent" },
-    { category = "Literature",  option = "CategoryLiteraturePricePercent" },
-    { category = "Resource",    option = "CategoryResourcePricePercent" },
-    { category = "Building",    option = "CategoryBuildingPricePercent" },
-    { category = "Misc",        option = "CategoryMiscPricePercent" },
+MarketSense.Config.ECONOMY_PRESETS = ECONOMY_PRESETS
+
+local ROOT_CATEGORIES = {
+    "Food", "Beverage", "Liquid", "Medical", "Weapon", "Tool",
+    "Clothing", "Container", "Electronics", "Literature",
+    "Resource", "Building", "Misc",
 }
 
 local function clampInt(value, minimum, maximum, fallback)
@@ -199,34 +227,32 @@ function MarketSense.Config.applySandboxOptions()
     local preset = ECONOMY_PRESETS[presetId] or ECONOMY_PRESETS[1]
     runtime.pricing.economyPreset = presetId
 
-    local globalPricePct = clampInt(vars and vars.GlobalPricePercent, 10, 500, 100)
+    local globalPricePct = clampInt(vars and vars.GlobalPricePercent, 10, 500, preset.globalPricePercent)
     runtime.pricing.globalPricePercent = globalPricePct
-    runtime.pricing.baseMultiplier = preset.price * (globalPricePct / 100.0)
+    runtime.pricing.baseMultiplier = globalPricePct / 100.0
     runtime.pricing.globalValue = 0
 
-    local globalStockPct = clampInt(vars and vars.GlobalStockPercent, 10, 500, 100)
+    local globalStockPct = clampInt(vars and vars.GlobalStockPercent, 10, 500, preset.globalStockPercent)
     runtime.stock.globalStockPercent = globalStockPct
-    runtime.stock.globalMultiplier = preset.stock * (globalStockPct / 100.0)
+    runtime.stock.globalMultiplier = globalStockPct / 100.0
 
-    local rarePct = clampInt(vars and vars.RareItemPremiumPercent, 0, 300, 100)
+    local rarePct = clampInt(vars and vars.RareItemPremiumPercent, 0, 300, preset.rareItemPremiumPercent)
     runtime.pricing.rareItemPremiumPercent = rarePct
-    runtime.pricing.rarePremiumMultiplier = preset.rare * (rarePct / 100.0)
+    runtime.pricing.rarePremiumMultiplier = rarePct / 100.0
 
-    local condPct = clampInt(vars and vars.UsedConditionImpactPercent, 0, 200, 100)
+    local condPct = clampInt(vars and vars.UsedConditionImpactPercent, 0, 200, preset.usedConditionImpactPercent)
     runtime.pricing.usedConditionImpactPercent = condPct
-    runtime.pricing.conditionImpactMultiplier = preset.condition * (condPct / 100.0)
+    runtime.pricing.conditionImpactMultiplier = condPct / 100.0
 
-    local varPct = clampInt(vars and vars.PriceVariationPercent, 0, 30, 8)
+    local varPct = clampInt(vars and vars.PriceVariationPercent, 0, 30, preset.priceVariationPercent)
     runtime.pricing.variationPercent = varPct
     runtime.pricing.variationStrength = varPct / 100.0
     runtime.pricing.variationEnabled = varPct > 0
     runtime.pricing.variationSalt = clampInt(vars and vars.PriceVariationSeed, 1, 9999, 1)
 
     local catMults = runtime.pricing.categoryMultipliers or {}
-    for i = 1, #CATEGORY_PRICE_OPTIONS do
-        local spec = CATEGORY_PRICE_OPTIONS[i]
-        local pct = clampInt(vars and vars[spec.option], 10, 500, 100)
-        catMults[spec.category] = pct / 100.0
+    for i = 1, #ROOT_CATEGORIES do
+        catMults[ROOT_CATEGORIES[i]] = 1.0
     end
     runtime.pricing.categoryMultipliers = catMults
     runtime.stock.categoryMultipliers = nil

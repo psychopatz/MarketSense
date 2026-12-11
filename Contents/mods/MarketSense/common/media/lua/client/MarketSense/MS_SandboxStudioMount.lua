@@ -1,9 +1,10 @@
--- Injects the "OPEN ECONOMY STUDIO..." button + active policy badge directly
--- inside the MarketSense sandbox options tab across all three PZ sandbox UIs:
+-- Injects the centered "OPEN ECONOMY STUDIO..." button + active policy badge
+-- directly below the single Economy Preset combobox inside the MarketSense
+-- sandbox tab across all three PZ sandbox UIs:
 --   1. SandboxOptionsScreen      (New SP world setup)
 --   2. ServerSettingsScreen      (Host / Dedicated Server setup)
 --   3. ISServerSandboxOptionsUI  (Mid-game SP/MP Admin Panel -> Sandbox Options)
--- Zero vanilla file overrides; guarded against duplicate injection.
+-- Keeps the Sandbox Economy Preset combobox synchronized with Economy Studio.
 
 require "MarketSense/MS_Translation"
 
@@ -24,18 +25,14 @@ end
 
 local function isMarketSenseCorePage(panel, page)
     if type(panel) == "table" and type(panel.controls) == "table" then
-        if panel.controls["MarketSense.EconomyPreset"] ~= nil
-            or panel.controls["MarketSense.GlobalPricePercent"] ~= nil
-        then
+        if panel.controls["MarketSense.EconomyPreset"] ~= nil then
             return true
         end
     end
     if type(page) == "table" and type(page.settings) == "table" then
         for i = 1, #page.settings do
             local s = page.settings[i]
-            if type(s) == "table"
-                and (s.name == "MarketSense.EconomyPreset" or s.name == "MarketSense.GlobalPricePercent")
-            then
+            if type(s) == "table" and s.name == "MarketSense.EconomyPreset" then
                 return true
             end
         end
@@ -43,7 +40,7 @@ local function isMarketSenseCorePage(panel, page)
     return false
 end
 
-local function activePolicySummary(mode)
+local function activePolicySummary(mode, comboSelected)
     local policy = nil
     if mode == "pregame" then
         policy = PolicyStore.LoadPending()
@@ -51,28 +48,37 @@ local function activePolicySummary(mode)
         policy = MarketSense.GetPolicy()
     end
     if type(policy) ~= "table" or PolicySchema.IsEmpty(policy) then
-        return tr("UI_MarketSenseStudio_SandboxSummaryDefault",
-            "Active Policy: Default (using Sandbox sliders above)")
+        local profile = PolicySchema.GetPresetProfile(comboSelected or 1)
+        return string.format("Active Preset: %s  (Prices %d%%, Stock %d%%, Rare %d%%, Wear %d%%)",
+            profile.shortName,
+            profile.globalPricePercent,
+            profile.globalStockPercent,
+            profile.rareItemPremiumPercent,
+            profile.usedConditionImpactPercent)
     end
-    local _, counts = PolicySchema.DiffSummary(policy)
-    local total = (counts.global or 0) + (counts.categories or 0) + (counts.subcategories or 0)
-        + (counts.tags or 0) + (counts.mods or 0) + (counts.items or 0)
-        + (counts.blacklist or 0) + (counts.whitelist or 0)
-    local name = tostring((policy.meta and policy.meta.name) or "Custom Policy")
-    return "Active Policy: " .. name .. " (" .. tostring(total) .. " custom rules)"
+    local rows = PolicySchema.DiffSummary(policy)
+    local name = tostring((policy.meta and policy.meta.name) or "Custom Economy")
+    return "Active Studio Policy: " .. name .. " (" .. tostring(#rows) .. " custom changes)"
 end
 
-local function openStudio(mode, statusLabel)
+local function openStudio(mode, combo, statusLabel)
     local Studio = MarketSense.EconomyStudioWindow
         or require "MarketSense/EconomyStudio/MS_EconomyStudioWindow"
     if not Studio or type(Studio.Open) ~= "function" then return nil end
+    local presetId = combo and tonumber(combo.selected) or 1
     return Studio.Open({
         mode = mode,
         initialTab = "presets",
+        initialPresetId = presetId,
         alwaysOnTop = true,
-        onApplied = function()
+        onApplied = function(appliedPolicy)
+            local targetPreset = (appliedPolicy and appliedPolicy.global and appliedPolicy.global.economyPreset)
+                or (PolicySchema.IsEmpty(appliedPolicy) and 1 or 4)
+            if combo and combo.selected ~= nil then
+                combo.selected = targetPreset
+            end
             if statusLabel and type(statusLabel.setName) == "function" then
-                statusLabel:setName(activePolicySummary(mode))
+                statusLabel:setName(activePolicySummary(mode, targetPreset))
             end
         end,
     })
@@ -89,32 +95,67 @@ function Mount.AttachToPanel(panel, page, mode)
         return false
     end
 
-    local baseY = (type(panel.getScrollHeight) == "function" and tonumber(panel:getScrollHeight()))
-        or (type(panel.getHeight) == "function" and tonumber(panel:getHeight()))
-        or 260
+    local combo = panel.controls and panel.controls["MarketSense.EconomyPreset"] or nil
+    local labelCtrl = panel.labels and panel.labels["MarketSense.EconomyPreset"] or nil
+
+    -- Align directly underneath the Economy Preset row (aligned with PZ's sandbox column).
     local panelW = (type(panel.getWidth) == "function" and tonumber(panel:getWidth())) or 640
-    local btnW = math.min(340, math.max(240, math.floor(panelW * 0.45)))
-    local btnH = 30
-    local btnX = math.max(16, math.floor((panelW - btnW) / 2))
-    local btnY = baseY + 18
+    local leftAnchor = (labelCtrl and type(labelCtrl.getX) == "function" and tonumber(labelCtrl:getX())) or nil
+    local rightAnchor = (combo and type(combo.getRight) == "function" and tonumber(combo:getRight())) or nil
+    local rowBottom = (combo and type(combo.getBottom) == "function" and tonumber(combo:getBottom()))
+        or (type(panel.getScrollHeight) == "function" and tonumber(panel:getScrollHeight()))
+        or 64
+
+    local btnW, btnX
+    if leftAnchor and rightAnchor and (rightAnchor - leftAnchor) >= 220 then
+        btnX = leftAnchor
+        btnW = rightAnchor - leftAnchor
+    else
+        btnW = math.min(360, math.max(260, math.floor(panelW * 0.50)))
+        btnX = math.max(16, math.floor((panelW - btnW) / 2))
+    end
+    local btnH = 32
+    local btnY = rowBottom + 20
 
     local statusLabel = nil
     if ISLabel and type(ISLabel.new) == "function" then
-        local summary = activePolicySummary(mode)
-        statusLabel = ISLabel:new(btnX, btnY + btnH + 8, 20, summary, 0.78, 0.86, 0.92, 1, UIFont.Small, true)
+        local summary = activePolicySummary(mode, combo and combo.selected or 1)
+        statusLabel = ISLabel:new(btnX, btnY + btnH + 10, 22, summary, 0.78, 0.86, 0.92, 1, UIFont.Small, true)
         statusLabel:initialise()
         statusLabel:instantiate()
         panel:addChild(statusLabel)
         panel._msEconomyStudioStatusLabel = statusLabel
     end
 
+    -- Keep summary label synced when player changes PZ's sandbox Economy Preset dropdown.
+    if combo and not combo._msPresetHooked then
+        combo._msPresetHooked = true
+        local origOnChange = combo.onChange
+        combo.onChange = function(target, c, ...)
+            if type(origOnChange) == "function" then
+                origOnChange(target, c, ...)
+            end
+            if statusLabel and type(statusLabel.setName) == "function" then
+                statusLabel:setName(activePolicySummary(mode, combo.selected))
+            end
+        end
+    end
+
     local labelText = tr("UI_MarketSenseStudio_OpenButton", "OPEN ECONOMY STUDIO...")
-    local button = ISButton:new(btnX, btnY, btnW, btnH, labelText, panel, function()
-        openStudio(mode, statusLabel)
+    local button
+    button = ISButton:new(btnX, btnY, btnW, btnH, labelText, panel, function()
+        -- Hide lingering hover tooltip before raising the Studio modal above SandboxOptionsScreen.
+        if button and button.tooltipUI and type(button.tooltipUI.setVisible) == "function" then
+            button.tooltipUI:setVisible(false)
+            if type(button.tooltipUI.removeFromUIManager) == "function" then
+                button.tooltipUI:removeFromUIManager()
+            end
+        end
+        openStudio(mode, combo, statusLabel)
     end)
     button.internal = "MS_ECONOMY_STUDIO"
     button.tooltip = tr("UI_MarketSenseStudio_OpenButtonTooltip",
-        "Fine-tune categories, subcategories, rarity, mods, per-item overrides, whitelist/blacklist, and import/export shareable presets.")
+        "Fine-tune global sliders, categories, subcategories, rarity, mods, per-item overrides, whitelist/blacklist, and shareable presets.")
     button:initialise()
     button:instantiate()
     if type(button.enableAcceptColor) == "function" then
@@ -124,7 +165,7 @@ function Mount.AttachToPanel(panel, page, mode)
     panel._msEconomyStudioButton = button
 
     if type(panel.setScrollHeight) == "function" then
-        panel:setScrollHeight(btnY + btnH + 40)
+        panel:setScrollHeight(btnY + btnH + 46)
     end
     return true
 end
@@ -138,8 +179,6 @@ local function patchScreenClass(cls, marker, mode)
     local originalCreatePanel = cls.createPanel
     cls.createPanel = function(self, arg1, arg2, ...)
         local panel = originalCreatePanel(self, arg1, arg2, ...)
-        -- SandboxOptionsScreen / ISServerSandboxOptionsUI pass (page);
-        -- ServerSettingsScreen passes (category, page).
         local page = type(arg2) == "table" and arg2 or arg1
         Mount.AttachToPanel(panel, page, mode)
         return panel

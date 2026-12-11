@@ -225,41 +225,23 @@ Config.applySandboxOptions()
 local basePrice = Pricing.applyBalances(readyContext(), baseDetails)
 
 _G.SandboxVars = { MarketSense = {
-    EconomyPreset = 1,
-    GlobalPricePercent = 125,
-    GlobalStockPercent = 150,
-    RareItemPremiumPercent = 140,
-    UsedConditionImpactPercent = 150,
-    PriceVariationPercent = 12,
-    PriceVariationSeed = 7,
-    CategoryLiteraturePricePercent = 200,
+    EconomyPreset = 2,
 }}
 Config.applySandboxOptions()
-T.equal(Runtime.pricing.baseMultiplier, 1.25,
-    "GlobalPricePercent=125 becomes 1.25x global multiplier")
-T.equal(Runtime.stock.globalMultiplier, 1.50,
-    "GlobalStockPercent=150 becomes 1.50x global stock multiplier")
-T.equal(Runtime.pricing.rarePremiumMultiplier, 1.40,
-    "RareItemPremiumPercent=140 becomes 1.40x rare premium multiplier")
-T.equal(Runtime.pricing.conditionImpactMultiplier, 1.50,
-    "UsedConditionImpactPercent=150 becomes 1.50x condition impact")
-T.equal(Runtime.pricing.variationStrength, 0.12,
-    "PriceVariationPercent=12 becomes 0.12 variation strength")
-T.equal(Runtime.pricing.variationSalt, 7,
-    "PriceVariationSeed sets variation salt")
-T.equal(Runtime.pricing.categoryMultipliers.Literature, 2.0,
-    "CategoryLiteraturePricePercent=200 becomes 2.0x Literature multiplier")
+T.equal(Runtime.pricing.baseMultiplier, 0.65, "Abundant preset applies 0.65x price")
+T.equal(Runtime.stock.globalMultiplier, 1.40, "Abundant preset applies 1.40x stock")
+T.equal(Runtime.pricing.rarePremiumMultiplier, 0.75, "Abundant preset applies 0.75x rare premium")
+T.equal(Runtime.pricing.conditionImpactMultiplier, 0.80, "Abundant preset applies 0.80x wear impact")
 
 -- Harsh preset (3) scales price=1.5x, stock=0.65x, rare=1.4x, condition=1.2x
 _G.SandboxVars = { MarketSense = {
     EconomyPreset = 3,
-    GlobalPricePercent = 100,
-    GlobalStockPercent = 100,
-    PriceVariationPercent = 0,
 }}
 Config.applySandboxOptions()
 T.equal(Runtime.pricing.baseMultiplier, 1.50, "Harsh preset applies 1.5x price")
 T.equal(Runtime.stock.globalMultiplier, 0.65, "Harsh preset applies 0.65x stock")
+T.equal(Runtime.pricing.rarePremiumMultiplier, 1.40, "Harsh preset applies 1.40x rare premium")
+T.equal(Runtime.pricing.conditionImpactMultiplier, 1.20, "Harsh preset applies 1.20x wear impact")
 
 _G.SandboxVars = { MarketSense = {
     EconomyPreset = 1,

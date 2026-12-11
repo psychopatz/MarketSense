@@ -1,8 +1,8 @@
--- Tab 4: Unified Item Catalog, Per-Item Overrides & Live Whitelist/Blacklist.
--- Reuses MS_ItemCatalogDebug_Presentation so there is one single catalog UI.
+-- Tab 4: Unified Item Catalog, Per-Item Overrides (with Slider) & Live Whitelist/Blacklist.
 
 require "ISUI/ISComboBox"
 require "PsychopatzCore/UI/PsychopatzUI"
+require "PsychopatzCore/UI/Components/PsychopatzSlider"
 require "MarketSense/MS_ItemCatalogDebug_Presentation"
 
 local UI = PsychopatzCore.UI
@@ -55,6 +55,7 @@ function ItemsRulesTab.Create(parent, owner)
         filterSelection = nil,
         selectedItem = nil,
         selectedPreview = nil,
+        _syncing = false,
     }, ItemsRulesTab)
 
     self.search = UI.CreateSearchEntry(panel, {
@@ -84,20 +85,62 @@ function ItemsRulesTab.Create(parent, owner)
         onItemSelected = function(_, row) self:selectItem(row) end,
     })
 
-    -- Right-hand Item Override & Rule Controls
-    self.exactPriceEntry = UI.CreateTextEntry(panel, { width = 95, height = 24, numbersOnly = true, text = "" })
-    self.pricePctEntry = UI.CreateTextEntry(panel, { width = 95, height = 24, numbersOnly = true, text = "100" })
-    self.addEntry = UI.CreateTextEntry(panel, { width = 95, height = 24, text = "0" })
-    self.minPriceEntry = UI.CreateTextEntry(panel, { width = 95, height = 24, numbersOnly = true, text = "" })
-    self.stockMinEntry = UI.CreateTextEntry(panel, { width = 65, height = 24, numbersOnly = true, text = "" })
-    self.stockMaxEntry = UI.CreateTextEntry(panel, { width = 65, height = 24, numbersOnly = true, text = "" })
-
-    self.saveItemBtn = UI.CreateButton(panel, {
-        id = "save_item_override", title = "Set Override", variant = "primary",
-        onclick = function() self:commitItemOverride() end,
+    self.exactPriceEntry = UI.CreateTextEntry(panel, {
+        width = 95, height = 24, numbersOnly = true, text = "",
+        onTextChange = function()
+            if not self._syncing then self:commitItemOverride() end
+        end,
     })
+    self.priceSlider = UI.CreateSlider(panel, {
+        id = "item_price_slider", min = 10, max = 500, step = 5, value = 100,
+        onChange = function(_, v)
+            if self._syncing then return end
+            self._syncing = true
+            self.pricePctEntry:setText(tostring(math.floor(v + 0.5)))
+            self._syncing = false
+            self:commitItemOverride()
+        end,
+    })
+    self.pricePctEntry = UI.CreateTextEntry(panel, {
+        width = 54, height = 24, numbersOnly = true, text = "100",
+        onTextChange = function()
+            if self._syncing then return end
+            local v = tonumber(self.pricePctEntry:getText())
+            if v then
+                self._syncing = true
+                self.priceSlider:setValue(v, true)
+                self._syncing = false
+                self:commitItemOverride()
+            end
+        end,
+    })
+    self.addEntry = UI.CreateTextEntry(panel, {
+        width = 95, height = 24, text = "0",
+        onTextChange = function()
+            if not self._syncing then self:commitItemOverride() end
+        end,
+    })
+    self.minPriceEntry = UI.CreateTextEntry(panel, {
+        width = 95, height = 24, numbersOnly = true, text = "",
+        onTextChange = function()
+            if not self._syncing then self:commitItemOverride() end
+        end,
+    })
+    self.stockMinEntry = UI.CreateTextEntry(panel, {
+        width = 62, height = 24, numbersOnly = true, text = "",
+        onTextChange = function()
+            if not self._syncing then self:commitItemOverride() end
+        end,
+    })
+    self.stockMaxEntry = UI.CreateTextEntry(panel, {
+        width = 62, height = 24, numbersOnly = true, text = "",
+        onTextChange = function()
+            if not self._syncing then self:commitItemOverride() end
+        end,
+    })
+
     self.clearItemBtn = UI.CreateButton(panel, {
-        id = "clear_item_override", title = "Clear Override", variant = "quiet",
+        id = "clear_item_override", title = "Clear Item Override", variant = "quiet",
         onclick = function() self:clearItemOverride() end,
     })
     self.blacklistBtn = UI.CreateButton(panel, {
@@ -119,7 +162,6 @@ function ItemsRulesTab.Create(parent, owner)
         end,
     })
 
-    -- Wildcard Pattern Rules Bar
     self.patternEntry = UI.CreateTextEntry(panel, { width = 200, height = 24, text = "" })
     self.addBlPatternBtn = UI.CreateButton(panel, {
         id = "add_bl_pat", title = "+ Blacklist Pattern", variant = "quiet",
@@ -146,7 +188,7 @@ function ItemsRulesTab.Create(parent, owner)
         local text = Theme.colors.text
         local muted = Theme.colors.textMuted
         local pad = 12
-        local leftW = math.floor((self:getWidth() - pad * 3) * 0.56)
+        local leftW = math.floor((self:getWidth() - pad * 3) * 0.54)
         local rx = pad * 2 + leftW
         local rw = self:getWidth() - rx - pad
 
@@ -174,8 +216,9 @@ function ItemsRulesTab.Create(parent, owner)
         end
 
         local fy = 86
-        self:drawText("Exact Price Override ($):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small); fy = fy + 30
-        self:drawText("Price Multiplier (%):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small); fy = fy + 30
+        self:drawText("Exact Price Override ($):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small); fy = fy + 32
+        self:drawText("Price Multiplier:", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small)
+        self:drawText("%", rx + rw - 12, fy + 3, muted.r, muted.g, muted.b, muted.a, UIFont.Small); fy = fy + 34
         self:drawText("Flat Offset (+/- $):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small); fy = fy + 30
         self:drawText("Min Price Floor ($):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small); fy = fy + 30
         self:drawText("Stock Override (Min / Max):", rx, fy + 3, text.r, text.g, text.b, text.a, UIFont.Small)
@@ -188,37 +231,40 @@ function ItemsRulesTab.Create(parent, owner)
 end
 
 function ItemsRulesTab:layout(x, y, w, h)
-    self.panel:setX(x); self.panel:setY(y)
-    self.panel:setWidth(w); self.panel:setHeight(h)
+    Layout.SetBounds(self.panel, x, y, w, h)
     local pad = 12
-    local leftW = math.floor((w - pad * 3) * 0.56)
+    local leftW = math.floor((w - pad * 3) * 0.54)
     local rx = pad * 2 + leftW
     local rw = w - rx - pad
 
     local comboW = math.min(180, math.floor(leftW * 0.38))
-    self.search:setX(pad); self.search:setY(10); self.search:setWidth(math.max(100, leftW - comboW - 6)); self.search:setHeight(26)
-    self.filterCombo:setX(pad + leftW - comboW); self.filterCombo:setY(10); self.filterCombo:setWidth(comboW); self.filterCombo:setHeight(26)
-    self.itemList:setX(pad); self.itemList:setY(42); self.itemList:setWidth(leftW); self.itemList:setHeight(math.max(120, h - 54))
+    Layout.SetBounds(self.search, pad, 10, math.max(100, leftW - comboW - 6), 26)
+    Layout.SetBounds(self.filterCombo, pad + leftW - comboW, 10, comboW, 26)
+    Layout.SetBounds(self.itemList, pad, 42, leftW, math.max(120, h - 54))
 
-    local ex = rx + math.max(170, rw - 105)
     local fy = 86
-    self.exactPriceEntry:setX(ex); self.exactPriceEntry:setY(fy); self.exactPriceEntry:setWidth(95); self.exactPriceEntry:setHeight(24); fy = fy + 30
-    self.pricePctEntry:setX(ex); self.pricePctEntry:setY(fy); self.pricePctEntry:setWidth(95); self.pricePctEntry:setHeight(24); fy = fy + 30
-    self.addEntry:setX(ex); self.addEntry:setY(fy); self.addEntry:setWidth(95); self.addEntry:setHeight(24); fy = fy + 30
-    self.minPriceEntry:setX(ex); self.minPriceEntry:setY(fy); self.minPriceEntry:setWidth(95); self.minPriceEntry:setHeight(24); fy = fy + 30
-    self.stockMinEntry:setX(ex - 42); self.stockMinEntry:setY(fy); self.stockMinEntry:setWidth(62); self.stockMinEntry:setHeight(24)
-    self.stockMaxEntry:setX(ex + 28); self.stockMaxEntry:setY(fy); self.stockMaxEntry:setWidth(67); self.stockMaxEntry:setHeight(24); fy = fy + 34
+    Layout.SetBounds(self.exactPriceEntry, rx + rw - 96, fy, 96, 24); fy = fy + 32
+
+    local labelW = 115
+    local boxW = 54
+    local sliderW = math.max(70, rw - labelW - boxW - 22)
+    Layout.SetBounds(self.priceSlider, rx + labelW, fy, sliderW, 24)
+    Layout.SetBounds(self.pricePctEntry, rx + rw - boxW - 16, fy, boxW, 24); fy = fy + 34
+
+    Layout.SetBounds(self.addEntry, rx + rw - 96, fy, 96, 24); fy = fy + 30
+    Layout.SetBounds(self.minPriceEntry, rx + rw - 96, fy, 96, 24); fy = fy + 30
+    Layout.SetBounds(self.stockMinEntry, rx + rw - 134, fy, 62, 24)
+    Layout.SetBounds(self.stockMaxEntry, rx + rw - 66, fy, 66, 24); fy = fy + 34
 
     local halfW = math.floor((rw - 8) / 2)
-    self.saveItemBtn:setX(rx); self.saveItemBtn:setY(fy); self.saveItemBtn:setWidth(halfW); self.saveItemBtn:setHeight(26)
-    self.clearItemBtn:setX(rx + halfW + 8); self.clearItemBtn:setY(fy); self.clearItemBtn:setWidth(halfW); self.clearItemBtn:setHeight(26); fy = fy + 32
-    self.blacklistBtn:setX(rx); self.blacklistBtn:setY(fy); self.blacklistBtn:setWidth(halfW); self.blacklistBtn:setHeight(26)
-    self.whitelistBtn:setX(rx + halfW + 8); self.whitelistBtn:setY(fy); self.whitelistBtn:setWidth(halfW); self.whitelistBtn:setHeight(26)
+    Layout.SetBounds(self.blacklistBtn, rx, fy, halfW, 26)
+    Layout.SetBounds(self.whitelistBtn, rx + halfW + 8, fy, halfW, 26); fy = fy + 32
+    Layout.SetBounds(self.clearItemBtn, rx, fy, rw, 26)
 
     local patY = h - 82
-    self.patternEntry:setX(rx); self.patternEntry:setY(patY); self.patternEntry:setWidth(rw); self.patternEntry:setHeight(24)
-    self.addBlPatternBtn:setX(rx); self.addBlPatternBtn:setY(patY + 30); self.addBlPatternBtn:setWidth(halfW); self.addBlPatternBtn:setHeight(26)
-    self.addWlPatternBtn:setX(rx + halfW + 8); self.addWlPatternBtn:setY(patY + 30); self.addWlPatternBtn:setWidth(halfW); self.addWlPatternBtn:setHeight(26)
+    Layout.SetBounds(self.patternEntry, rx, patY, rw, 24)
+    Layout.SetBounds(self.addBlPatternBtn, rx, patY + 30, halfW, 26)
+    Layout.SetBounds(self.addWlPatternBtn, rx + halfW + 8, patY + 30, halfW, 26)
 end
 
 function ItemsRulesTab:selectItem(row)
@@ -229,12 +275,16 @@ function ItemsRulesTab:selectItem(row)
         return
     end
     local rule = model.draft.items[row.fullType]
+    self._syncing = true
+    local pct = rule and rule.mult and math.floor(rule.mult * 100 + 0.5) or 100
     self.exactPriceEntry:setText(rule and rule.price and tostring(rule.price) or "")
-    self.pricePctEntry:setText(rule and rule.mult and tostring(math.floor(rule.mult * 100 + 0.5)) or "100")
+    self.priceSlider:setValue(pct, true)
+    self.pricePctEntry:setText(tostring(pct))
     self.addEntry:setText(tostring(rule and rule.add or 0))
     self.minPriceEntry:setText(rule and rule.minPrice and tostring(rule.minPrice) or "")
     self.stockMinEntry:setText(rule and rule.stockMin and tostring(rule.stockMin) or "")
     self.stockMaxEntry:setText(rule and rule.stockMax and tostring(rule.stockMax) or "")
+    self._syncing = false
 
     local isBl = model:isItemBlacklisted(row.fullType)
     local isWl = model:isItemWhitelisted(row.fullType)
@@ -259,8 +309,8 @@ function ItemsRulesTab:commitItemOverride()
         stockMax = tonumber(self.stockMaxEntry:getText()),
     }
     model:setItemRule(row.fullType, rule)
+    self.selectedPreview = model:previewItem(row.fullType)
     self.owner:onDraftMutated()
-    self:selectItem(row)
 end
 
 function ItemsRulesTab:clearItemOverride()
@@ -332,12 +382,12 @@ function ItemsRulesTab:refresh()
     end
     local editable = self.owner.model and self.owner.model.canEdit == true or false
     self.exactPriceEntry:setEditable(editable)
+    self.priceSlider:setEnabled(editable)
     self.pricePctEntry:setEditable(editable)
     self.addEntry:setEditable(editable)
     self.minPriceEntry:setEditable(editable)
     self.stockMinEntry:setEditable(editable)
     self.stockMaxEntry:setEditable(editable)
-    self.saveItemBtn:setEnable(editable)
     self.clearItemBtn:setEnable(editable)
     self.blacklistBtn:setEnable(editable)
     self.whitelistBtn:setEnable(editable)

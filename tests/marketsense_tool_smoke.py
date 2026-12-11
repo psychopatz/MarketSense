@@ -125,19 +125,8 @@ def main() -> int:
     assert "PriceResourceFuelValue" not in sandbox_options
     assert "PriceResourceMaterialValue" not in sandbox_options
     assert "PriceMiscValue" not in sandbox_options
-    for option in (
-        "EconomyPreset", "GlobalPricePercent", "GlobalStockPercent",
-        "RareItemPremiumPercent", "UsedConditionImpactPercent",
-        "PriceVariationPercent", "PriceVariationSeed",
-        "CategoryFoodPricePercent", "CategoryBeveragePricePercent",
-        "CategoryLiquidPricePercent", "CategoryMedicalPricePercent",
-        "CategoryWeaponPricePercent", "CategoryToolPricePercent",
-        "CategoryClothingPricePercent", "CategoryContainerPricePercent",
-        "CategoryElectronicsPricePercent", "CategoryLiteraturePricePercent",
-        "CategoryResourcePricePercent", "CategoryBuildingPricePercent",
-        "CategoryMiscPricePercent",
-    ):
-        assert f"option MarketSense.{option}" in sandbox_options
+    assert "option MarketSense.EconomyPreset" in sandbox_options
+    assert "CategoryFoodPricePercent" not in sandbox_options
 
     with TemporaryDirectory(prefix="marketsense-tool-smoke-") as temp_dir:
         root = Path(temp_dir)
@@ -604,15 +593,10 @@ tileset {
     assert narrowed_summary["view_filtered_out"] == 3
 
     specs = load_sandbox_option_specs()
-    assert len(specs) == 20
-    assert next(spec for spec in specs if spec.key == "GlobalPricePercent").default == 100
-    assert next(spec for spec in specs if spec.key == "GlobalStockPercent").default == 100
-    assert next(spec for spec in specs if spec.key == "EconomyPreset").default == 1
-    assert next(spec for spec in specs if spec.key == "CategoryFoodPricePercent").default == 100
-    assert not any(spec.key.startswith("PriceTheme") for spec in specs)
-    effective = effective_sandbox_settings({"GlobalPricePercent": 150}, specs)
-    assert effective["GlobalPricePercent"] == 150
-    assert effective["GlobalStockPercent"] == 100
+    assert len(specs) == 1
+    assert specs[0].key == "EconomyPreset" and specs[0].default == 1
+    effective = effective_sandbox_settings({"EconomyPreset": 3}, specs)
+    assert effective["EconomyPreset"] == 3
     assert "PriceWeaponSpearValue" not in effective
 
     with TemporaryDirectory(prefix="marketsense-result-cache-") as temp_dir:
@@ -671,8 +655,8 @@ tileset {
 
     with TemporaryDirectory(prefix="marketsense-settings-") as temp_dir:
         settings_path = Path(temp_dir) / "settings.json"
-        save_sandbox_settings(settings_path, {"GlobalPricePercent": 150}, specs)
-        assert load_sandbox_settings(settings_path, specs) == {"GlobalPricePercent": 150}
+        save_sandbox_settings(settings_path, {"EconomyPreset": 3}, specs)
+        assert load_sandbox_settings(settings_path, specs) == {"EconomyPreset": 3}
         low_path = Path(temp_dir) / "low.jsonl"
         write_low_confidence_report(low_path, [flagged], 0.5)
         assert len(low_path.read_text(encoding="utf-8").splitlines()) == 1

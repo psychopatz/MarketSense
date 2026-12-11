@@ -1,8 +1,9 @@
--- Unified 5-Tab MarketSense Economy Studio Window (PsychopatzWindow).
--- Works in Pre-Game (SandboxOptionsScreen / ServerSettingsScreen) and
--- Live World (Admin Panel / Command Hub / Debug Hub; Read-Only for non-admins).
+-- Unified 5-Tab MarketSense Economy Studio Window (PsychopatzFixedWindow).
+-- Non-minimizable, no tiny corner close/pin buttons — matches the Companions
+-- Composer UX with a clean title bar and explicit Close / Reset / Apply footer.
 
 require "PsychopatzCore/UI/PsychopatzUI"
+require "PsychopatzCore/UI/PsychopatzFixedWindow"
 require "PsychopatzCore/UI/PsychopatzDebugHubWindow"
 require "MarketSense/MS_PublicAPI"
 require "MarketSense/MS_Translation"
@@ -28,28 +29,33 @@ local function tr(key, fallback)
 end
 
 local TAB_SPECS = {
-    { id = "presets",    title = "Presets & Global",  module = PresetsTab },
-    { id = "categories", title = "Categories",        module = CategoriesTab },
+    { id = "presets",    title = "Presets & Global",    module = PresetsTab },
+    { id = "categories", title = "Categories",          module = CategoriesTab },
     { id = "tags_mods",  title = "Tags, Rarity & Mods", module = TagsModsTab },
-    { id = "items",      title = "Items & Rules",     module = ItemsRulesTab },
-    { id = "diff",       title = "Active Changes",    module = DiffTab },
+    { id = "items",      title = "Items & Rules",       module = ItemsRulesTab },
+    { id = "diff",       title = "Active Changes",      module = DiffTab },
 }
 
-local FOOTER_HEIGHT = 46
+local FOOTER_HEIGHT = 48
 local TAB_BAR_HEIGHT = 34
 
-MarketSenseEconomyStudioWindow = PsychopatzWindow:derive("MarketSenseEconomyStudioWindow")
+MarketSenseEconomyStudioWindow = PsychopatzFixedWindow:derive("MarketSenseEconomyStudioWindow")
 
 function MarketSenseEconomyStudioWindow:initialise()
-    PsychopatzWindow.initialise(self)
+    PsychopatzFixedWindow.initialise(self)
 end
 
 function MarketSenseEconomyStudioWindow:createChildren()
-    PsychopatzWindow.createChildren(self)
+    PsychopatzFixedWindow.createChildren(self)
+    -- Match Companions UI: prevent minimize/pin and hide corner X in favor of footer Close.
+    if self.closeButton then self.closeButton:setVisible(false) end
+    if self.collapseButton then self.collapseButton:setVisible(false) end
+    if self.pinButton then self.pinButton:setVisible(false) end
 
     self.studioOptions = type(self.studioOptions) == "table" and self.studioOptions or {}
     self.model = Model.New({
         mode = self.studioOptions.mode or "live",
+        initialPresetId = self.studioOptions.initialPresetId,
     })
     self.activeTabId = self.studioOptions.initialTab or "presets"
     self.tabButtons = {}
@@ -80,6 +86,15 @@ function MarketSenseEconomyStudioWindow:createChildren()
             self.model:resetDraft()
             self:onDraftMutated()
             self:refreshActiveTab()
+        end,
+    })
+
+    self.closeFooterBtn = UI.CreateButton(self, {
+        id = "studio_close",
+        title = tr("UI_MarketSenseStudio_Close", "Close"),
+        variant = "quiet",
+        onclick = function()
+            self:close()
         end,
     })
 
@@ -123,6 +138,7 @@ function MarketSenseEconomyStudioWindow:selectTab(tabId)
         UI.SetButtonVariant(self.tabButtons[id], isCurrent and "primary" or "quiet")
         self.tabs[id].panel:setVisible(isCurrent)
     end
+    self:requestResponsiveLayout(true)
     self:refreshActiveTab()
     self:refreshChrome()
 end
@@ -135,6 +151,13 @@ function MarketSenseEconomyStudioWindow:refreshActiveTab()
 end
 
 function MarketSenseEconomyStudioWindow:onDraftMutated()
+    -- Update Active Changes badge count live whenever any slider/preset/rule changes.
+    local rows = self.model and self.model:getDiffSummary() or {}
+    local diffBtn = self.tabButtons and self.tabButtons["diff"]
+    if diffBtn and type(diffBtn.setTitle) == "function" then
+        local title = #rows > 0 and ("Active Changes (" .. tostring(#rows) .. ")") or "Active Changes"
+        diffBtn:setTitle(title)
+    end
     self:refreshChrome()
 end
 
@@ -153,21 +176,21 @@ function MarketSenseEconomyStudioWindow:refreshChrome()
 end
 
 function MarketSenseEconomyStudioWindow:onResponsiveLayout()
-    local rect = self:getContentRect({ top = 6, bottom = 6 })
-    local pad = 8
+    -- Respect the window title bar (default top = 30 scaled px, never top = 6!).
+    local rect = self:getContentRect({ bottom = 10 })
+    local gap = Layout.Pixels(8, self.uiScale)
+    local tabH = Layout.Pixels(TAB_BAR_HEIGHT - 6, self.uiScale)
     local tabCount = #TAB_SPECS
-    local tabW = math.floor((rect.width - pad * (tabCount - 1)) / tabCount)
+    local tabW = math.floor((rect.width - gap * (tabCount - 1)) / tabCount)
     for i = 1, tabCount do
         local spec = TAB_SPECS[i]
-        local btn = self.tabButtons[spec.id]
-        btn:setX(rect.x + (i - 1) * (tabW + pad))
-        btn:setY(rect.y)
-        btn:setWidth(tabW)
-        btn:setHeight(TAB_BAR_HEIGHT - 6)
+        Layout.SetBounds(self.tabButtons[spec.id],
+            rect.x + (i - 1) * (tabW + gap), rect.y, tabW, tabH)
     end
 
-    local bodyY = rect.y + TAB_BAR_HEIGHT
-    local bodyH = math.max(220, rect.height - TAB_BAR_HEIGHT - FOOTER_HEIGHT)
+    local bodyY = rect.y + tabH + gap
+    local footerH = Layout.Pixels(FOOTER_HEIGHT, self.uiScale)
+    local bodyH = math.max(220, rect.height - (bodyY - rect.y) - footerH)
     for i = 1, tabCount do
         local tab = self.tabs[TAB_SPECS[i].id]
         if tab and type(tab.layout) == "function" then
@@ -175,22 +198,22 @@ function MarketSenseEconomyStudioWindow:onResponsiveLayout()
         end
     end
 
-    local footerY = rect.y + rect.height - FOOTER_HEIGHT + 10
-    self.applyBtn:setX(rect.x + rect.width - 170)
-    self.applyBtn:setY(footerY)
-    self.applyBtn:setWidth(170)
-    self.applyBtn:setHeight(28)
+    local btnH = Layout.Pixels(28, self.uiScale)
+    local footerY = rect.y + rect.height - btnH
+    local applyW = Layout.Pixels(168, self.uiScale)
+    local resetW = Layout.Pixels(126, self.uiScale)
+    local closeW = Layout.Pixels(92, self.uiScale)
 
-    self.resetDraftBtn:setX(rect.x + rect.width - 310)
-    self.resetDraftBtn:setY(footerY)
-    self.resetDraftBtn:setWidth(132)
-    self.resetDraftBtn:setHeight(28)
+    Layout.SetBounds(self.applyBtn, rect.x + rect.width - applyW, footerY, applyW, btnH)
+    Layout.SetBounds(self.resetDraftBtn, rect.x + rect.width - applyW - gap - resetW, footerY, resetW, btnH)
+    Layout.SetBounds(self.closeFooterBtn, rect.x + rect.width - applyW - gap - resetW - gap - closeW, footerY, closeW, btnH)
 end
 
 function MarketSenseEconomyStudioWindow:render()
-    PsychopatzWindow.render(self)
-    local rect = self:getContentRect({ top = 6, bottom = 6 })
-    local footerY = rect.y + rect.height - FOOTER_HEIGHT + 14
+    PsychopatzFixedWindow.render(self)
+    local rect = self:getContentRect({ bottom = 10 })
+    local btnH = Layout.Pixels(28, self.uiScale)
+    local footerY = rect.y + rect.height - btnH + 6
     local text = Theme.colors.text
     local muted = Theme.colors.textMuted
     local status = (self.model and self.model.statusMessage ~= "") and self.model.statusMessage or ""
@@ -198,14 +221,15 @@ function MarketSenseEconomyStudioWindow:render()
         if not self.model.canEdit then
             status = "Read-only inspection mode (MP Admin required to edit live economy)."
         elseif self.model:isDirty() then
-            status = "Unsaved draft changes — click Apply to activate."
+            status = "Unsaved changes — click " .. (self.model.mode == "pregame" and "Stage for New World" or "Apply to World") .. "."
         else
-            status = "Policy active (fingerprint " .. tostring(self.model.baselineFingerprint or "") .. ")."
+            status = "Policy ready (fingerprint " .. tostring(self.model.baselineFingerprint or "") .. ")."
         end
     end
-    local maxW = math.max(120, rect.width - 330)
+    local reservedRight = Layout.Pixels(168 + 126 + 92 + 32, self.uiScale)
+    local maxW = math.max(120, rect.width - reservedRight)
     local col = (self.model and self.model:isDirty()) and text or muted
-    self:drawText(Layout.Ellipsize(status, UIFont.Small, maxW), rect.x + 4, footerY,
+    self:drawText(Layout.Ellipsize(status, UIFont.Small, maxW), rect.x + 2, footerY,
         col.r, col.g, col.b, col.a, UIFont.Small)
 end
 
@@ -225,10 +249,11 @@ function MarketSenseEconomyStudioWindow.Open(options)
         else
             existing:setVisible(true)
             existing:bringToTop()
+            existing.studioOptions = options
             existing.model:reloadFromActive()
             if options.initialTab then existing:selectTab(options.initialTab) end
             existing:refreshActiveTab()
-            existing:refreshChrome()
+            existing:onDraftMutated()
             return existing
         end
     end
@@ -237,6 +262,8 @@ function MarketSenseEconomyStudioWindow.Open(options)
         title = tr("UI_MarketSenseStudio_Title", "MarketSense Economy Studio"),
         persistenceKey = "MarketSense.EconomyStudio",
         resizable = true,
+        collapsible = false,
+        pin = true,
         responsiveSpec = {
             width = 1040,
             height = 760,
@@ -253,11 +280,11 @@ function MarketSenseEconomyStudioWindow.Open(options)
     if options.alwaysOnTop == true and type(window.setAlwaysOnTop) == "function" then
         window:setAlwaysOnTop(true)
     end
+    window:onDraftMutated()
     MarketSenseEconomyStudioWindow.instance = window
     return window
 end
 
--- Register in DebugHub
 if PsychopatzCore.DebugHub and PsychopatzCore.DebugHub.RegisterTool then
     PsychopatzCore.DebugHub.RegisterTool({
         id = "marketsense.economyStudio",
@@ -275,7 +302,6 @@ if PsychopatzCore.DebugHub and PsychopatzCore.DebugHub.RegisterTool then
     })
 end
 
--- Register in CommandHub (so SP players & MP Admins can open Economy Studio mid-game in 1 click)
 local cmdReg = PsychopatzCore.UI and PsychopatzCore.UI.CommandHubRegistry or nil
 if cmdReg and type(cmdReg.RegisterCategory) == "function" then
     cmdReg.RegisterCategory({

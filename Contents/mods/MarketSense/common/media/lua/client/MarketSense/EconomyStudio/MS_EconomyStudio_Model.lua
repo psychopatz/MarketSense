@@ -84,6 +84,21 @@ function Model.New(options)
         sourcePolicy = PolicyEngine.GetActivePolicy()
     end
     local clean = PolicySchema.Sanitize(sourcePolicy)
+    if options.initialPresetId ~= nil and PolicySchema.IsEmpty(clean) then
+        local presetId = tonumber(options.initialPresetId) or 1
+        if presetId >= 1 and presetId <= 4 and presetId ~= 1 then
+            local profile = PolicySchema.GetPresetProfile(presetId)
+            clean.global.economyPreset = presetId
+            if presetId ~= 4 then
+                clean.global.globalPricePercent = profile.globalPricePercent
+                clean.global.globalStockPercent = profile.globalStockPercent
+                clean.global.rareItemPremiumPercent = profile.rareItemPremiumPercent
+                clean.global.usedConditionImpactPercent = profile.usedConditionImpactPercent
+                clean.global.priceVariationPercent = profile.priceVariationPercent
+            end
+            clean = PolicySchema.Sanitize(clean)
+        end
+    end
     local self = setmetatable({
         mode = mode,
         canEdit = mode == "pregame" or PolicyClient.CanEditLiveWorld() == true,
@@ -116,6 +131,11 @@ end
 function Model:getEffectiveGlobal(field, fallback)
     local g = self.draft.global or {}
     if g[field] ~= nil then return g[field] end
+    local presetId = g.economyPreset
+    if presetId ~= nil then
+        local profile = PolicySchema.GetPresetProfile(presetId)
+        if profile[field] ~= nil then return profile[field] end
+    end
     local cfg = MarketSense and MarketSense.ItemRuntimeConfig
     if field == "economyPreset" then return (cfg and cfg.pricing and cfg.pricing.economyPreset) or fallback or 1 end
     if field == "globalPricePercent" then return (cfg and cfg.pricing and cfg.pricing.globalPricePercent) or fallback or 100 end
@@ -127,10 +147,49 @@ function Model:getEffectiveGlobal(field, fallback)
     return fallback
 end
 
+-- Cascading preset selection: updates all 5 global economy sliders to match
+-- the chosen preset immediately so every slider, preview, and diff stays in sync.
+function Model:applyPreset(presetId)
+    if not self.canEdit then return false, "read_only" end
+    local id = math.max(1, math.min(4, math.floor(tonumber(presetId) or 1)))
+    self.draft.global = self.draft.global or {}
+    if id == 4 then
+        self.draft.global.economyPreset = 4
+    else
+        local profile = PolicySchema.GetPresetProfile(id)
+        self.draft.global.economyPreset = id
+        self.draft.global.globalPricePercent = profile.globalPricePercent
+        self.draft.global.globalStockPercent = profile.globalStockPercent
+        self.draft.global.rareItemPremiumPercent = profile.rareItemPremiumPercent
+        self.draft.global.usedConditionImpactPercent = profile.usedConditionImpactPercent
+        self.draft.global.priceVariationPercent = profile.priceVariationPercent
+    end
+    self.draft = PolicySchema.Sanitize(self.draft)
+    local profile = PolicySchema.GetPresetProfile(id)
+    self.statusMessage = "Selected preset: " .. tostring(profile.name)
+    return true
+end
+
 function Model:setGlobal(field, value)
     if not self.canEdit then return false, "read_only" end
+    if field == "economyPreset" then
+        return self:applyPreset(value)
+    end
     self.draft.global = self.draft.global or {}
+    -- Materialize current preset values before changing one slider so other sliders
+    -- keep their visible preset positions instead of snapping back to 100%.
+    if self.draft.global.economyPreset ~= nil and self.draft.global.economyPreset ~= 4 then
+        local curProfile = PolicySchema.GetPresetProfile(self.draft.global.economyPreset)
+        if self.draft.global.globalPricePercent == nil then self.draft.global.globalPricePercent = curProfile.globalPricePercent end
+        if self.draft.global.globalStockPercent == nil then self.draft.global.globalStockPercent = curProfile.globalStockPercent end
+        if self.draft.global.rareItemPremiumPercent == nil then self.draft.global.rareItemPremiumPercent = curProfile.rareItemPremiumPercent end
+        if self.draft.global.usedConditionImpactPercent == nil then self.draft.global.usedConditionImpactPercent = curProfile.usedConditionImpactPercent end
+        if self.draft.global.priceVariationPercent == nil then self.draft.global.priceVariationPercent = curProfile.priceVariationPercent end
+    end
     self.draft.global[field] = value
+    if field ~= "priceVariationSeed" then
+        self.draft.global.economyPreset = PolicySchema.MatchBuiltInPreset(self.draft.global)
+    end
     self.draft = PolicySchema.Sanitize(self.draft)
     return true
 end
@@ -265,7 +324,13 @@ function Model:revertDiffRow(row)
     if not self.canEdit or type(row) ~= "table" then return false, "read_only" end
     local sec, key = row.section, row.key
     if sec == "global" then
+        if key == "economyPreset" then
+            return self:applyPreset(1)
+        end
         self.draft.global[key] = nil
+        if key ~= "priceVariationSeed" then
+            self.draft.global.economyPreset = PolicySchema.MatchBuiltInPreset(self.draft.global)
+        end
     elseif sec == "categories" then
         self.draft.categories[key] = nil
     elseif sec == "subcategories" then

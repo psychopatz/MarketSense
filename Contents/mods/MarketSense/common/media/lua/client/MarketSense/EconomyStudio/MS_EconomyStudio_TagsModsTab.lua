@@ -1,6 +1,7 @@
--- Tab 3: Tags, Rarity/Quality Descriptors & Loaded Workshop Mods Editor.
+-- Tab 3: Tags, Rarity/Quality Descriptors & Loaded Workshop Mods with Interactive Sliders.
 
 require "PsychopatzCore/UI/PsychopatzUI"
+require "PsychopatzCore/UI/Components/PsychopatzSlider"
 
 local UI = PsychopatzCore.UI
 local Theme = UI.Theme
@@ -31,6 +32,7 @@ function TagsModsTab.Create(parent, owner)
         filterKind = "rarity_quality",
         selectedRow = nil,
         samplePreviews = {},
+        _syncing = false,
     }, TagsModsTab)
 
     self.rarityBtn = UI.CreateButton(panel, {
@@ -58,21 +60,76 @@ function TagsModsTab.Create(parent, owner)
         self:selectRow(row)
     end
 
-    self.pricePctEntry = UI.CreateTextEntry(panel, { width = 100, height = 24, numbersOnly = true, text = "100" })
-    self.stockPctEntry = UI.CreateTextEntry(panel, { width = 100, height = 24, numbersOnly = true, text = "100" })
-    self.addEntry = UI.CreateTextEntry(panel, { width = 100, height = 24, text = "0" })
-    self.minPriceEntry = UI.CreateTextEntry(panel, { width = 100, height = 24, numbersOnly = true, text = "" })
+    self.priceSlider = UI.CreateSlider(panel, {
+        id = "tag_price_slider", min = 10, max = 500, step = 5, value = 100,
+        onChange = function(_, v)
+            if self._syncing then return end
+            self._syncing = true
+            self.pricePctEntry:setText(tostring(math.floor(v + 0.5)))
+            self._syncing = false
+            self:commitEdits()
+        end,
+    })
+    self.pricePctEntry = UI.CreateTextEntry(panel, {
+        width = 58, height = 24, numbersOnly = true, text = "100",
+        onTextChange = function()
+            if self._syncing then return end
+            local v = tonumber(self.pricePctEntry:getText())
+            if v then
+                self._syncing = true
+                self.priceSlider:setValue(v, true)
+                self._syncing = false
+                self:commitEdits()
+            end
+        end,
+    })
+
+    self.stockSlider = UI.CreateSlider(panel, {
+        id = "mod_stock_slider", min = 10, max = 500, step = 5, value = 100,
+        onChange = function(_, v)
+            if self._syncing then return end
+            self._syncing = true
+            self.stockPctEntry:setText(tostring(math.floor(v + 0.5)))
+            self._syncing = false
+            self:commitEdits()
+        end,
+    })
+    self.stockPctEntry = UI.CreateTextEntry(panel, {
+        width = 58, height = 24, numbersOnly = true, text = "100",
+        onTextChange = function()
+            if self._syncing then return end
+            local v = tonumber(self.stockPctEntry:getText())
+            if v then
+                self._syncing = true
+                self.stockSlider:setValue(v, true)
+                self._syncing = false
+                self:commitEdits()
+            end
+        end,
+    })
+
+    self.addEntry = UI.CreateTextEntry(panel, {
+        width = 96, height = 24, text = "0",
+        onTextChange = function()
+            if not self._syncing then self:commitEdits() end
+        end,
+    })
+    self.minPriceEntry = UI.CreateTextEntry(panel, {
+        width = 96, height = 24, numbersOnly = true, text = "",
+        onTextChange = function()
+            if not self._syncing then self:commitEdits() end
+        end,
+    })
     self.disableModCheck = UI.CreateCheckbox(panel, {
         title = "Disable entire mod in MarketSense / Traders",
         checked = false,
+        onChange = function()
+            if not self._syncing then self:commitEdits() end
+        end,
     })
 
-    self.applyBtn = UI.CreateButton(panel, {
-        id = "apply_tag_mod", title = "Set Rule", variant = "primary",
-        onclick = function() self:commitEdits() end,
-    })
     self.clearBtn = UI.CreateButton(panel, {
-        id = "clear_tag_mod", title = "Clear Rule", variant = "quiet",
+        id = "clear_tag_mod", title = "Reset Rule to Default", variant = "quiet",
         onclick = function() self:clearEdits() end,
     })
 
@@ -82,7 +139,7 @@ function TagsModsTab.Create(parent, owner)
         local text = Theme.colors.text
         local muted = Theme.colors.textMuted
         local pad = 12
-        local leftW = math.floor((self:getWidth() - pad * 3) * 0.45)
+        local leftW = math.floor((self:getWidth() - pad * 3) * 0.44)
         local rx = pad * 2 + leftW
         local rw = self:getWidth() - rx - pad
 
@@ -90,15 +147,19 @@ function TagsModsTab.Create(parent, owner)
         UI.DrawSectionTitle(self, title, rx, 8, rw)
 
         local y = 44
-        self:drawText("Price Multiplier (% — 100 = default):", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small); y = y + 34
+        self:drawText("Price Multiplier:", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small)
+        self:drawText("%", rx + rw - 12, y + 3, muted.r, muted.g, muted.b, muted.a, UIFont.Small)
+        y = y + 38
         if tab.filterKind == "mods" then
-            self:drawText("Stock Multiplier (% — 100 = default):", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small); y = y + 34
+            self:drawText("Stock Multiplier:", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small)
+            self:drawText("%", rx + rw - 12, y + 3, muted.r, muted.g, muted.b, muted.a, UIFont.Small)
+            y = y + 38
         end
         self:drawText("Flat Price Offset (+/- $):", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small); y = y + 34
-        self:drawText("Minimum Price Floor ($):", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small); y = y + 72
+        self:drawText("Minimum Price Floor ($):", rx, y + 3, text.r, text.g, text.b, text.a, UIFont.Small)
 
-        local py = y + 36
-        UI.DrawSectionTitle(self, "Live Sample Price Preview", rx, py, rw)
+        local py = tab.filterKind == "mods" and 272 or 212
+        UI.DrawSectionTitle(self, "Live Sample Preview (Updates As You Drag)", rx, py, rw)
         py = py + 28
         if #tab.samplePreviews == 0 then
             self:drawText("No loaded catalog items match this selection.", rx, py, muted.r, muted.g, muted.b, muted.a, UIFont.Small)
@@ -106,10 +167,10 @@ function TagsModsTab.Create(parent, owner)
             for i = 1, #tab.samplePreviews do
                 local s = tab.samplePreviews[i]
                 local suffix = s.blocked and "  [BLOCKED]" or ""
-                local line = string.format("%s:  $%d  ->  $%d%s",
+                local line = string.format("%s:  $%d -> $%d%s",
                     tostring(s.fullType), tonumber(s.currentPrice) or 0, tonumber(s.previewPrice) or 0, suffix)
-                self:drawText(line, rx, py, text.r, text.g, text.b, text.a, UIFont.Small)
-                py = py + 22
+                self:drawText(Layout.Ellipsize(line, UIFont.Small, rw), rx, py, text.r, text.g, text.b, text.a, UIFont.Small)
+                py = py + 24
             end
         end
     end
@@ -127,38 +188,44 @@ function TagsModsTab:setFilterKind(kind)
 end
 
 function TagsModsTab:layout(x, y, w, h)
-    self.panel:setX(x); self.panel:setY(y)
-    self.panel:setWidth(w); self.panel:setHeight(h)
+    Layout.SetBounds(self.panel, x, y, w, h)
     local pad = 12
-    local leftW = math.floor((w - pad * 3) * 0.45)
+    local leftW = math.floor((w - pad * 3) * 0.44)
     local rx = pad * 2 + leftW
     local rw = w - rx - pad
     local btnW = math.floor((leftW - 12) / 3)
 
-    self.rarityBtn:setX(pad); self.rarityBtn:setY(10); self.rarityBtn:setWidth(btnW); self.rarityBtn:setHeight(26)
-    self.tagsBtn:setX(pad + btnW + 6); self.tagsBtn:setY(10); self.tagsBtn:setWidth(btnW); self.tagsBtn:setHeight(26)
-    self.modsBtn:setX(pad + (btnW + 6) * 2); self.modsBtn:setY(10); self.modsBtn:setWidth(btnW); self.modsBtn:setHeight(26)
+    Layout.SetBounds(self.rarityBtn, pad, 10, btnW, 26)
+    Layout.SetBounds(self.tagsBtn, pad + btnW + 6, 10, btnW, 26)
+    Layout.SetBounds(self.modsBtn, pad + (btnW + 6) * 2, 10, btnW, 26)
 
-    self.searchEntry:setX(pad); self.searchEntry:setY(42); self.searchEntry:setWidth(leftW); self.searchEntry:setHeight(26)
-    self.entryList:setX(pad); self.entryList:setY(74); self.entryList:setWidth(leftW); self.entryList:setHeight(math.max(120, h - 86))
+    Layout.SetBounds(self.searchEntry, pad, 42, leftW, 26)
+    Layout.SetBounds(self.entryList, pad, 74, leftW, math.max(120, h - 86))
 
     local isMods = self.filterKind == "mods"
-    local ex = rx + math.max(210, rw - 110)
+    local labelW = 135
+    local boxW = 54
+    local sliderW = math.max(90, rw - labelW - boxW - 22)
     local fy = 44
-    self.pricePctEntry:setX(ex); self.pricePctEntry:setY(fy); self.pricePctEntry:setWidth(100); self.pricePctEntry:setHeight(24); fy = fy + 34
+    Layout.SetBounds(self.priceSlider, rx + labelW, fy, sliderW, 24)
+    Layout.SetBounds(self.pricePctEntry, rx + rw - boxW - 16, fy, boxW, 24)
+    fy = fy + 38
+
+    self.stockSlider:setVisible(isMods)
     self.stockPctEntry:setVisible(isMods)
     if isMods then
-        self.stockPctEntry:setX(ex); self.stockPctEntry:setY(fy); self.stockPctEntry:setWidth(100); self.stockPctEntry:setHeight(24); fy = fy + 34
+        Layout.SetBounds(self.stockSlider, rx + labelW, fy, sliderW, 24)
+        Layout.SetBounds(self.stockPctEntry, rx + rw - boxW - 16, fy, boxW, 24)
+        fy = fy + 38
     end
-    self.addEntry:setX(ex); self.addEntry:setY(fy); self.addEntry:setWidth(100); self.addEntry:setHeight(24); fy = fy + 34
-    self.minPriceEntry:setX(ex); self.minPriceEntry:setY(fy); self.minPriceEntry:setWidth(100); self.minPriceEntry:setHeight(24); fy = fy + 34
+    Layout.SetBounds(self.addEntry, rx + rw - 96, fy, 96, 24); fy = fy + 34
+    Layout.SetBounds(self.minPriceEntry, rx + rw - 96, fy, 96, 24); fy = fy + 34
 
     self.disableModCheck:setVisible(isMods)
     if isMods then
-        self.disableModCheck:setX(rx); self.disableModCheck:setY(fy); self.disableModCheck:setWidth(rw); self.disableModCheck:setHeight(24); fy = fy + 30
+        Layout.SetBounds(self.disableModCheck, rx, fy, rw, 24); fy = fy + 30
     end
-    self.applyBtn:setX(rx); self.applyBtn:setY(fy + 4); self.applyBtn:setWidth(116); self.applyBtn:setHeight(26)
-    self.clearBtn:setX(rx + 124); self.clearBtn:setY(fy + 4); self.clearBtn:setWidth(116); self.clearBtn:setHeight(26)
+    Layout.SetBounds(self.clearBtn, rx, fy + 4, 175, 26)
 end
 
 function TagsModsTab:selectRow(row)
@@ -169,11 +236,17 @@ function TagsModsTab:selectRow(row)
         return
     end
     local rule = row.kind == "mod" and model.draft.mods[row.key] or model.draft.tags[row.key]
-    self.pricePctEntry:setText(tostring(rule and rule.pricePercent or 100))
-    self.stockPctEntry:setText(tostring(rule and rule.stockPercent or 100))
+    self._syncing = true
+    local pPct = rule and rule.pricePercent or 100
+    local sPct = rule and rule.stockPercent or 100
+    self.priceSlider:setValue(pPct, true)
+    self.pricePctEntry:setText(tostring(pPct))
+    self.stockSlider:setValue(sPct, true)
+    self.stockPctEntry:setText(tostring(sPct))
     self.addEntry:setText(tostring(rule and rule.add or 0))
     self.minPriceEntry:setText(rule and rule.minPrice and tostring(rule.minPrice) or "")
     self.disableModCheck:setChecked(rule and rule.disabled == true or false)
+    self._syncing = false
     self.samplePreviews = model:previewSamples(row.samples)
 end
 
@@ -190,11 +263,13 @@ function TagsModsTab:commitEdits()
         rule.stockPercent = tonumber(self.stockPctEntry:getText())
         rule.disabled = self.disableModCheck:getChecked() == true
         model:setModRule(row.key, rule)
+        row.modified = model.draft.mods[row.key] ~= nil
     else
         model:setTagRule(row.key, rule)
+        row.modified = model.draft.tags[row.key] ~= nil
     end
+    self.samplePreviews = model:previewSamples(row.samples)
     self.owner:onDraftMutated()
-    self:refresh()
 end
 
 function TagsModsTab:clearEdits()
@@ -228,11 +303,12 @@ end
 function TagsModsTab:refresh()
     self:refreshListOnly()
     local editable = self.owner.model and self.owner.model.canEdit == true or false
+    self.priceSlider:setEnabled(editable)
+    self.stockSlider:setEnabled(editable)
     self.pricePctEntry:setEditable(editable)
     self.stockPctEntry:setEditable(editable)
     self.addEntry:setEditable(editable)
     self.minPriceEntry:setEditable(editable)
-    self.applyBtn:setEnable(editable)
     self.clearBtn:setEnable(editable)
 end
 
