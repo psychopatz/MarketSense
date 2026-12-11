@@ -149,6 +149,35 @@ function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, i
     local normalizedTags = facts.normalizedTags
     local normalizedTagList = facts.normalizedTagList
 
+    local weaponCategories = Core.listFromJavaCollection(Core.safeCall(scriptItem, "getWeaponCategories", nil))
+    local itemTypeTokenVal = normalizeToken((string.match(Core.lower(itemType), "([^:]+)$") or itemType))
+    local isWeaponItem = itemTypeTokenVal == "weapon"
+        or itemTypeTokenVal == "handweapon"
+        or itemTypeTokenVal == "weaponpart"
+        or #weaponCategories > 0
+        or (instance ~= nil and type(instanceof) == "function" and instanceof(instance, "HandWeapon") == true)
+
+    -- PZ 42.23 Item.java initializes `public float maxDamage = 1.5F;` on EVERY
+    -- item regardless of ItemType. Reading getMaxDamage() on non-weapons makes
+    -- Base.Matches / Base.Lighter / etc. look like weapons to RootArbiter.
+    local minDamage = isWeaponItem and math.max(0, preferNumber(instance, scriptItem, "getMinDamage", 0)) or 0
+    local maxDamage = isWeaponItem and math.max(0, preferNumber(instance, scriptItem, "getMaxDamage", 0)) or 0
+    local maxRange = isWeaponItem and math.max(0, preferNumber(instance, scriptItem, "getMaxRange", 0)) or 0
+    local maxHit = isWeaponItem and math.max(1, preferNumber(instance, scriptItem, "getMaxHitCount", 1)) or 1
+
+    -- PZ 42.23 Item.java:3459 has `return this.itemType == ItemType.FOOD || this.itemType == ItemType.DRAINABLE && this.spice;`
+    -- (missing parentheses), causing scriptItem:isSpice() to return TRUE for
+    -- every single Food item in the game! Always read Food:isSpice() from the
+    -- live Food instance instead of scriptItem:isSpice() when itemType is food.
+    local isSpice = false
+    if instance ~= nil and isFoodInstance == true then
+        isSpice = Core.safeBoolean(instance, "isSpice", false)
+    elseif itemTypeTokenVal ~= "food" then
+        isSpice = Core.safeBoolean(scriptItem, "isSpice", false)
+    elseif instance == nil then
+        isSpice = Core.safeBoolean(scriptItem, "isSpice", false)
+    end
+
     local context = {
         item = scriptItem,
         fullType = fullType ~= "" and fullType or (moduleName .. "." .. typeName),
@@ -209,10 +238,10 @@ function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, i
         isCooked = isCooked,
         isBurnt = isBurnt,
         heat = heat,
-        minDamage = math.max(0, preferNumber(instance, scriptItem, "getMinDamage", 0)),
-        maxDamage = math.max(0, preferNumber(instance, scriptItem, "getMaxDamage", 0)),
-        maxRange = math.max(0, preferNumber(instance, scriptItem, "getMaxRange", 0)),
-        maxHit = math.max(1, preferNumber(instance, scriptItem, "getMaxHitCount", 1)),
+        minDamage = minDamage,
+        maxDamage = maxDamage,
+        maxRange = maxRange,
+        maxHit = maxHit,
         conditionMax = conditionMax,
         condition = currentCondition,
         conditionRatio = conditionRatio,
@@ -301,9 +330,9 @@ function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, i
         isActualLiquid = isActualLiquid,
         isFluidContainer = fluidContainer ~= nil,
         tags = tags, normalizedTagList = normalizedTagList, normalizedTags = normalizedTags,
-        weaponCategories = Core.listFromJavaCollection(Core.safeCall(scriptItem, "getWeaponCategories", nil)),
+        weaponCategories = weaponCategories,
         isTwoHandWeapon = isTwoHandWeapon,
-        isSpice = Core.safeBoolean(scriptItem, "isSpice", false),
+        isSpice = isSpice,
         isPoison = Core.safeBoolean(scriptItem, "isPoison", false),
         alcoholPower = alcoholPower,
         fatigueChange = Core.safeNumber(scriptItem, "getFatigueChange", 0),

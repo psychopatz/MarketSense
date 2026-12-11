@@ -13,7 +13,7 @@ from .scan_scope import normalize_category_filter
 
 
 # Bumped when the result row universe or exposed runtime evidence changes.
-CACHE_FORMAT_VERSION = 12
+CACHE_FORMAT_VERSION = 13
 
 # Presentation changes (GUI, terminal formatting, exports, and heuristic
 # reports) must not force the expensive Workshop/Lua evaluation to run again.
@@ -164,7 +164,7 @@ class ResultCache:
         temporary.replace(self.path)
         self._prune()
 
-    def _prune(self, keep: int = 20) -> None:
+    def _prune(self, keep: int = 5) -> None:
         def modified(path: Path) -> int:
             try:
                 return path.stat().st_mtime_ns

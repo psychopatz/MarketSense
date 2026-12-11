@@ -211,13 +211,39 @@ end
 
 function MarketSenseEconomyStudioWindow:render()
     PsychopatzFixedWindow.render(self)
+    -- Auto-refresh tabs as soon as a background OnFETick/OnTick catalog rebuild commits.
+    local curCatalogRev = MarketSense and type(MarketSense.GetCatalogRevision) == "function"
+        and MarketSense.GetCatalogRevision() or 0
+    if self._observedCatalogRevision ~= nil and curCatalogRev ~= self._observedCatalogRevision then
+        self._observedCatalogRevision = curCatalogRev
+        local itemsTab = self.tabs and self.tabs["items"]
+        if itemsTab then itemsTab._catalogRevision = nil end
+        self:refreshActiveTab()
+    elseif self._observedCatalogRevision == nil then
+        self._observedCatalogRevision = curCatalogRev
+    end
+
     local rect = self:getContentRect({ bottom = 10 })
     local btnH = Layout.Pixels(28, self.uiScale)
     local footerY = rect.y + rect.height - btnH + 6
     local text = Theme.colors.text
     local muted = Theme.colors.textMuted
-    local status = (self.model and self.model.statusMessage ~= "") and self.model.statusMessage or ""
-    if status == "" and self.model then
+    local buildProgress = MarketSense and type(MarketSense.GetCatalogBuildProgress) == "function"
+        and MarketSense.GetCatalogBuildProgress() or nil
+    local status = ""
+    if buildProgress and (buildProgress.active or buildProgress.pending) then
+        if buildProgress.active and (buildProgress.total or 0) > 0 then
+            status = string.format("Auto-building item catalog (%s): %d%% (%d / %d)...",
+                tostring(buildProgress.phase or "items"),
+                tonumber(buildProgress.percent) or 0,
+                tonumber(buildProgress.processed) or 0,
+                tonumber(buildProgress.total) or 0)
+        else
+            status = "Auto-building item catalog in background..."
+        end
+    elseif self.model and self.model.statusMessage ~= "" then
+        status = self.model.statusMessage
+    elseif self.model then
         if not self.model.canEdit then
             status = "Read-only inspection mode (MP Admin required to edit live economy)."
         elseif self.model:isDirty() then
@@ -228,7 +254,7 @@ function MarketSenseEconomyStudioWindow:render()
     end
     local reservedRight = Layout.Pixels(168 + 126 + 92 + 32, self.uiScale)
     local maxW = math.max(120, rect.width - reservedRight)
-    local col = (self.model and self.model:isDirty()) and text or muted
+    local col = ((buildProgress and buildProgress.active) or (self.model and self.model:isDirty())) and text or muted
     self:drawText(Layout.Ellipsize(status, UIFont.Small, maxW), rect.x + 2, footerY,
         col.r, col.g, col.b, col.a, UIFont.Small)
 end

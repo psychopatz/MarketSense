@@ -8,7 +8,7 @@ local Signals = require "MarketSense/MS_PropertyReader_Signals"
 local readNumber = Signals.readNumber
 local readFluidCategories = Signals.readFluidCategories
 
-local function read(target)
+local function read(target, scriptItem, isTemporary)
     local fluidContainer = Core.safeCall(target, "getFluidContainer", nil)
     local fluidType = ""
     local fluidCategory = ""
@@ -32,6 +32,26 @@ local function read(target)
         fluid = Core.safeCall(fluidContainer, "getPrimaryFluid", nil)
         fluidIsEmpty = Core.safeBoolean(fluidContainer, "isEmpty", fluid == nil)
         fluidIsMixture = Core.safeBoolean(fluidContainer, "isMixture", false)
+
+        -- PZ 42.23 FluidContainer.java uses Rand.Next() when PickRandomFluid=true
+        -- (e.g., Base.WaterBottle randomly rolls Water vs CarbonatedWater on every
+        -- temporary instance). For definition-level catalog evaluation, read the
+        -- first declared initial fluid deterministically so in-game & offline match.
+        if isTemporary == true and scriptItem ~= nil and ComponentType ~= nil and ComponentType.FluidContainer ~= nil then
+            local compScript = Core.safeCall(scriptItem, "getComponentScriptFor", nil, ComponentType.FluidContainer)
+            if compScript and Core.safeBoolean(compScript, "isInitialFluidsIsRandom", false) == true then
+                local initialFluids = Core.safeCall(compScript, "getInitialFluids", nil)
+                if initialFluids and type(initialFluids.size) == "function" and initialFluids:size() > 0 then
+                    local firstScript = initialFluids:get(0)
+                    local firstFluid = firstScript and Core.safeCall(firstScript, "getFluid", nil) or nil
+                    if firstFluid ~= nil then
+                        fluid = firstFluid
+                        fluidIsEmpty = false
+                    end
+                end
+            end
+        end
+
         if fluid then
             fluidType       = tostring(Core.safeCall(fluid, "getFluidType", ""))
             fluidTypeString = Core.safeString(fluid, "getFluidTypeString", "")

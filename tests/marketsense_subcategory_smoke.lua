@@ -189,6 +189,73 @@ expect("RagFilter", {
     tags = { "Base:ragfilter" },
 }, "MiscSafety", "Misc/Safety/Safety.txt", "misc_safety_tag_or_name")
 
+-- B42.23 parity regressions:
+-- 1. WalkieTalkie1 displayName "Toys-R-Mine Walkie Talkie" must never match "mine" -> WeaponExplosive
+expectFinal("WalkieTalkie1", {
+    itemType = "base:radio", displayCategory = "Communications",
+    displayName = "Toys-R-Mine Walkie Talkie", tags = { "Base:usesbattery" },
+}, "ElectronicsCommunicator", "Electronics/Communicator/Communicator.txt")
+
+-- 2. Base.Apple with evolvedRecipe containing "Oatmeal" must stay FoodPerishableFruits
+expectFinal("Apple", {
+    itemType = "base:food", displayCategory = "Food", foodType = "Fruits",
+    isFoodInstance = true, hasFoodNutritionEvidence = true,
+    foodDaysFresh = 5, foodDaysRotten = 8,
+    evolvedRecipe = "Cake:16;FruitSalad:8;Oatmeal:4;Salad:8",
+}, "FoodPerishableFruits", "Food/Perishable/Fruits.txt")
+
+-- 3. PropertyReader must ignore PZ Java Item.java's buggy isSpice() on Food and default maxDamage=1.5F on non-weapons
+local PropertyReader = assert(require "MarketSense/MS_PropertyReader")
+local Stock = assert(require "MarketSense/MS_Stock")
+local fakeBuggyAppleScript = {
+    getFullName = function() return "Base.Apple" end,
+    getModuleName = function() return "Base" end,
+    getName = function() return "Apple" end,
+    getDisplayName = function() return "Apple" end,
+    getDisplayCategory = function() return "Food" end,
+    getItemType = function() return "base:food" end,
+    isSpice = function() return true end, -- mirrors PZ 42.23 Item.java:3459 missing-parens bug
+    getMaxDamage = function() return 1.5 end, -- mirrors PZ 42.23 Item.java:111 universal default
+    getActualWeight = function() return 0.20000000298023224 end, -- Java float 0.2f
+    getDaysFresh = function() return 5 end,
+    getDaysTotallyRotten = function() return 8 end,
+    getCalories = function() return 95 end,
+}
+local fakeAppleInstance = {
+    getFoodType = function() return "Fruits" end,
+    isSpice = function() return false end,
+    getHungChange = function() return -0.16 end,
+    getThirstChangeUnmodified = function() return -0.07 end,
+    getActualWeight = function() return 0.20000000298023224 end,
+    getDaysFresh = function() return 5 end,
+    getDaysTotallyRotten = function() return 8 end,
+    getCalories = function() return 95 end,
+}
+local prevInstanceof = _G.instanceof
+_G.instanceof = function(obj, cls) return obj == fakeAppleInstance and (cls == "Food" or cls == "InventoryItem") end
+local appleCtx = PropertyReader.buildContext(fakeBuggyAppleScript, fakeAppleInstance)
+_G.instanceof = prevInstanceof
+T.equal(appleCtx.isSpice, false, "Food instance isSpice overrides buggy Item.java script isSpice()")
+T.equal(appleCtx.maxDamage, 0, "non-weapon Food strips Java default maxDamage=1.5F")
+T.equal(Stock.baseMaxForWeight(0.20000000298023224), Stock.baseMaxForWeight(0.20),
+    "Java float 0.2f matches Lua double 0.20 stock weight tier")
+
+local fakeMatchesScript = {
+    getFullName = function() return "Base.Matches" end,
+    getModuleName = function() return "Base" end,
+    getName = function() return "Matches" end,
+    getDisplayName = function() return "Matchbook" end,
+    getDisplayCategory = function() return "FireSource" end,
+    getItemType = function() return "base:drainable" end,
+    getMaxDamage = function() return 1.5 end, -- Java default on every Item
+    getActualWeight = function() return 0.1 end,
+    getTags = function() return { "base:startfire" } end,
+}
+local matchesCtx = PropertyReader.buildContext(fakeMatchesScript)
+T.equal(matchesCtx.maxDamage, 0, "non-weapon Matches strips Java default maxDamage=1.5F")
+local matchesRes = postLabelResolver.correct(matchesCtx, classifier.classify(matchesCtx))
+T.truthy(matchesRes.category ~= "Weapon", "Matches is never misclassified as Weapon (got " .. tostring(matchesRes.primary) .. ")")
+
 expectFinal("AKFlower", {
     moduleName = "NnC", itemType = "base:food", displayCategory = "Drugs",
     isCantEat = true, isFoodInstance = true,

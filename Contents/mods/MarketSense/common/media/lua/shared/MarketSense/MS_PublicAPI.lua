@@ -319,9 +319,9 @@ end
 function API.ResetSessionState()
     stopRequestQueue()
     requestQueue.requests = {}
-    if MarketSense.ItemsRegistry and type(MarketSense.ItemsRegistry.cancelPendingRebuild) == "function" then
-        MarketSense.ItemsRegistry.cancelPendingRebuild()
-    end
+    -- Do NOT cancel an in-flight PZS1 catalog auto-populate on OnMainMenuEnter:
+    -- PZ fires OnGameBoot -> OnMainMenuEnter at startup, and the catalog shard
+    -- is mod-list-scoped rather than save-scoped.
     if PolicyEngine and type(PolicyEngine.ResetPolicy) == "function" then
         PolicyEngine.ResetPolicy({ skipCatalogRefresh = true })
     end
@@ -450,6 +450,14 @@ function API.IsCatalogReady()
         and type(registry.isQueryReady) == "function"
         and registry.isQueryReady() == true
         or false
+end
+
+function API.GetCatalogBuildProgress()
+    local registry = MarketSense.ItemsRegistry
+    if registry and type(registry.getBuildProgress) == "function" then
+        return registry.getBuildProgress()
+    end
+    return { active = false, pending = false, phase = "idle", processed = 0, total = 0, percent = 0 }
 end
 
 function API.GetCatalogItem(fullType, options)

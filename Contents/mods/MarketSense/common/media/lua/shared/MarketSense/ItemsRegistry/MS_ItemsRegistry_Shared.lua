@@ -13,12 +13,14 @@ local Registry = MarketSense.ItemsRegistry
 
 Registry.SCHEMA_VERSION = 6
 Registry.GENERATOR_VERSION = 5
-Registry.PRICING_HEURISTIC_VERSION = 32
-Registry.SIGNATURE_VERSION = "market-sense-v25-battery-root"
+Registry.PRICING_HEURISTIC_VERSION = 33
+Registry.SIGNATURE_VERSION = "market-sense-v26-b42-23-parity"
 Registry.STORE_ID = "marketsense.catalog"
 Registry.STORE_NAMESPACE = "marketsense"
 Registry.STORE_BASE_NAME = "catalog"
 Registry.OUTPUT_HINT = "Zomboid/mod_storage/psychopatzcore/local/marketsense/catalog.{a,b}.bin"
+Registry.FE_REBUILD_ITEMS_PER_TICK = 64
+Registry.FE_REBUILD_BUDGET_MS = 8
 
 Registry.state = Registry.state or {
     loaded = false,

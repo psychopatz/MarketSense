@@ -303,11 +303,22 @@ function Resolver.correct(ctx, result)
     end
 
     hits = {}
-    if (ctx.displayCategoryToken or "") == "explosives"
-        or (ctx.lootTypeLower or "") == "weapon"
-        or containsAny(text, {
-            "pipebomb", "bomb", "grenade", "mine", "trapremote", "explosive", "flametrap",
-        }, hits) then
+    local itemTypeTok = ctx.itemTypeToken or ""
+    local displayCatTok = ctx.displayCategoryToken or ""
+    local nonExplosiveRoot = itemTypeTok == "radio"
+        or itemTypeTok == "clothing"
+        or itemTypeTok == "literature"
+        or itemTypeTok == "container"
+        or itemTypeTok == "food"
+        or displayCatTok == "communications"
+        or displayCatTok == "electronics"
+    if (displayCatTok == "explosives")
+        or (not nonExplosiveRoot and containsAny(text, {
+            "pipebomb", "pipe bomb", "grenade", "landmine", "land mine",
+            "proximitymine", "proximity mine", "trapremote", "explosive",
+            "flametrap", "molotov", "dynamite", "aerosolbomb", "smokebomb",
+            "noisemaker",
+        }, hits)) then
         addCandidate(candidates, "WeaponExplosive", 116, 0.99, "reroute_root", "label_explosive", hits)
     end
 
@@ -516,9 +527,15 @@ function Resolver.correct(ctx, result)
             addCandidate(candidates, foodKindToken(ctx, result, "Meat"), 78, 0.89, "refine_leaf", "label_food_meat", hits)
         end
 
-        if isGenericFoodResult(result) then
+        if isGenericFoodResult(result) and not explicitFoodType then
             hits = {}
-            if containsAny(text, { "ration", "meal", "tvdinner", "dinner" }, hits) then
+            local foodNameText = table.concat({
+                ctx.idLower or "",
+                ctx.displayNameLower or "",
+                ctx.descriptionLower or "",
+                ctx.evolvedRecipeNameLower or "",
+            }, " ")
+            if containsAny(foodNameText, { "ration", "meal", "tvdinner", "dinner" }, hits) then
                 addCandidate(candidates, "FoodPerishableMeal", 66, 0.85, "refine_leaf", "label_food_meal", hits)
             end
         end

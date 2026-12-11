@@ -30,11 +30,14 @@ end
 
 function Stock.baseMaxForWeight(weight)
     weight = tonumber(weight) or 0
-    if weight <= 0.05 then return Config.stock.ultralightMax end
-    if weight <= 0.20 then return Config.stock.lightMax end
-    if weight <= 0.50 then return Config.stock.smallMax end
-    if weight <= 1.50 then return Config.stock.mediumMax end
-    if weight <= 5.00 then return Config.stock.heavyMax end
+    -- PZ Java stores item Weight as 32-bit float (e.g., 0.2f -> 0.20000000298).
+    -- Apply a small epsilon so exact boundary weights like 0.05/0.2/0.5/1.5/5.0
+    -- match identically between PZ Java runtime and Lua double offline harness.
+    if weight <= 0.05001 then return Config.stock.ultralightMax end
+    if weight <= 0.20001 then return Config.stock.lightMax end
+    if weight <= 0.50001 then return Config.stock.smallMax end
+    if weight <= 1.50001 then return Config.stock.mediumMax end
+    if weight <= 5.00001 then return Config.stock.heavyMax end
     return Config.stock.massiveMax
 end
 

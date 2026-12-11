@@ -375,8 +375,11 @@ function ItemsRulesTab:refreshVisibleItems()
 end
 
 function ItemsRulesTab:refresh()
-    if #self.allItems == 0 then
+    local curRev = MarketSense and type(MarketSense.GetCatalogRevision) == "function"
+        and MarketSense.GetCatalogRevision() or 0
+    if #self.allItems == 0 or self._catalogRevision ~= curRev then
         self:rebuildCatalog()
+        self._catalogRevision = curRev
     elseif self.selectedItem then
         self:selectItem(self.selectedItem)
     end

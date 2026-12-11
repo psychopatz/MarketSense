@@ -119,4 +119,39 @@ mainMenuHandlers[1]()
 T.equal(MarketSense.RuntimeCache.getStats().details, 0,
     "OnMainMenuEnter clears MarketSense RuntimeCache")
 
+-- Verify Main Menu OnFETick auto-population survives OnMainMenuEnter (no manual Generate needed!)
+local feHandlers = {}
+local feRemoved = {}
+_G.Events.OnFETick = {
+    Add = function(fn) feHandlers[#feHandlers + 1] = fn end,
+    Remove = function(fn) feRemoved[fn] = true end,
+}
+-- Clear persisted PZS1 shards & reset registry to simulate cold install on Main Menu
+mem = T.installMemoryStorage()
+registry.state.loaded = false
+registry.state.catalog = nil
+registry.state.rebuildPending = false
+registry.state.rebuildScheduled = false
+registry.state.rebuildInProgress = false
+registry.state.readyProbeCount = 0
+registry.state.lastReadyItemCount = nil
+
+local coldCatalog = assert(api.EnsureRuntimeRegistryLoaded(false))
+T.equal(coldCatalog.total, 0, "cold boot starts with 0 items before OnFETick")
+T.equal(#feHandlers, 1, "cold boot attaches OnFETick handler for Main Menu auto-populate")
+
+-- PZ immediately fires OnMainMenuEnter after OnGameBoot: rebuild MUST NOT be cancelled!
+mainMenuHandlers[1]()
+T.truthy(registry.state.rebuildPending == true,
+    "OnMainMenuEnter preserves pending catalog auto-populate")
+T.truthy(api.GetCatalogBuildProgress().pending == true,
+    "GetCatalogBuildProgress reports pending before completion")
+
+for _ = 1, 24 do feHandlers[1]() end
+T.falsy(registry.state.rebuildPending, "OnFETick completes auto-population on Main Menu")
+T.truthy(registry.state.catalog and registry.state.catalog.total >= 1,
+    "OnFETick auto-populated catalog without clicking Generate")
+T.equal(api.GetCatalogBuildProgress().percent, 100,
+    "GetCatalogBuildProgress reports 100% after auto-populate")
+
 T.finish("marketsense_runtime_scheduler_smoke")

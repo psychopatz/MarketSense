@@ -20,7 +20,7 @@ function FactReader.read(scriptItem, instance, inventoryItem, moduleName, typeNa
     local facts = {}
     merge(facts, DefinitionReader.read(scriptItem, moduleName, typeName))
     merge(facts, RuntimeReader.read(scriptItem, instance, inventoryItem, facts))
-    merge(facts, FluidReader.read(instance or scriptItem))
+    merge(facts, FluidReader.read(instance or scriptItem, scriptItem, inventoryItem == nil))
     return facts
 end
 

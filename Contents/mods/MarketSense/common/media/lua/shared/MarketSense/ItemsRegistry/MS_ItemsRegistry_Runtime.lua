@@ -362,7 +362,12 @@ local function removeRebuildHandler()
     if handler and Events and Events.OnTick and type(Events.OnTick.Remove) == "function" then
         Events.OnTick.Remove(handler)
     end
+    local feHandler = Registry.state.rebuildFEHandler
+    if feHandler and Events and Events.OnFETick and type(Events.OnFETick.Remove) == "function" then
+        Events.OnFETick.Remove(feHandler)
+    end
     Registry.state.rebuildHandler = nil
+    Registry.state.rebuildFEHandler = nil
     Registry.state.rebuildScheduled = false
 end
 
@@ -374,6 +379,39 @@ function Runtime.cancelPendingRebuild()
     Registry.state.rebuildReason = nil
     Registry.state.readyProbeCount = 0
     Registry.state.lastReadyItemCount = nil
+end
+
+function Runtime.getBuildProgress()
+    local state = Registry.state or {}
+    local job = state.rebuildJob
+    local active = state.rebuildInProgress == true and type(job) == "table"
+    local pending = state.rebuildPending == true
+    local phase = active and tostring(job.phase or "items") or (pending and "waiting" or "idle")
+    local total = active and (tonumber(job.total) or 0) or 0
+    local processed = 0
+    if active then
+        if phase == "availability" and type(job.availabilityJob) == "table" then
+            processed = tonumber(job.availabilityJob.index) or 0
+            total = tonumber(job.availabilityJob.total) or total
+        else
+            processed = tonumber(job.index) or 0
+        end
+    end
+    local percent = 0
+    if total > 0 then
+        percent = math.max(0, math.min(100, math.floor((processed / total) * 100 + 0.5)))
+    elseif not active and not pending and state.loaded == true then
+        percent = 100
+    end
+    return {
+        active = active,
+        pending = pending,
+        phase = phase,
+        processed = processed,
+        total = total,
+        percent = percent,
+        reason = state.rebuildReason,
+    }
 end
 
 local function liveDataReady()
@@ -409,7 +447,7 @@ local function liveDataReady()
     return Registry.state.readyProbeCount >= Registry.REBUILD_READY_STABLE_TICKS
 end
 
-local function runScheduledRebuild()
+local function runScheduledRebuild(isFrontEnd)
     if not Registry.state.rebuildPending then
         removeRebuildHandler()
         return
@@ -434,8 +472,11 @@ local function runScheduledRebuild()
     end
 
     local job = Registry.state.rebuildJob
-    local done = Build.stepGeneration(job,
-        Registry.REBUILD_ITEMS_PER_TICK, Registry.REBUILD_BUDGET_MS)
+    local batchSize = isFrontEnd and (Registry.FE_REBUILD_ITEMS_PER_TICK or 64)
+        or (Registry.REBUILD_ITEMS_PER_TICK or 32)
+    local budgetMs = isFrontEnd and (Registry.FE_REBUILD_BUDGET_MS or 8)
+        or (Registry.REBUILD_BUDGET_MS or 3)
+    local done = Build.stepGeneration(job, batchSize, budgetMs)
     if not done then return end
 
     Registry.state.rebuildInProgress = false
@@ -479,26 +520,39 @@ function Runtime.scheduleRebuild(reason)
     Registry.state.rebuildReason = tostring(reason or "deferred")
     if Registry.state.rebuildScheduled then return true end
 
+    local attached = false
+    -- Attach OnFETick so cold-boot catalog auto-population runs smoothly while
+    -- the player is on the Main Menu / Sandbox screen (where OnTick does not fire).
+    if Events and Events.OnFETick and type(Events.OnFETick.Add) == "function" then
+        local feHandler = function()
+            runScheduledRebuild(true)
+        end
+        Registry.state.rebuildFEHandler = feHandler
+        Events.OnFETick.Add(feHandler)
+        attached = true
+    end
+
     local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
     if tickBus and type(tickBus.Subscribe) == "function" then
         Registry.state.rebuildHandler = nil
+        tickBus.Subscribe(REBUILD_TICK_ID, function()
+            runScheduledRebuild(false)
+        end, { priority = 180 })
+        attached = true
+    elseif Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+        local handler = function()
+            runScheduledRebuild(false)
+        end
+        Registry.state.rebuildHandler = handler
+        Events.OnTick.Add(handler)
+        attached = true
+    end
+
+    if attached then
         Registry.state.rebuildScheduled = true
-        tickBus.Subscribe(REBUILD_TICK_ID, runScheduledRebuild, { priority = 180 })
         return true
     end
-
-    if not Events or not Events.OnTick or type(Events.OnTick.Add) ~= "function" then
-        return false
-    end
-
-    local handler
-    handler = function()
-        runScheduledRebuild()
-    end
-    Registry.state.rebuildHandler = handler
-    Registry.state.rebuildScheduled = true
-    Events.OnTick.Add(handler)
-    return true
+    return false
 end
 
 function Runtime.ensureLoaded(forceRebuild)
@@ -507,14 +561,24 @@ function Runtime.ensureLoaded(forceRebuild)
         return Runtime.rebuildCache("forced")
     end
 
-    -- O(1) steady-state fast path: zero active-mod scans or config hashes.
-    if Registry.state.loaded == true and type(Registry.state.catalog) == "table" then
+    -- O(1) steady-state fast path: only short-circuit when we have a real loaded
+    -- catalog (never lock in a 0-item pending placeholder without scheduling).
+    if Registry.state.loaded == true
+        and type(Registry.state.catalog) == "table"
+        and (tonumber(Registry.state.catalog.total) or 0) > 0
+    then
         if Registry.state.appliedPricingRevision ~= currentPricingRevision() then
             Runtime.refreshCatalogPrices()
         end
         if Registry.state.rebuildPending then
             Runtime.scheduleRebuild(Registry.state.rebuildReason or "deferred")
         end
+        return Registry.state.catalog
+    end
+
+    if Registry.state.rebuildPending == true and Registry.state.rebuildScheduled == true
+        and type(Registry.state.catalog) == "table"
+    then
         return Registry.state.catalog
     end
 
@@ -561,7 +625,7 @@ function Runtime.ensureLoaded(forceRebuild)
         })
     else
         Registry.state.catalog = Shared.buildEmptyCatalog(activeState, "runtime-cache-pending")
-        Registry.state.loaded = true
+        Registry.state.loaded = false
         Registry.state.activeModsHash = activeState.activeModsHash
         Registry.state.intrinsicConfigHash = expectedIntrinsicHash
         Registry.state.appliedPricingRevision = currentPricingRevision()

@@ -66,7 +66,23 @@ function methods.getPartType(self) return property(self, "partType", "") end
 function methods.getMountOn(self) return property(self, "mountOn", "") end
 function methods.getCanStack(self) return property(self, "canStack", "") end
 function methods.getBodyLocation(self) return property(self, "bodyLocation", "") end
-function methods.getLootType(self) return property(self, "lootType", "") end
+function methods.getLootType(self)
+    local explicit = property(self, "lootType", "")
+    if explicit ~= "" then return explicit end
+    -- Mirror PZ 42.23 ItemPickerJava.getLootType(Item) for canned/non-perishable
+    -- food so offline harness matches in-game canned food classification.
+    local itemType = string.lower(tostring(property(self, "itemType", property(self, "type", ""))))
+    local displayCat = tostring(property(self, "displayCategory", ""))
+    if itemType == "base:food" or itemType == "food" or displayCat == "Food" then
+        local canned = property(self, "cannedFood", false) == true
+        local daysFresh = tonumber(property(self, "daysFresh", 1000000000)) or 1000000000
+        if canned or daysFresh >= 1000000000 then
+            return "CannedFood"
+        end
+        return "Food"
+    end
+    return ""
+end
 function methods.getEatType(self) return property(self, "eatType", "") end
 function methods.getFoodType(self) return property(self, "foodType", "") end
 function methods.getIcon(self) return property(self, "icon", "") end
@@ -647,16 +663,12 @@ for _, spec in ipairs(specs) do
         local leaf = hierarchy.leaf or details.primary or "Unknown"
         local config = MarketSense.ItemRuntimeConfig or {}
         local pricing = config.pricing or {}
-        local stock = config.stock or {}
-        local basePrice = math.max(
-            tonumber(pricing.minPrice) or 1,
-            MarketSense.Core.round(MarketSense.Core.priceClamp(details.rawScore))
-        )
-        local baseMax = MarketSense.Stock.baseMaxForWeight(context.weight)
-        local baseStock = {
-            min = math.floor(baseMax * (tonumber(stock.defaultMinRatio) or 0.2)),
-            max = baseMax,
-        }
+        -- Match the exact persisted PZS1 catalog schema: unrounded intrinsicScore
+        -- and post-modifier policy-neutral stockRange (ignoring GlobalStockPercent).
+        local basePrice = tonumber(details.rawScore) or (tonumber(pricing.minPrice) or 1)
+        local baseStock = MarketSense.Stock.calculate(spec.fullType, context, details, {
+            ignoreGlobalMultiplier = true,
+        })
         row.category, row.primary, row.price = details.category, details.primary, details.price
         row.displayName = context.displayName
         row.displayCategory = context.displayCategory
