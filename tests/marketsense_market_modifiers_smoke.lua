@@ -54,18 +54,25 @@ pricing.variationEnabled = false
 local noVariation = evaluate("Base.NoVariation")
 T.equal(noVariation, 20, "variation can be disabled without changing the raw score")
 
-Config.sandboxVars = {
-    PriceRarityRareValue = 5,
-    PriceRarityRareMult = 2,
-    PriceThemeSwimwearValue = 7,
-    PriceThemeSwimwearMult = 1.5,
-}
-local sandboxed = evaluate("Base.SandboxedFood", { "Rarity.Rare" })
-T.equal(sandboxed, 50, "typed sandbox addition and multiplier apply once")
-local seasonalSandboxed = evaluate("Base.SeasonalSwimwear", { "Theme.Swimwear" })
-T.equal(seasonalSandboxed, 40.5,
-    "new seasonal theme sandbox addition and multiplier apply")
-Config.sandboxVars = nil
+-- RareItemPremiumPercent scales Rarity.* and Quality.Luxury semantic premiums.
+pricing.rarePremiumMultiplier = 1.0
+local rareDefault = evaluate("Base.RareItem", { "Rarity.Rare" })
+pricing.rarePremiumMultiplier = 2.0
+local rareSteep = evaluate("Base.RareItem", { "Rarity.Rare" })
+T.truthy(rareSteep > rareDefault,
+    "RareItemPremiumPercent scales rare/luxury semantic premiums")
+pricing.rarePremiumMultiplier = 0.0
+local rareFlat = evaluate("Base.RareItem", { "Rarity.Rare" })
+T.equal(rareFlat, 20,
+    "RareItemPremiumPercent=0 flattens positive rarity premiums")
+pricing.rarePremiumMultiplier = 1.0
+
+-- Programmatic modifier registration remains available for modders/consumers.
+Modifiers.registerTag("Theme.Swimwear", { add = 7, mult = 1.5, reason = "test seasonal" })
+local seasonalRegistered = evaluate("Base.SeasonalSwimwear", { "Theme.Swimwear" })
+T.equal(seasonalRegistered, 40.5,
+    "programmatic tag modifier addition and multiplier apply once")
+Modifiers.registerTag("Theme.Swimwear", { add = 0, mult = 1.0 })
 
 DB.registerItem("Base.ExactModifierTest", { price = 77, reason = "test exact" })
 local exact, exactSummary = evaluate("Base.ExactModifierTest")

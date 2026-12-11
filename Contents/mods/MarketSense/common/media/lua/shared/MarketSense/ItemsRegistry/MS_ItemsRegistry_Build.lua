@@ -263,68 +263,71 @@ function Build.applyRuntimeOverride(fullType, data, runtimeRules)
     return liveData
 end
 
-function Build.buildLiveEntry(fullType, itemData, sourceOrigin, category, primary)
+function Build.buildLiveEntry(fullType, itemData, sourceOrigin, category, primary, sharedTags, sharedExpandedTags, sharedHierarchy)
     local moduleName, typeName = Core.splitFullType(fullType)
     local intrinsicScore = tonumber(itemData.intrinsicScore or itemData.basePrice)
         or (Config.pricing.minPrice or 1)
 
-    local expandedTags = TagUtils.expandHierarchy(itemData.tags or {})
-    local snapshot = {
-        item = fullType,
-        fullType = fullType,
-        moduleName = moduleName,
-        typeName = typeName,
-        sourceModId = sourceOrigin or moduleName,
-        sourceModName = sourceOrigin == "Vanilla" and "Project Zomboid (Vanilla)"
-            or tostring(sourceOrigin or moduleName),
-        category = category or TagUtils.categoryFromPrimary(primary
-            or Shared.getPrimaryTag(itemData.tags)),
-        primary = primary or Shared.getPrimaryTag(itemData.tags),
-        tags = Shared.copyArray(itemData.tags or {}),
-        expandedTags = expandedTags,
-        intrinsicScore = intrinsicScore,
-        basePrice = intrinsicScore,
-        rawScore = intrinsicScore,
-        exactPrice = itemData.exactPrice,
-        foodState = itemData.foodState,
-        stockRange = Core.deepCopy(itemData.stockRange or { min = 0, max = 0 }),
-        vesselPricing = Core.deepCopy(itemData.vesselPricing),
-        isActualLiquid = itemData.isActualLiquid == true,
-    }
-    local finalized = Pricing and Pricing.finalizeIntrinsicSnapshot
-        and Pricing.finalizeIntrinsicSnapshot(snapshot, false) or nil
-    local effectivePrice = finalized and tonumber(finalized.price)
-        or (Config.pricing.minPrice or 1)
-    return {
+    local tags = sharedTags or Shared.copyArray(itemData.tags or {})
+    local resolvedPrimary = primary or Shared.getPrimaryTag(tags)
+    local resolvedCategory = category or TagUtils.categoryFromPrimary(resolvedPrimary)
+    local expandedTags = sharedExpandedTags or TagUtils.expandHierarchy(tags)
+    local hierarchy = sharedHierarchy
+    if not hierarchy and MarketSense.TagMapper and MarketSense.TagMapper.getDefinition then
+        hierarchy = MarketSense.TagMapper.getDefinition(resolvedPrimary)
+    end
+
+    local stockRange = itemData.stockRange
+    local baseMin = math.max(0, tonumber(stockRange and stockRange.min) or 0)
+    local baseMax = math.max(baseMin, tonumber(stockRange and stockRange.max) or 0)
+    local stockMult = tonumber(Config and Config.stock and Config.stock.globalMultiplier) or 1.0
+    local stockCap = tonumber(Config and Config.stock and Config.stock.maxCap) or 100
+    local scaledMax = math.min(stockCap, math.max(0, math.floor((baseMax * stockMult) + 0.5)))
+    local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseMin * stockMult) + 0.5)))
+
+    local entry = {
         fullType = fullType,
         moduleName = moduleName,
         typeName = typeName,
         sourceModId = sourceOrigin or moduleName,
         sourceModName = sourceOrigin == "Vanilla" and "Project Zomboid (Vanilla)" or tostring(sourceOrigin or moduleName),
-        category = snapshot.category,
-        primary = snapshot.primary,
-        tags = Shared.copyArray(itemData.tags or {}),
+        category = resolvedCategory,
+        primary = resolvedPrimary,
+        tags = tags,
         expandedTags = expandedTags,
-        subcategory = finalized and finalized.subcategory or nil,
-        leaf = finalized and finalized.leaf or nil,
-        primaryPrefix = finalized and finalized.primaryPrefix or nil,
+        subcategory = (type(hierarchy) == "table" and hierarchy.subcategory) or itemData.subcategory or "General",
+        leaf = (type(hierarchy) == "table" and hierarchy.leaf) or itemData.leaf or resolvedPrimary,
+        primaryPrefix = (type(hierarchy) == "table" and hierarchy.primaryPrefix) or itemData.primaryPrefix,
         intrinsicScore = intrinsicScore,
         basePrice = intrinsicScore,
-        price = effectivePrice,
+        price = Config.pricing.minPrice or 1,
         rawScore = intrinsicScore,
         exactPrice = itemData.exactPrice,
         foodState = itemData.foodState,
         confidence = 1,
-        stock = {
-            min = math.max(0, tonumber(itemData.stockRange and itemData.stockRange.min) or 0),
-            max = math.max(0, tonumber(itemData.stockRange and itemData.stockRange.max) or 0),
-        },
-        vesselPricing = Core.deepCopy(itemData.vesselPricing),
+        baseStock = { min = baseMin, max = baseMax },
+        stock = { min = scaledMin, max = scaledMax },
+        vesselPricing = itemData.vesselPricing,
         isActualLiquid = itemData.isActualLiquid == true,
         pricingSource = itemData.exactPrice ~= nil and "override" or "intrinsic-cache",
         availability = itemData.availability or Availability.get(fullType),
-        source = "lean-cache",
+        source = "pzs1-cache",
     }
+
+    if Pricing and type(Pricing.finalizeCatalogEntryPrice) == "function" then
+        local effectivePrice, sourceLabel = Pricing.finalizeCatalogEntryPrice(entry)
+        entry.price = effectivePrice or (Config.pricing.minPrice or 1)
+        entry.pricingSource = sourceLabel or entry.pricingSource
+    elseif Pricing and type(Pricing.finalizeIntrinsicSnapshot) == "function" then
+        local finalized = Pricing.finalizeIntrinsicSnapshot(entry, false)
+        if type(finalized) == "table" then
+            entry.price = tonumber(finalized.price) or entry.price
+            entry.subcategory = finalized.subcategory or entry.subcategory
+            entry.leaf = finalized.leaf or entry.leaf
+            entry.primaryPrefix = finalized.primaryPrefix or entry.primaryPrefix
+        end
+    end
+    return entry
 end
 
 local function liveItems()
@@ -597,22 +600,12 @@ function Build.groupForWrite(itemsByFullType)
     return grouped
 end
 
-function Build.writeGroupedFiles(grouped, activeState, sourceManifestHash)
+function Build.writeCatalog(grouped, activeState, sourceManifestHash)
     local timestamp = Shared.getTimestamp()
-    local files = {}
+    local flatGroups = {}
+    local itemTotal = 0
 
-    for path, payload in pairs(grouped or {}) do
-        local content = {
-            "# schema=" .. Registry.FILE_SCHEMA,
-            "# root=" .. tostring(payload.root or payload.category or "Misc"),
-            "# category=" .. tostring(payload.category or "Misc"),
-            "# subcategory=" .. tostring(payload.subcategory or "General"),
-            "# leaf=" .. tostring(payload.leaf or "General"),
-            "# primaryPrefix=" .. tostring(payload.primaryPrefix or ((payload.category or "Misc") .. "." .. (payload.subcategory or "General") .. "." .. (payload.leaf or "General"))),
-            "# generatedAt=" .. timestamp,
-            "",
-        }
-
+    for _, payload in pairs(grouped or {}) do
         local keys = {}
         for groupKey in pairs(payload.groups or {}) do
             keys[#keys + 1] = groupKey
@@ -622,65 +615,72 @@ function Build.writeGroupedFiles(grouped, activeState, sourceManifestHash)
         for _, groupKey in ipairs(keys) do
             local group = payload.groups[groupKey]
             table.sort(group.items, _sortGroupItem)
-
-            content[#content + 1] = "@origin=" .. tostring(group.origin or "Vanilla")
-            content[#content + 1] = "@tags=" .. Shared.join(group.tags or {}, "|")
-            for _, row in ipairs(group.items) do
-                local vessel = row.vesselPricing or {}
-                content[#content + 1] = tostring(row.item) ..
-                    "|" .. tostring(row.intrinsicScore or 0) ..
-                    "|" .. tostring(math.max(0, math.floor(row.stockMin or 0))) ..
-                    "|" .. tostring(math.max(0, math.floor(row.stockMax or 0))) ..
-                    "|" .. Shared.encodeField(vessel.vesselName) ..
-                    "|" .. Shared.encodeField(vessel.state or vessel.vesselState) ..
-                    "|" .. tostring(tonumber(vessel.capacity) or 0) ..
-                    "|" .. tostring(tonumber(vessel.weight) or 0) ..
-                    "|" .. Shared.encodeField(vessel.vesselFullType) ..
-                    "|" .. Shared.encodeField(vessel.vesselProfile) ..
-                    "|" .. Shared.encodeField(vessel.source) ..
-                    "|" .. Shared.encodeField(vessel.model) ..
-                    "|" .. (row.isActualLiquid and "1" or "0") ..
-                    "|" .. Shared.encodeField(row.foodState)
+            local rows = {}
+            for i = 1, #group.items do
+                local row = group.items[i]
+                local v = row.vesselPricing
+                local vesselCopy = nil
+                if type(v) == "table" and tostring(v.vesselName or "") ~= "" then
+                    vesselCopy = {
+                        vesselName = tostring(v.vesselName or ""),
+                        vesselState = tostring(v.vesselState or v.state or ""),
+                        capacity = tonumber(v.capacity) or 0,
+                        weight = tonumber(v.weight) or 0,
+                        vesselFullType = tostring(v.vesselFullType or ""),
+                        vesselProfile = tostring(v.vesselProfile or ""),
+                        source = tostring(v.source or ""),
+                        model = tostring(v.model or ""),
+                    }
+                end
+                rows[i] = {
+                    tostring(row.item or ""),
+                    tonumber(row.intrinsicScore) or 0,
+                    math.max(0, math.floor(tonumber(row.stockMin) or 0)),
+                    math.max(0, math.floor(tonumber(row.stockMax) or 0)),
+                    vesselCopy,
+                    row.isActualLiquid == true,
+                    row.foodState,
+                }
+                itemTotal = itemTotal + 1
             end
-            content[#content + 1] = ""
-        end
-
-        local ok = IO.writeFile(Registry.ROOT_FOLDER .. "/" .. path, table.concat(content, "\r\n"))
-        if ok then
-            files[#files + 1] = {
-                root = payload.root or payload.category,
-                category = payload.category,
-                subcategory = payload.subcategory,
-                leaf = payload.leaf,
-                primaryPrefix = payload.primaryPrefix,
-                path = path,
+            flatGroups[#flatGroups + 1] = {
+                root = payload.root or payload.category or "Misc",
+                category = payload.category or "Misc",
+                subcategory = payload.subcategory or "General",
+                leaf = payload.leaf or "General",
+                primaryPrefix = payload.primaryPrefix or ((payload.category or "Misc") .. "." .. (payload.subcategory or "General") .. "." .. (payload.leaf or "General")),
+                origin = group.origin or "Vanilla",
+                tags = group.tags or {},
+                items = rows,
             }
         end
     end
 
-    IO.sortFileEntries(files)
+    IO.sortGroupEntries(flatGroups)
 
-    local indexData = {
+    local catalogData = {
         schemaVersion = Registry.SCHEMA_VERSION,
+        generatorVersion = Registry.GENERATOR_VERSION,
+        pricingHeuristicVersion = Registry.PRICING_HEURISTIC_VERSION,
         generatedAt = timestamp,
         activeModsHash = activeState.activeModsHash,
-        generatorVersion = Registry.GENERATOR_VERSION,
         signatureVersion = Registry.SIGNATURE_VERSION,
-        pricingHeuristicVersion = Registry.PRICING_HEURISTIC_VERSION,
-        pricingConfigHash = Shared.buildPricingConfigHash(),
-        intrinsicConfigHash = Shared.buildIntrinsicConfigHash(),
-        pricingPolicyHash = Shared.buildPricingConfigHash(),
-        gameVersion = activeState.gameVersion,
+        gameVersion = activeState.gameVersion or "",
         sourceManifestHash = tostring(sourceManifestHash or Shared.stableHash({
             tostring(activeState and activeState.activeModsHash or ""),
             tostring(timestamp),
         })),
+        intrinsicConfigHash = Shared.buildIntrinsicConfigHash(),
         activeMods = Shared.copyArray(activeState.activeMods),
-        files = files,
+        groups = flatGroups,
+        itemTotal = itemTotal,
     }
 
-    IO.writeFile(Registry.INDEX_PATH, IO.serializeIndex(indexData))
-    return indexData
+    local ok = IO.saveCatalog(catalogData)
+    if not ok then
+        return nil
+    end
+    return catalogData
 end
 
 return Build

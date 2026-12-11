@@ -137,20 +137,32 @@ function MarketSenseItemCatalogDebugWindow:createChildren()
     self:startCatalogWatch()
 end
 
+local CATALOG_WATCH_TICK_ID = "marketsense.catalog_debug.watch"
+local SEARCH_REFRESH_TICK_ID = "marketsense.catalog_debug.search_refresh"
+
 function MarketSenseItemCatalogDebugWindow:startCatalogWatch()
-    if self.catalogWatchHandler or not Events or not Events.OnTick
-        or type(Events.OnTick.Add) ~= "function" then
+    if self.catalogWatchHandler or self.catalogWatchTickBus then
         return
     end
 
-    local handler
-    handler = function()
+    local handler = function()
         local state = MarketSense and MarketSense.ItemsRegistry
             and MarketSense.ItemsRegistry.state or nil
         if not state or state.rebuildInProgress then return end
         if state.catalog and state.catalog ~= self.catalogReference then
             self:refreshCatalog()
         end
+    end
+
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Subscribe) == "function" then
+        self.catalogWatchTickBus = true
+        tickBus.Subscribe(CATALOG_WATCH_TICK_ID, handler, { priority = 220 })
+        return
+    end
+
+    if not Events or not Events.OnTick or type(Events.OnTick.Add) ~= "function" then
+        return
     end
     self.catalogWatchHandler = handler
     Events.OnTick.Add(handler)
@@ -294,7 +306,26 @@ end
 function MarketSenseItemCatalogDebugWindow:queueVisibleRefresh()
     self.searchRefreshQueued = true
     self.searchRefreshTicks = 2
-    if self.searchRefreshHandler then return end
+    if self.searchRefreshHandler or self.searchRefreshTickBus then return end
+
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Subscribe) == "function" then
+        self.searchRefreshTickBus = true
+        tickBus.Subscribe(SEARCH_REFRESH_TICK_ID, function()
+            if not self.searchRefreshQueued then
+                tickBus.Unsubscribe(SEARCH_REFRESH_TICK_ID)
+                self.searchRefreshTickBus = false
+                return
+            end
+            self.searchRefreshTicks = (self.searchRefreshTicks or 1) - 1
+            if self.searchRefreshTicks > 0 then return end
+            tickBus.Unsubscribe(SEARCH_REFRESH_TICK_ID)
+            self.searchRefreshTickBus = false
+            self.searchRefreshQueued = false
+            self:refreshVisibleItems()
+        end, { priority = 215 })
+        return
+    end
 
     if not Events or not Events.OnTick then
         self:refreshVisibleItems()
@@ -387,19 +418,19 @@ function MarketSenseItemCatalogDebugWindow:onGenerateRuntimeItems()
 
     local itemCount = result and tonumber(result.total)
         or #(self.allItems or {})
-    local fileCount = result and type(result.files) == "table"
-        and #result.files or 0
+    local groupCount = result and (tonumber(result.groupCount)
+        or (type(result.files) == "table" and #result.files)) or 0
     if startedAt and finishedAt then
         local elapsed = math.max(0, math.floor(finishedAt - startedAt))
         self.runtimeGenerationStatus = trFormat(
             "UI_MarketSenseCatalog_RuntimeGeneration",
-            "Generated %s MarketSense items across %s files in %s ms. Output: Zomboid/Lua/MS_Items",
-            tostring(itemCount), tostring(fileCount), tostring(elapsed))
+            "Generated %s MarketSense items (%s groups) in %s ms. Output: ModStorage (local/marketsense)",
+            tostring(itemCount), tostring(groupCount), tostring(elapsed))
     else
         self.runtimeGenerationStatus = trFormat(
             "UI_MarketSenseCatalog_RuntimeGenerationNoTiming",
-            "Generated %s MarketSense items across %s files. Output: Zomboid/Lua/MS_Items",
-            tostring(itemCount), tostring(fileCount))
+            "Generated %s MarketSense items (%s groups). Output: ModStorage (local/marketsense)",
+            tostring(itemCount), tostring(groupCount))
     end
 end
 
@@ -492,6 +523,17 @@ function MarketSenseItemCatalogDebugWindow:render()
 end
 
 function MarketSenseItemCatalogDebugWindow:close()
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Unsubscribe) == "function" then
+        if self.searchRefreshTickBus then
+            tickBus.Unsubscribe(SEARCH_REFRESH_TICK_ID)
+            self.searchRefreshTickBus = false
+        end
+        if self.catalogWatchTickBus then
+            tickBus.Unsubscribe(CATALOG_WATCH_TICK_ID)
+            self.catalogWatchTickBus = false
+        end
+    end
     if self.searchRefreshHandler and Events and Events.OnTick then
         Events.OnTick.Remove(self.searchRefreshHandler)
         self.searchRefreshHandler = nil

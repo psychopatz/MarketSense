@@ -23,17 +23,35 @@ local defaults = {
         minPrice = 1,
         -- There is intentionally no global upper bound. Crisis prices must
         -- be able to reflect scarce weapons, medicine, fuel, and bulk goods.
+        economyPreset = 1,
         baseMultiplier = 1.0,
-        baseMultiplierPercent = 0,
+        globalPricePercent = 100,
         globalValue = 0,
+        rarePremiumMultiplier = 1.0,
+        rareItemPremiumPercent = 100,
+        conditionImpactMultiplier = 1.0,
+        usedConditionImpactPercent = 100,
         openedPenalty = 0.72,
-        contrastStrength = 0.08,
-        contrastPercent = 8,
         variationEnabled = true,
         variationStrength = 0.08,
         variationPercent = 8,
         variationSalt = 1,
         variationAbsoluteOverrides = false,
+        categoryMultipliers = {
+            Food = 1.0,
+            Beverage = 1.0,
+            Liquid = 1.0,
+            Weapon = 1.0,
+            Medical = 1.0,
+            Tool = 1.0,
+            Container = 1.0,
+            Clothing = 1.0,
+            Electronics = 1.0,
+            Literature = 1.0,
+            Resource = 1.0,
+            Building = 1.0,
+            Misc = 1.0,
+        },
         -- These are normal-price bands, not final hard caps. Multipliers for
         -- rarity, condition, scarcity, and exceptional utility may carry an
         -- item above the configured reference maximum.
@@ -141,200 +159,86 @@ function MarketSense.Config.reloadExported()
     return false
 end
 
+local ECONOMY_PRESETS = {
+    [1] = { name = "Standard", price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
+    [2] = { name = "Abundant", price = 0.65, stock = 1.40, rare = 0.75, condition = 0.80 },
+    [3] = { name = "Harsh",    price = 1.50, stock = 0.65, rare = 1.40, condition = 1.20 },
+    [4] = { name = "Custom",   price = 1.00, stock = 1.00, rare = 1.00, condition = 1.00 },
+}
+
+local CATEGORY_PRICE_OPTIONS = {
+    { category = "Food",        option = "CategoryFoodPricePercent" },
+    { category = "Beverage",    option = "CategoryBeveragePricePercent" },
+    { category = "Liquid",      option = "CategoryLiquidPricePercent" },
+    { category = "Medical",     option = "CategoryMedicalPricePercent" },
+    { category = "Weapon",      option = "CategoryWeaponPricePercent" },
+    { category = "Tool",        option = "CategoryToolPricePercent" },
+    { category = "Clothing",    option = "CategoryClothingPricePercent" },
+    { category = "Container",   option = "CategoryContainerPricePercent" },
+    { category = "Electronics", option = "CategoryElectronicsPricePercent" },
+    { category = "Literature",  option = "CategoryLiteraturePricePercent" },
+    { category = "Resource",    option = "CategoryResourcePricePercent" },
+    { category = "Building",    option = "CategoryBuildingPricePercent" },
+    { category = "Misc",        option = "CategoryMiscPricePercent" },
+}
+
+local function clampInt(value, minimum, maximum, fallback)
+    local num = tonumber(value)
+    if num == nil then return fallback end
+    num = math.floor(num)
+    if num < minimum then return minimum end
+    if num > maximum then return maximum end
+    return num
+end
+
 function MarketSense.Config.applySandboxOptions()
     local vars = getSandboxVarsTable()
-    if vars then
-        runtime.sandboxVars = vars
-        if vars.PriceMultiplierPercent ~= nil then
-            local percent = math.floor(tonumber(vars.PriceMultiplierPercent) or 0)
-            percent = math.max(-100, math.min(1000, percent))
-            runtime.pricing.baseMultiplierPercent = percent
-            runtime.pricing.baseMultiplier = 1.0 + (percent / 100.0)
-        end
-        if vars.PriceGlobalValue ~= nil then
-            runtime.pricing.globalValue = math.floor(tonumber(vars.PriceGlobalValue) or 0)
-        end
-        if vars.PriceContrastPercent ~= nil then
-            local percent = math.floor(tonumber(vars.PriceContrastPercent) or 0)
-            percent = math.max(0, math.min(50, percent))
-            runtime.pricing.contrastPercent = percent
-            runtime.pricing.contrastStrength = percent / 100.0
-        end
-        if vars.PriceVariationEnabled ~= nil then
-            runtime.pricing.variationEnabled = vars.PriceVariationEnabled == true
-                or vars.PriceVariationEnabled == 1
-                or vars.PriceVariationEnabled == "true"
-        end
-        if vars.PriceVariationPercent ~= nil then
-            local percent = math.floor(tonumber(vars.PriceVariationPercent) or 0)
-            percent = math.max(0, math.min(50, percent))
-            runtime.pricing.variationPercent = percent
-            runtime.pricing.variationStrength = percent / 100.0
-        end
-        if vars.PriceVariationSalt ~= nil then
-            runtime.pricing.variationSalt = math.floor(tonumber(vars.PriceVariationSalt) or 1)
-        end
-        if vars.PriceVariationAbsoluteOverrides ~= nil then
-            runtime.pricing.variationAbsoluteOverrides = vars.PriceVariationAbsoluteOverrides == true
-                or vars.PriceVariationAbsoluteOverrides == 1
-                or vars.PriceVariationAbsoluteOverrides == "true"
-        end
-        if vars.StockMultiplier ~= nil then
-            runtime.stock.globalMultiplier = vars.StockMultiplier
-        end
+    runtime.sandboxVars = vars
 
-        local vesselPricing = runtime.vesselPricing or {}
-        if vars.PriceVesselEnabled ~= nil then
-            vesselPricing.enabled = vars.PriceVesselEnabled == true
-                or vars.PriceVesselEnabled == 1
-                or vars.PriceVesselEnabled == "true"
-        end
-        local vesselValueKeys = {
-            { option = "PriceVesselBaseValue", field = "baseValue", min = -100, max = 100 },
-            { option = "PriceVesselCapacityValue", field = "capacityValue", min = 0, max = 100 },
-            { option = "PriceVesselWeightPenalty", field = "weightPenalty", min = 0, max = 100 },
-            { option = "PriceVesselOpenedPenalty", field = "openedPenalty", min = 0, max = 100 },
-            { option = "PriceVesselSealedBonus", field = "sealedBonus", min = -100, max = 100 },
-            { option = "PriceVesselRetainedBonus", field = "retainedBonus", min = -100, max = 100 },
-        }
-        for _, entry in ipairs(vesselValueKeys) do
-            if vars[entry.option] ~= nil then
-                local value = math.floor(tonumber(vars[entry.option]) or 0)
-                vesselPricing[entry.field] = math.max(entry.min, math.min(entry.max, value))
-            end
-        end
-        runtime.vesselPricing = vesselPricing
+    local presetId = clampInt(vars and vars.EconomyPreset, 1, 4, 1)
+    local preset = ECONOMY_PRESETS[presetId] or ECONOMY_PRESETS[1]
+    runtime.pricing.economyPreset = presetId
 
-        local bandKeys = {
-            { category = "Food", min = "PriceCategoryFoodMin", max = "PriceCategoryFoodMax" },
-            { category = "Beverage", min = "PriceCategoryBeverageMin", max = "PriceCategoryBeverageMax" },
-            { category = "Liquid", min = "PriceCategoryLiquidMin", max = "PriceCategoryLiquidMax" },
-            { category = "Weapon", min = "PriceCategoryWeaponMin", max = "PriceCategoryWeaponMax" },
-            { category = "Medical", min = "PriceCategoryMedicalMin", max = "PriceCategoryMedicalMax" },
-            { category = "Tool", min = "PriceCategoryToolMin", max = "PriceCategoryToolMax" },
-            { category = "Container", min = "PriceCategoryContainerMin", max = "PriceCategoryContainerMax" },
-            { category = "Clothing", min = "PriceCategoryClothingMin", max = "PriceCategoryClothingMax" },
-            { category = "Electronics", min = "PriceCategoryElectronicsMin", max = "PriceCategoryElectronicsMax" },
-            { category = "Literature", min = "PriceCategoryLiteratureMin", max = "PriceCategoryLiteratureMax" },
-            { category = "Resource", min = "PriceCategoryResourceMin", max = "PriceCategoryResourceMax" },
-            { category = "Building", min = "PriceCategoryBuildingMin", max = "PriceCategoryBuildingMax" },
-            { category = "Misc", min = "PriceCategoryMiscMin", max = "PriceCategoryMiscMax" },
-        }
-        for _, entry in ipairs(bandKeys) do
-            local band = runtime.pricing.categoryBands[entry.category]
-                or { min = 1, max = 1, response = 1, exponent = 0.85 }
-            if vars[entry.min] ~= nil then
-                band.min = math.max(0, math.floor(tonumber(vars[entry.min]) or band.min))
-            end
-            if vars[entry.max] ~= nil then
-                band.max = math.max(band.min, math.floor(tonumber(vars[entry.max]) or band.max))
-            end
-            runtime.pricing.categoryBands[entry.category] = band
-        end
+    local globalPricePct = clampInt(vars and vars.GlobalPricePercent, 10, 500, 100)
+    runtime.pricing.globalPricePercent = globalPricePct
+    runtime.pricing.baseMultiplier = preset.price * (globalPricePct / 100.0)
+    runtime.pricing.globalValue = 0
 
-        -- Food descriptor thresholds are kept with food pricing so the
-        -- classifier and the pricing/export diagnostics use one source of
-        -- truth. Sandbox values override the exported defaults at reload.
-        local foodPricing = runtime.foodPricing or {}
-        local thresholdKeys = {
-            { option = "PriceThemeHighCalorieThreshold", field = "highCalorieThreshold" },
-            { option = "PriceThemeHighFatThreshold", field = "highFatThreshold" },
-            { option = "PriceThemeHighProteinThreshold", field = "highProteinThreshold" },
-            { option = "PriceThemeHighCarbohydrateThreshold", field = "highCarbohydrateThreshold" },
-            { option = "PriceThemeHydrationThreshold", field = "hydrationThreshold" },
-            { option = "PriceThemeThirstThreshold", field = "thirstThreshold" },
-        }
-        for _, entry in ipairs(thresholdKeys) do
-            if vars[entry.option] ~= nil then
-                local value = tonumber(vars[entry.option])
-                if value ~= nil then
-                    foodPricing[entry.field] = math.max(0, value)
-                end
-            end
-        end
-        local foodMultiplierKeys = {
-            { option = "PriceFoodOpenedMultiplierPercent", field = "openedPenalty", min = 0, max = 150 },
-            { option = "PriceFoodSealedPreservationPercent", field = "sealedPreservationMultiplier", min = 0, max = 200 },
-        }
-        for _, entry in ipairs(foodMultiplierKeys) do
-            if vars[entry.option] ~= nil then
-                local percent = math.floor(tonumber(vars[entry.option]) or 0)
-                percent = math.max(entry.min, math.min(entry.max, percent))
-                foodPricing[entry.field] = percent / 100.0
-            end
-        end
-        runtime.foodPricing = foodPricing
+    local globalStockPct = clampInt(vars and vars.GlobalStockPercent, 10, 500, 100)
+    runtime.stock.globalStockPercent = globalStockPct
+    runtime.stock.globalMultiplier = preset.stock * (globalStockPct / 100.0)
 
-        -- Seasonal clothing thresholds use the same exported pricing table
-        -- as the classifier. Missing protection metadata remains unavailable
-        -- and therefore never qualifies by numeric threshold alone.
-        local clothingPricing = runtime.clothingPricing or {}
-        local clothingThresholdKeys = {
-            { option = "PriceThemeSummerMaxInsulation", field = "summerMaxInsulation" },
-            { option = "PriceThemeSummerMaxWindResistance", field = "summerMaxWindResistance" },
-            { option = "PriceThemeWinterMinInsulation", field = "winterMinInsulation" },
-            { option = "PriceThemeWinterMinWindResistance", field = "winterMinWindResistance" },
-            { option = "PriceThemeRainMinWaterResistance", field = "rainMinWaterResistance" },
-        }
-        for _, entry in ipairs(clothingThresholdKeys) do
-            if vars[entry.option] ~= nil then
-                local value = tonumber(vars[entry.option])
-                if value ~= nil then
-                    clothingPricing[entry.field] = math.max(0, value)
-                end
-            end
-        end
-        runtime.clothingPricing = clothingPricing
-        runtime.stock.categoryMultipliers = nil
-    else
-        runtime.sandboxVars = nil
+    local rarePct = clampInt(vars and vars.RareItemPremiumPercent, 0, 300, 100)
+    runtime.pricing.rareItemPremiumPercent = rarePct
+    runtime.pricing.rarePremiumMultiplier = preset.rare * (rarePct / 100.0)
+
+    local condPct = clampInt(vars and vars.UsedConditionImpactPercent, 0, 200, 100)
+    runtime.pricing.usedConditionImpactPercent = condPct
+    runtime.pricing.conditionImpactMultiplier = preset.condition * (condPct / 100.0)
+
+    local varPct = clampInt(vars and vars.PriceVariationPercent, 0, 30, 8)
+    runtime.pricing.variationPercent = varPct
+    runtime.pricing.variationStrength = varPct / 100.0
+    runtime.pricing.variationEnabled = varPct > 0
+    runtime.pricing.variationSalt = clampInt(vars and vars.PriceVariationSeed, 1, 9999, 1)
+
+    local catMults = runtime.pricing.categoryMultipliers or {}
+    for i = 1, #CATEGORY_PRICE_OPTIONS do
+        local spec = CATEGORY_PRICE_OPTIONS[i]
+        local pct = clampInt(vars and vars[spec.option], 10, 500, 100)
+        catMults[spec.category] = pct / 100.0
     end
+    runtime.pricing.categoryMultipliers = catMults
+    runtime.stock.categoryMultipliers = nil
+
     runtime.pricingRevision = (tonumber(runtime.pricingRevision) or 0) + 1
 end
 
--- getSandboxTagMultiplier resolves multiplicative stock values. Price tag
--- additions are now owned by MS_MarketModifiers so they cannot be applied twice.
--- for a list of tags. Flat tokens are expanded using TOKEN_PARENTS from MS_TagMapper;
--- dot-notation descriptor tags (Rarity.*, Quality.*, Origin.*, Theme.*) keep path-walking.
-function runtime.getSandboxTagMultiplier(mode, tags)
+-- Stock tag multipliers are governed by internal HeuristicsDB rules and
+-- GlobalStockPercent (no per-tag sandbox sprawl).
+function runtime.getSandboxTagMultiplier(mode, _tags)
     if mode ~= "Stock" then return 0 end
-    if not tags then return 1.0 end
-
-    local vars = runtime.sandboxVars or getSandboxVarsTable()
-    local tagList = type(tags) == "table" and tags or { tags }
-    local totalMult = 1.0
-
-    -- Resolve a single flat-or-dotted stock key against sandbox vars.
-    local function accumulate(key)
-        local optKey = "Stock" .. key:gsub("%.", "") .. "Mult"
-        local mult = vars and vars[optKey]
-        if type(mult) == "number" then
-            totalMult = totalMult * mult
-        end
-    end
-
-    for _, tag in ipairs(tagList) do
-        local isDotted = string.find(tag, ".", 1, true) ~= nil
-        if isDotted then
-            -- Descriptor tag (Rarity.Rare, Quality.Luxury, etc.) — walk dot-path
-            local path = ""
-            for part in string.gmatch(tag, "[^%.]+") do
-                path = path .. (path == "" and "" or ".") .. part
-                accumulate(path)
-            end
-        else
-            -- Flat token — accumulate the token itself, then expand via TOKEN_PARENTS
-            accumulate(tag)
-            local TagMapper = MarketSense.TagMapper
-            if TagMapper and TagMapper.getParents then
-                for _, parent in ipairs(TagMapper.getParents(tag)) do
-                    accumulate(parent)
-                end
-            end
-        end
-    end
-
-    return totalMult
+    return 1.0
 end
 
 MarketSense.Config.reloadExported()

@@ -2,44 +2,7 @@ local T = require "tests/support/test"
 T.addPackagePaths()
 
 _G.unpack = _G.unpack or table.unpack
-local written = {}
-local function splitLines(source)
-    local normalized = string.gsub(tostring(source or ""), "\r\n", "\n")
-    local lines, pos, len = {}, 1, #normalized
-    while pos <= len do
-        local nl = string.find(normalized, "\n", pos, true)
-        if not nl then
-            lines[#lines + 1] = string.sub(normalized, pos, len)
-            break
-        end
-        lines[#lines + 1] = string.sub(normalized, pos, nl - 1)
-        pos = nl + 1
-    end
-    return lines
-end
-_G.getModStorage = function()
-    return {
-        reader = function(_, path)
-            local source = written[path]
-            if not source then return nil end
-            local lines = splitLines(source)
-            local position = 0
-            return {
-                readLine = function()
-                    position = position + 1
-                    return lines[position]
-                end,
-                close = function() end,
-            }
-        end,
-        writer = function(_, path)
-            return {
-                write = function(_, content) written[path] = content end,
-                close = function() end,
-            }
-        end,
-    }
-end
+local mem = T.installMemoryStorage()
 _G.getActivatedMods = function() return {} end
 
 local handlers = {}
@@ -129,13 +92,28 @@ T.truthy(basePrice > 0, "baseline catalog price computed")
 
 _G.SandboxVars = {
     MarketSense = {
-        PriceMultiplierPercent = 100,
+        GlobalPricePercent = 200,
+        PriceVariationPercent = 0,
     },
 }
 initModDataHandlers[1]()
 local doubledPrice = api.GetPrice("Base.SchedulerProbe")
 T.truthy(doubledPrice > basePrice,
     "OnInitGlobalModData hydrates SandboxVars.MarketSense and refreshes catalog prices")
+
+-- Verify fast-path instance pricing applies UsedConditionImpactPercent
+local damagedProbe = {
+    getConditionMax = function() return 10 end,
+    getCondition = function() return 5 end,
+}
+local damagedPrice = api.GetPrice("Base.SchedulerProbe", damagedProbe)
+T.truthy(damagedPrice > 0 and damagedPrice < doubledPrice,
+    "GetPriceForInstance fast path scales damaged catalog item price")
+
+-- Verify PZS1 shard was written under local/marketsense/
+T.truthy(mem.files["local/marketsense/catalog.b.bin"] ~= nil
+    or mem.files["local/marketsense/catalog.a.bin"] ~= nil,
+    "MarketSense persisted unified PZS1 binary shard via Core StoreManager")
 
 mainMenuHandlers[1]()
 T.equal(MarketSense.RuntimeCache.getStats().details, 0,

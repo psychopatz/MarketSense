@@ -15,15 +15,36 @@ local RuntimeRules = MarketSense.RuntimeRules
 local MarketModifiers = MarketSense.MarketModifiers
 
 local function invalidatePricingViews()
+    local cfg = MarketSense.ItemRuntimeConfig
+    if type(cfg) == "table" then
+        cfg.pricingRevision = (tonumber(cfg.pricingRevision) or 0) + 1
+    end
     Cache.clear()
     if MarketSense.ItemsRegistry and MarketSense.ItemsRegistry.state then
-        -- Registered category/tag/item modifiers are policy changes. Keep the
-        -- intrinsic catalog resident and force only its cheap price refresh.
-        MarketSense.ItemsRegistry.state.pricingPolicyHash = nil
+        MarketSense.ItemsRegistry.state.appliedPricingRevision = nil
         MarketSense.ItemsRegistry.state.knownSnapshot = nil
     end
 end
 local API           = MarketSense
+
+local function getLiveCatalogEntry(fullType)
+    if type(fullType) ~= "string" or fullType == "" then return nil end
+    local registry = MarketSense.ItemsRegistry
+    if not registry then return nil end
+    local state = registry.state
+    if state and not state.loaded and type(registry.ensureLoaded) == "function" then
+        registry.ensureLoaded(false)
+        state = registry.state
+    end
+    if not state or state.stale == true then return nil end
+    if type(registry.getRaw) == "function" then
+        return registry.getRaw(fullType)
+    end
+    if type(registry.get) == "function" then
+        return registry.get(fullType)
+    end
+    return nil
+end
 
 local function descriptorValues(tags, prefix)
     local values = {}
@@ -64,23 +85,13 @@ local function getCachedPriceDetails(fullType, withAudit, source)
     -- intrinsic registry row. Audit/debug requests intentionally retain the
     -- live evaluator so they can show complete evidence and current facts.
     if source == nil and withAudit ~= true then
-        local registry = MarketSense.ItemsRegistry
-        local state = registry and registry.state or nil
-        if state and not state.loaded and type(registry.ensureLoaded) == "function" then
-            registry.ensureLoaded(false)
-            state = registry.state
-        end
-        if state and state.stale ~= true and registry
-            and type(registry.get) == "function"
+        local snapshot = getLiveCatalogEntry(fullType)
+        if type(snapshot) == "table" and snapshot.intrinsicScore ~= nil
+            and type(Pricing.finalizeIntrinsicSnapshot) == "function"
         then
-            local snapshot = registry.get(fullType)
-            if type(snapshot) == "table" and snapshot.intrinsicScore ~= nil
-                and type(Pricing.finalizeIntrinsicSnapshot) == "function"
-            then
-                local details = Pricing.finalizeIntrinsicSnapshot(snapshot, false)
-                if type(details) == "table" then
-                    return Cache.setDetails(fullType, details)
-                end
+            local details = Pricing.finalizeIntrinsicSnapshot(snapshot, false)
+            if type(details) == "table" then
+                return Cache.setDetails(fullType, details, true)
             end
         end
     end
@@ -92,7 +103,7 @@ local function getCachedPriceDetails(fullType, withAudit, source)
         return nil
     end
 
-    return Cache.setDetails(fullType, details)
+    return Cache.setDetails(fullType, details, true)
 end
 
 function API.GetPriceDetails(fullType, withAudit)
@@ -102,6 +113,64 @@ end
 function API.GetPriceDetailsForContext(context, withAudit)
     if type(context) ~= "table" then return nil end
     return getCachedPriceDetails(context.fullType, withAudit, context)
+end
+
+local function safeMethod(obj, name)
+    local fn = obj and obj[name]
+    if type(fn) ~= "function" then return nil end
+    local ok, val = pcall(fn, obj)
+    if not ok then return nil end
+    return val
+end
+
+local function tryFastInstancePrice(fullType, inventoryItem)
+    local entry = getLiveCatalogEntry(fullType)
+    if type(entry) ~= "table" or tonumber(entry.price) == nil then
+        return nil
+    end
+    -- Fluid containers / liquids / complex food vessels keep full live inspection.
+    if entry.isActualLiquid == true
+        or entry.category == "Liquid"
+        or entry.category == "Beverage"
+        or entry.vesselPricing ~= nil
+        or safeMethod(inventoryItem, "getFluidContainer") ~= nil
+    then
+        return nil
+    end
+
+    local basePrice = tonumber(entry.price) or 0
+    if basePrice <= 0 then return 0 end
+
+    local cfg = MarketSense.ItemRuntimeConfig
+    local impact = tonumber(cfg and cfg.pricing and cfg.pricing.conditionImpactMultiplier) or 1.0
+    local factor = 1.0
+
+    -- Condition scaling (weapons, tools, clothing, etc.)
+    local condMax = tonumber(safeMethod(inventoryItem, "getConditionMax"))
+    local cond = tonumber(safeMethod(inventoryItem, "getCondition"))
+    if condMax and condMax > 0 and cond ~= nil and cond < condMax then
+        local ratio = math.max(0.05, math.min(1.0, cond / condMax))
+        factor = factor * (1.0 - ((1.0 - ratio) * impact))
+    end
+
+    -- Drainable / partial uses scaling
+    local usedDelta = tonumber(safeMethod(inventoryItem, "getCurrentUsesFloat"))
+        or tonumber(safeMethod(inventoryItem, "getUsedDelta"))
+    if usedDelta ~= nil and usedDelta >= 0 and usedDelta < 0.999 then
+        local ratio = math.max(0.05, math.min(1.0, usedDelta))
+        factor = factor * (1.0 - ((1.0 - ratio) * impact))
+    end
+
+    -- Perishable food rotten/stale penalty
+    if safeMethod(inventoryItem, "isRotten") == true then
+        factor = factor * math.max(0.05, 1.0 - (0.85 * impact))
+    elseif safeMethod(inventoryItem, "isFresh") == false and entry.category == "Food" then
+        factor = factor * math.max(0.10, 1.0 - (0.35 * impact))
+    end
+
+    factor = math.max(0.05, math.min(1.5, factor))
+    local minPrice = tonumber(cfg and cfg.pricing and cfg.pricing.minPrice) or 1
+    return math.max(minPrice, math.floor((basePrice * factor) + 0.5))
 end
 
 -- Evaluate a concrete InventoryItem without contaminating the definition
@@ -118,6 +187,16 @@ function API.GetPriceDetailsForInstance(fullType, inventoryItem, withAudit)
 end
 
 function API.GetPriceForInstance(fullType, inventoryItem)
+    if type(fullType) ~= "string" or fullType == "" or inventoryItem == nil then
+        return 0
+    end
+    local fastPrice = tryFastInstancePrice(fullType, inventoryItem)
+    if fastPrice ~= nil then
+        if Cache.recordInstanceRequest then
+            Cache.recordInstanceRequest()
+        end
+        return fastPrice
+    end
     local details = API.GetPriceDetailsForInstance(fullType, inventoryItem, false)
     return details and details.price or 0
 end
@@ -126,14 +205,35 @@ function API.GetPrice(fullType, inventoryItem)
     if inventoryItem ~= nil then
         return API.GetPriceForInstance(fullType, inventoryItem)
     end
+    local entry = getLiveCatalogEntry(fullType)
+    if type(entry) == "table" and tonumber(entry.price) ~= nil then
+        return tonumber(entry.price)
+    end
     return (API.GetPriceDetails(fullType) or {}).price or 0
 end
 
 function API.GetStockRange(fullType)
+    local entry = getLiveCatalogEntry(fullType)
+    if type(entry) == "table" and type(entry.stock) == "table" then
+        return {
+            min = tonumber(entry.stock.min) or 0,
+            max = tonumber(entry.stock.max) or 0,
+        }
+    end
     return (API.GetPriceDetails(fullType) or {}).stock or { min = 0, max = 0 }
 end
 
 function API.GetTags(fullType)
+    local entry = getLiveCatalogEntry(fullType)
+    if type(entry) == "table" then
+        return {
+            primary      = entry.primary,
+            category     = entry.category,
+            tags         = entry.tags,
+            expandedTags = entry.expandedTags,
+            themes       = descriptorValues(entry.expandedTags, "Theme"),
+        }
+    end
     local details = API.GetPriceDetails(fullType) or {}
     return {
         primary      = details.primary,

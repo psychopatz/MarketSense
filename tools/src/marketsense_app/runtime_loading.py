@@ -3,12 +3,271 @@
 from __future__ import annotations
 
 import re
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
 from .runtime_values import _header_value, _integer, _number, _tags
 
 RUNTIME_INDEX_NAME = "MS_ItemsIndex.txt"
+PZS1_MAGIC = 0x505A5331
+PZS1_FORMAT_VERSION = 2
+PZS1_HEADER_FMT = ">IHHHHqII"
+PZS1_HEADER_SIZE = struct.calcsize(PZS1_HEADER_FMT)
+PZS1_SECTION_FMT = ">HHII"
+PZS1_SECTION_SIZE = struct.calcsize(PZS1_SECTION_FMT)
+
+
+def _decode_modified_utf8_bytes(encoded: bytes) -> bytes:
+    out = bytearray()
+    i = 0
+    n = len(encoded)
+    while i < n:
+        b1 = encoded[i]
+        if 0x01 <= b1 <= 0x7F:
+            out.append(b1)
+            i += 1
+        elif 0xC0 <= b1 <= 0xDF:
+            if i + 1 >= n:
+                raise ValueError("truncated_modified_utf8")
+            b2 = encoded[i + 1]
+            if (b2 & 0xC0) != 0x80:
+                raise ValueError("invalid_modified_utf8_continuation")
+            val = ((b1 & 0x1F) << 6) | (b2 & 0x3F)
+            if val > 0xFF:
+                raise ValueError(f"modified_utf8_out_of_byte_range:{val}")
+            out.append(val)
+            i += 2
+        else:
+            raise ValueError(f"invalid_modified_utf8_lead:0x{b1:02x}")
+    return bytes(out)
+
+
+def _decode_bulk_payload(raw: bytes, offset: int) -> bytes:
+    if offset + 2 > len(raw):
+        raise ValueError("truncated_chunk_count")
+    (chunk_count,) = struct.unpack_from(">H", raw, offset)
+    pos = offset + 2
+    chunks: list[bytes] = []
+    for _ in range(chunk_count):
+        if pos + 2 > len(raw):
+            raise ValueError("truncated_chunk_length")
+        (utf_len,) = struct.unpack_from(">H", raw, pos)
+        pos += 2
+        if pos + utf_len > len(raw):
+            raise ValueError("truncated_chunk_body")
+        chunks.append(_decode_modified_utf8_bytes(raw[pos : pos + utf_len]))
+        pos += utf_len
+    return b"".join(chunks)
+
+
+class _Pzs1Cursor:
+    def __init__(self, data: bytes, offset: int = 0) -> None:
+        self.data = data
+        self.pos = offset
+        self.end = len(data)
+        self.strings: list[str] = []
+
+    def _take(self, n: int) -> bytes:
+        if self.pos + n > self.end:
+            raise ValueError("unexpected_eof")
+        chunk = self.data[self.pos : self.pos + n]
+        self.pos += n
+        return chunk
+
+    def read_bool(self) -> bool:
+        return self._take(1)[0] != 0
+
+    def read_u8(self) -> int:
+        return self._take(1)[0]
+
+    def read_u16(self) -> int:
+        return struct.unpack(">H", self._take(2))[0]
+
+    def read_u32(self) -> int:
+        return struct.unpack(">I", self._take(4))[0]
+
+    def read_f32(self) -> float:
+        return struct.unpack(">f", self._take(4))[0]
+
+    def read_string(self) -> str | None:
+        tag = self.read_u8()
+        if tag == 0:
+            return None
+        if tag == 1:
+            return ""
+        if tag <= 253:
+            length = tag - 1
+        elif tag == 254:
+            length = self.read_u16()
+        else:
+            length = self.read_u32()
+        return self._take(length).decode("utf-8", errors="replace")
+
+    def read_interned(self) -> str | None:
+        idx = self.read_u16()
+        if idx == 0:
+            return None
+        if 1 <= idx <= len(self.strings):
+            return self.strings[idx - 1]
+        raise ValueError(f"invalid_interned_index:{idx}")
+
+
+def _decode_pzs1_catalog_shard(path: Path) -> tuple[int, dict[str, dict[str, Any]], dict[str, Any]]:
+    raw = path.read_bytes()
+    if len(raw) < PZS1_HEADER_SIZE:
+        raise ValueError("truncated_header")
+    magic, fmt, _schema, _flags, sec_count, generation, payload_bytes, expected_crc = (
+        struct.unpack_from(PZS1_HEADER_FMT, raw, 0)
+    )
+    if magic != PZS1_MAGIC:
+        raise ValueError(f"bad_magic:0x{magic:08x}")
+    if fmt != PZS1_FORMAT_VERSION:
+        raise ValueError(f"format_version_mismatch:{fmt}")
+
+    payload = _decode_bulk_payload(raw, PZS1_HEADER_SIZE)
+    if len(payload) != payload_bytes:
+        raise ValueError("payload_length_mismatch")
+    if (zlib.crc32(payload) & 0xFFFFFFFF) != expected_crc:
+        raise ValueError("crc32_mismatch")
+
+    cur = _Pzs1Cursor(payload, 0)
+    directory = []
+    for _ in range(sec_count):
+        sid, sflags, soff, slen = struct.unpack(PZS1_SECTION_FMT, cur._take(PZS1_SECTION_SIZE))
+        directory.append((sid, sflags, soff, slen))
+    if sec_count > 0 and directory[0][0] == 0:
+        str_count = cur.read_u16()
+        cur.strings = [cur.read_string() or "" for _ in range(str_count)]
+
+    schema_ver = cur.read_u16()
+    gen_ver = cur.read_u16()
+    heur_ver = cur.read_u16()
+    generated_at = cur.read_string() or ""
+    active_mods_hash = cur.read_string() or ""
+    sig_ver = cur.read_string() or ""
+    game_ver = cur.read_string() or ""
+    source_manifest_hash = cur.read_string() or ""
+    intrinsic_hash = cur.read_string() or ""
+
+    mod_count = cur.read_u16()
+    active_mods = [cur.read_interned() or "" for _ in range(mod_count)]
+    group_count = cur.read_u16()
+
+    items: dict[str, dict[str, Any]] = {}
+    for g_idx in range(group_count):
+        root_cat = cur.read_interned() or "Misc"
+        category = cur.read_interned() or "Misc"
+        subcategory = cur.read_interned() or "General"
+        leaf = cur.read_interned() or "General"
+        primary_prefix = cur.read_interned() or ""
+        origin = cur.read_interned() or "Vanilla"
+        tag_count = cur.read_u8()
+        tags = [cur.read_interned() or "" for _ in range(tag_count)]
+        item_count = cur.read_u16()
+        for _ in range(item_count):
+            full_type = cur.read_string() or ""
+            score = cur.read_f32()
+            stock_min = cur.read_u16()
+            stock_max = cur.read_u16()
+            if cur.read_bool():
+                cur.read_interned()
+                cur.read_interned()
+                cur.read_f32()
+                cur.read_f32()
+                cur.read_interned()
+                cur.read_interned()
+                cur.read_interned()
+                cur.read_interned()
+            cur.read_bool()
+            cur.read_interned()
+            if full_type:
+                items[full_type] = {
+                    "fullType": full_type,
+                    "basePrice": score,
+                    "stock": {"min": max(0, stock_min), "max": max(0, stock_max)},
+                    "tags": list(tags),
+                    "origin": origin,
+                    "root": root_cat,
+                    "category": category,
+                    "subcategory": subcategory,
+                    "leaf": leaf,
+                    "primaryPrefix": primary_prefix,
+                    "path": path.name,
+                    "line": g_idx + 1,
+                }
+
+    shard_meta = {
+        "format": "pzs1-v2",
+        "path": str(path),
+        "generation": generation,
+        "schemaVersion": schema_ver,
+        "generatorVersion": gen_ver,
+        "pricingHeuristicVersion": heur_ver,
+        "generatedAt": generated_at,
+        "activeModsHash": active_mods_hash,
+        "signatureVersion": sig_ver,
+        "gameVersion": game_ver,
+        "sourceManifestHash": source_manifest_hash,
+        "intrinsicConfigHash": intrinsic_hash,
+        "activeMods": active_mods,
+        "groupCount": group_count,
+    }
+    return generation, items, shard_meta
+
+
+def _try_load_pzs1_catalog(root: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Any]] | None:
+    candidates = [root / "catalog.a.bin", root / "catalog.b.bin"]
+    existing = [p for p in candidates if p.is_file()]
+    if not existing:
+        return None
+
+    best: tuple[int, dict[str, dict[str, Any]], dict[str, Any]] | None = None
+    errors: list[dict[str, Any]] = []
+    for path in existing:
+        try:
+            decoded = _decode_pzs1_catalog_shard(path)
+        except (OSError, ValueError, struct.error) as error:
+            errors.append({
+                "path": path.name,
+                "line": 0,
+                "kind": "pzs1",
+                "message": str(error),
+            })
+            continue
+        if best is None or decoded[0] > best[0]:
+            best = decoded
+
+    if best is None:
+        return {}, {
+            "directory": str(root),
+            "fileCount": len(existing),
+            "itemCount": 0,
+            "index": {"present": False, "format": "pzs1-v2"},
+            "parseErrors": errors,
+            "parseErrorCount": len(errors),
+        }
+
+    _gen, items, shard_meta = best
+    metadata = {
+        "directory": str(root),
+        "fileCount": 1,
+        "itemCount": len(items),
+        "index": {
+            "present": True,
+            "format": "pzs1-v2",
+            "path": shard_meta["path"],
+            "indexedFileCount": 1,
+            "indexedMissingFiles": [],
+            "unindexedFileCount": 0,
+            "unindexedFiles": [],
+            "shard": shard_meta,
+        },
+        "parseErrors": errors,
+        "parseErrorCount": len(errors),
+    }
+    return items, metadata
 
 def _runtime_files(root: Path) -> tuple[list[Path], dict[str, Any], list[dict[str, Any]]]:
     """Select the text files that the PZ runtime actually loads.
@@ -125,9 +384,13 @@ def load_runtime_items(runtime_dir: Path) -> tuple[dict[str, dict[str, Any]], di
 
     root = runtime_dir.expanduser().resolve()
     if not root.exists():
-        raise FileNotFoundError(f"Runtime MS_Items directory does not exist: {root}")
+        raise FileNotFoundError(f"Runtime catalog directory does not exist: {root}")
     if not root.is_dir():
-        raise NotADirectoryError(f"Runtime MS_Items path is not a directory: {root}")
+        raise NotADirectoryError(f"Runtime catalog path is not a directory: {root}")
+
+    pzs1_result = _try_load_pzs1_catalog(root)
+    if pzs1_result is not None:
+        return pzs1_result
 
     files, index_metadata, index_errors = _runtime_files(root)
     items: dict[str, dict[str, Any]] = {}

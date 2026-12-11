@@ -11,34 +11,20 @@ require "MarketSense/signatures/tags/MS_TagMapper"
 MarketSense.ItemsRegistry = MarketSense.ItemsRegistry or {}
 local Registry = MarketSense.ItemsRegistry
 
-Registry.SCHEMA_VERSION = 5
-Registry.FILE_SCHEMA = "MS_ITEMS_V2"
--- Force one migration from older caches that were valid but incomplete at
--- boot, causing live bundle items to appear only after manual generation.
-Registry.GENERATOR_VERSION = 4
--- Bump when pricing inputs or runtime resolver semantics change so an old
--- materialized cache cannot hide the corrected bundle values.
-Registry.PRICING_HEURISTIC_VERSION = 31
+Registry.SCHEMA_VERSION = 6
+Registry.GENERATOR_VERSION = 5
+Registry.PRICING_HEURISTIC_VERSION = 32
 Registry.SIGNATURE_VERSION = "market-sense-v25-battery-root"
-Registry.ROOT_FOLDER = "MS_Items"
--- PZ 42.23+ ModStorage restricts executable extensions; persist the line-parsed
--- manifest as .txt under mod_storage/marketsense/MS_Items/.
-Registry.INDEX_PATH = Registry.ROOT_FOLDER .. "/MS_ItemsIndex.txt"
-Registry.REQUEST_PATH = Registry.ROOT_FOLDER .. "/MS_RebuildRequest.json"
--- The grouped TXT files are the runtime catalog.  The prebuild audit was a
--- diagnostic sidecar and was never consumed by the mod or catalog viewer.
--- Keep it opt-in for troubleshooting instead of writing a second catalog on
--- every generation.
-Registry.WRITE_PREBUILD_AUDIT = false
-Registry.AUDIT_PATH = Registry.ROOT_FOLDER .. "/MS_PrebuildAudit.json"
-Registry.OUTPUT_HINT = "Zomboid/mod_storage/marketsense/MS_Items/"
+Registry.STORE_ID = "marketsense.catalog"
+Registry.STORE_NAMESPACE = "marketsense"
+Registry.STORE_BASE_NAME = "catalog"
+Registry.OUTPUT_HINT = "Zomboid/mod_storage/psychopatzcore/local/marketsense/catalog.{a,b}.bin"
 
 Registry.state = Registry.state or {
     loaded = false,
     activeModsHash = nil,
     catalog = nil,
-    lastIndex = nil,
-    lastRequestKey = nil,
+    lastCatalog = nil,
     deferredRebuild = false,
     rebuildPending = false,
     rebuildScheduled = false,
@@ -50,6 +36,7 @@ Registry.state = Registry.state or {
     stale = false,
     intrinsicConfigHash = nil,
     pricingPolicyHash = nil,
+    appliedPricingRevision = nil,
 }
 
 -- These limits deliberately keep registry work out of the boot critical path.
@@ -74,11 +61,17 @@ Shared.Stock = MarketSense.Stock
 Shared.Config = MarketSense.ItemRuntimeConfig
 
 local INTRINSIC_POLICY_KEYS = {
+    economyPreset = true,
     baseMultiplier = true,
-    baseMultiplierPercent = true,
+    globalPricePercent = true,
+    globalStockPercent = true,
+    globalMultiplier = true,
     globalValue = true,
-    contrastStrength = true,
-    contrastPercent = true,
+    rarePremiumMultiplier = true,
+    rareItemPremiumPercent = true,
+    conditionImpactMultiplier = true,
+    usedConditionImpactPercent = true,
+    categoryMultipliers = true,
     variationEnabled = true,
     variationStrength = true,
     variationPercent = true,

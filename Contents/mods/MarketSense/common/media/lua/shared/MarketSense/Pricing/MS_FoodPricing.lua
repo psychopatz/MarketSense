@@ -503,7 +503,9 @@ function FoodPricing.applyPolicy(ctx, details, value, audit)
     local c = settings()
     local multiplier = 1.0
     if state == "opened" then
-        multiplier = number(c.openedPenalty, DEFAULTS.openedPenalty)
+        local rawPenalty = number(c.openedPenalty, DEFAULTS.openedPenalty)
+        local impact = number(Config and Config.pricing and Config.pricing.conditionImpactMultiplier, 1.0)
+        multiplier = 1.0 - ((1.0 - rawPenalty) * impact)
     elseif state == "sealed" then
         multiplier = number(c.sealedPreservationMultiplier,
             DEFAULTS.sealedPreservationMultiplier)

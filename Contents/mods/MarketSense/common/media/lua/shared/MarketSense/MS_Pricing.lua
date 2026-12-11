@@ -96,7 +96,9 @@ function Pricing.calculateIntrinsicDetails(fullTypeOrContext, withAudit, invento
     details._cachedVesselPricing = VesselPricing
         and type(VesselPricing.calculate) == "function"
         and VesselPricing.calculate(ctx, details) or nil
-    details.stock    = MarketSense.Stock.calculate(ctx.fullType, ctx, details)
+    details.stock    = MarketSense.Stock.calculate(ctx.fullType, ctx, details, {
+        ignoreGlobalMultiplier = true,
+    })
     details.price = nil
     details.source = "intrinsic"
     if audit then

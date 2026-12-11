@@ -8,10 +8,9 @@ local ioLayer = assert(T.load("MarketSense/ItemsRegistry/MS_ItemsRegistry_IO.lua
 local availability = assert(T.load("MarketSense/MS_ItemAvailability.lua"))
 local build = assert(T.load("MarketSense/ItemsRegistry/MS_ItemsRegistry_Build.lua"))
 
-T.equal(shared.Registry.FILE_SCHEMA, "MS_ITEMS_V2", "standalone cache schema")
-T.equal(shared.Registry.ROOT_FOLDER, "MS_Items", "standalone cache folder")
-T.falsy(shared.Registry.WRITE_PREBUILD_AUDIT,
-    "prebuild JSON audit is opt-in; TXT remains the runtime catalog")
+T.equal(shared.Registry.STORE_ID, "marketsense.catalog", "unified Core StoreManager storeId")
+T.equal(shared.Registry.STORE_NAMESPACE, "marketsense", "unified Core StoreManager namespace")
+T.equal(shared.Registry.SCHEMA_VERSION, 6, "PZS1 catalog schema version")
 
 T.truthy(runtimeRules.apply({
     overridesById = {
@@ -57,86 +56,65 @@ T.equal(type(empty.items), "table", "empty catalog has item map")
 T.equal(empty.source, "harness", "empty catalog source")
 T.equal(shared.stableHash({ "a", "b" }), shared.stableHash({ "a", "b" }), "stable hash")
 
-local serializedIndex = ioLayer.serializeIndex({
-    schemaVersion = 5,
+local mem = T.installMemoryStorage()
+local savedCatalogPayload = {
+    schemaVersion = shared.Registry.SCHEMA_VERSION,
+    generatorVersion = shared.Registry.GENERATOR_VERSION,
+    pricingHeuristicVersion = shared.Registry.PRICING_HEURISTIC_VERSION,
     generatedAt = "PZ-test",
     activeModsHash = "hash",
-    generatorVersion = 2,
-    signatureVersion = "signature",
-    pricingHeuristicVersion = 7,
+    signatureVersion = shared.Registry.SIGNATURE_VERSION,
+    gameVersion = "42.23",
+    sourceManifestHash = "manifest-hash",
     intrinsicConfigHash = shared.buildIntrinsicConfigHash(),
-    pricingPolicyHash = shared.buildPricingConfigHash(),
     activeMods = { "MarketSense", "Example Mod" },
-    files = {
+    groups = {
         {
-            root = "Food", category = "Food", subcategory = "Staple",
-            leaf = "Canned", primaryPrefix = "Food.Canned",
-            path = "Food/Staple/Canned.txt",
+            root = "Food",
+            category = "Food",
+            subcategory = "Dish",
+            leaf = "Prepared",
+            primaryPrefix = "Food.Dish.Prepared",
+            origin = "Vanilla",
+            tags = { "FoodDishPerishable", "Quality.Standard" },
+            items = {
+                {
+                    "Base.CachedDish",
+                    42,
+                    1,
+                    4,
+                    {
+                        vesselName = "Pot|Large",
+                        vesselState = "retained",
+                        capacity = 1.5,
+                        weight = 1,
+                        vesselFullType = "Base.Pot",
+                        vesselProfile = "pot",
+                        source = "replace_on_use",
+                        model = "vessel_v1",
+                    },
+                    false,
+                    "sealed",
+                },
+            },
         },
     },
-})
-local indexLines = {}
-for line in string.gmatch(string.gsub(serializedIndex, "\r\n", "\n"), "[^\n]+") do
-    indexLines[#indexLines + 1] = line
-end
-_G.getModStorage = function()
-    return {
-        reader = function()
-            local position = 0
-            return {
-                readLine = function()
-                    position = position + 1
-                    return indexLines[position]
-                end,
-                close = function() end,
-            }
-        end,
-    }
-end
-local parsedIndex = assert(ioLayer.parseLuaTableFile("MS_Items/MS_ItemsIndex.txt"))
-T.equal(parsedIndex.schemaVersion, 5, "safe index schema")
-T.equal(parsedIndex.activeMods[2], "Example Mod", "safe index active mod")
-T.equal(parsedIndex.files[1].path, "Food/Staple/Canned.txt", "safe index file path")
-T.equal(parsedIndex.pricingConfigHash, shared.buildPricingConfigHash(),
-    "pricing configuration is persisted in the runtime index")
-T.equal(parsedIndex.intrinsicConfigHash, shared.buildIntrinsicConfigHash(),
-    "intrinsic configuration is persisted in the runtime index")
-_G.getModStorage = nil
-
-local leanLines = {
-    "# schema=MS_ITEMS_V2",
-    "# root=Food",
-    "# category=Food",
-    "# subcategory=Dish",
-    "# leaf=Prepared",
-    "# primaryPrefix=Food.Dish.Prepared",
-    "@origin=Vanilla",
-    "@tags=FoodDishPerishable|Quality.Standard",
-    "Base.CachedDish|42|1|4|Pot%7CLarge|retained|1.5|1|Base.Pot|pot|replace_on_use|vessel_v1|0|sealed",
-    "",
+    itemTotal = 1,
 }
-_G.getModStorage = function()
-    return {
-        reader = function()
-            local position = 0
-            return {
-                readLine = function()
-                    position = position + 1
-                    return leanLines[position]
-                end,
-                close = function() end,
-            }
-        end,
-    }
-end
-local parsedLean = assert(ioLayer.parseLeanFile("Food/Dish/Prepared.txt"))
-local cachedRow = parsedLean.groups[1].items[1]
-T.equal(cachedRow[2], 42, "lean cache stores intrinsic score")
-T.equal(cachedRow[5].vesselName, "Pot|Large", "lean cache decodes vessel identity")
-T.equal(cachedRow[5].vesselState, "retained", "lean cache stores vessel state")
-T.equal(cachedRow[5].capacity, 1.5, "lean cache stores vessel capacity")
-T.equal(cachedRow[7], "sealed", "lean cache stores food state policy input")
-_G.getModStorage = nil
+T.truthy(ioLayer.saveCatalog(savedCatalogPayload), "PZS1 catalog shard saves via Core StoreManager")
+T.truthy(mem.files["local/marketsense/catalog.b.bin"] ~= nil, "PZS1 shard written under local/marketsense/")
+local parsedCatalog = assert(ioLayer.loadCatalog())
+T.equal(parsedCatalog.schemaVersion, shared.Registry.SCHEMA_VERSION, "PZS1 schema version")
+T.equal(parsedCatalog.activeMods[2], "Example Mod", "PZS1 active mod interning")
+T.equal(parsedCatalog.intrinsicConfigHash, shared.buildIntrinsicConfigHash(),
+    "intrinsic configuration hash persisted in PZS1 shard")
+local cachedRow = parsedCatalog.groups[1].items[1]
+T.equal(cachedRow[1], "Base.CachedDish", "PZS1 item fullType")
+T.equal(cachedRow[2], 42, "PZS1 cache stores intrinsic score")
+T.equal(cachedRow[5].vesselName, "Pot|Large", "PZS1 cache preserves vessel identity")
+T.equal(cachedRow[5].vesselState, "retained", "PZS1 cache preserves vessel state")
+T.equal(cachedRow[5].capacity, 1.5, "PZS1 cache preserves vessel capacity")
+T.equal(cachedRow[7], "sealed", "PZS1 cache preserves food state policy input")
 
 _G.getGameTime = function()
     return {

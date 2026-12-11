@@ -8,12 +8,11 @@ local Registry = Shared.Registry
 local TagUtils = Shared.TagUtils
 local Config = Shared.Config
 
-local function registerLiveItem(fullType, data)
-    MarketSense.Config = MarketSense.Config or {}
-    MarketSense.Config.MasterList = MarketSense.Config.MasterList or {}
-    MarketSense.Config.MasterList[fullType] = MarketSense.Core.deepCopy(data)
-    MarketSense.Config.ItemRegistryRevision = (tonumber(MarketSense.Config.ItemRegistryRevision) or 0) + 1
-    return true
+local REBUILD_TICK_ID = "marketsense.items_registry.rebuild"
+
+local function currentPricingRevision()
+    local cfg = MarketSense and MarketSense.ItemRuntimeConfig or Config
+    return tonumber(cfg and cfg.pricingRevision) or 0
 end
 
 local function cachedAvailability(fullType, stale)
@@ -27,12 +26,12 @@ local function cachedAvailability(fullType, stale)
         exclusions = {},
         engineSignals = {},
         reason = stale and "using the previous runtime cache while live data is loading"
-            or "using persisted runtime acquisition data",
-        source = "MS_Items persisted cache",
+            or "using persisted PZS1 runtime catalog",
+        source = "PsychopatzCore ModStorage PZS1",
     }
 end
 
-local function populateMasterList(indexData, activeState, options)
+local function populateCatalog(catalogData, activeState, options)
     options = options or {}
     local cacheOnly = options.cacheOnly == true
     local stale = options.stale == true
@@ -40,10 +39,10 @@ local function populateMasterList(indexData, activeState, options)
     if runtimeRules and runtimeRules.loadFromFile then
         runtimeRules.loadFromFile(false)
     end
-
-    MarketSense.Config = MarketSense.Config or {}
-    MarketSense.Config.MasterList = {}
-    MarketSense.Config.ItemRegistryRevision = (tonumber(MarketSense.Config.ItemRegistryRevision) or 0) + 1
+    local hasRulesOverride = runtimeRules ~= nil and type(runtimeRules.getOverride) == "function"
+    local hasRulesSkip = runtimeRules ~= nil and type(runtimeRules.shouldSkip) == "function"
+    local tagMapper = MarketSense.TagMapper
+    local pricingRev = currentPricingRevision()
 
     local catalog = {
         items = {},
@@ -51,61 +50,98 @@ local function populateMasterList(indexData, activeState, options)
         modules = {},
         categories = {},
         tags = {},
-        files = Shared.copyArray(indexData and indexData.files or {}),
+        files = { { path = "local/marketsense/catalog.bin" } },
+        groupCount = #(catalogData and catalogData.groups or {}),
         activeModsHash = activeState.activeModsHash,
-        pricingConfigHash = Shared.buildPricingConfigHash(),
-        intrinsicConfigHash = Shared.buildIntrinsicConfigHash(),
-        pricingPolicyHash = Shared.buildPricingConfigHash(),
-        generatedAt = indexData and indexData.generatedAt or nil,
-        source = cacheOnly and (stale and "stale-lean-cache" or "lean-cache") or "live-cache",
+        intrinsicConfigHash = catalogData and catalogData.intrinsicConfigHash or Shared.buildIntrinsicConfigHash(),
+        generatedAt = catalogData and catalogData.generatedAt or nil,
+        source = cacheOnly and (stale and "stale-pzs1-cache" or "pzs1-cache") or "live-cache",
         stale = stale,
     }
 
-    for _, fileEntry in ipairs(indexData and indexData.files or {}) do
-        local parsed = IO.parseLeanFile(fileEntry.path)
-        if parsed then
-            for _, group in ipairs(parsed.groups or {}) do
-                if Shared.isOriginActive(group.origin, activeState.activeModSet) then
-                    local baseTags = TagUtils.unique(group.tags or {})
+    local minPrice = (Config and Config.pricing and Config.pricing.minPrice) or 1
+    local catalogItems = catalog.items
+    local catalogModules = catalog.modules
+    local catalogCategories = catalog.categories
+    local catalogTags = catalog.tags
 
-                    for _, row in ipairs(group.items or {}) do
-                        local fullType = tostring(row[1] or "")
-                        if fullType ~= "" then
-                            local skip = runtimeRules and runtimeRules.shouldSkip and runtimeRules.shouldSkip(fullType) or false
-                            local availability = cacheOnly
-                                and cachedAvailability(fullType, stale)
-                                or Availability.get(fullType)
-                            if availability.status ~= "obtainable" then
-                                skip = skip or not cacheOnly
-                            end
-                            if not skip then
-                                local baseData = {
-                                    item = fullType,
-                                    intrinsicScore = tonumber(row[2]) or (Config.pricing.minPrice or 1),
-                                    basePrice = tonumber(row[2]) or (Config.pricing.minPrice or 1),
-                                    rawScore = tonumber(row[2]) or (Config.pricing.minPrice or 1),
-                                    tags = Shared.copyArray(baseTags),
-                                    stockRange = {
-                                        min = math.max(0, tonumber(row[3]) or 0),
-                                        max = math.max(0, tonumber(row[4]) or 0),
-                                    },
-                                    vesselPricing = Shared.Core.deepCopy(row[5]),
-                                    isActualLiquid = row[6] == true,
-                                    foodState = row[7],
-                                }
+    for _, group in ipairs(catalogData and catalogData.groups or {}) do
+        if Shared.isOriginActive(group.origin, activeState.activeModSet) then
+            local baseTags = TagUtils.unique(group.tags or {})
+            local groupPrimary = Shared.getPrimaryTag(baseTags)
+            local groupCategory = group.category or TagUtils.categoryFromPrimary(groupPrimary)
+            local groupExpandedTags = TagUtils.expandHierarchy(baseTags)
+            local groupHierarchy = (tagMapper and tagMapper.getDefinition and tagMapper.getDefinition(groupPrimary)) or {
+                subcategory = group.subcategory or "General",
+                leaf = group.leaf or groupPrimary,
+                primaryPrefix = group.primaryPrefix,
+            }
 
-                                local liveData = Build.applyRuntimeOverride(fullType, baseData, runtimeRules)
-                                liveData.availability = availability
-                                local liveEntry = Build.buildLiveEntry(fullType, liveData, group.origin, nil, nil)
-                                registerLiveItem(fullType, liveEntry)
-                                catalog.items[fullType] = liveEntry
-                                catalog.total = catalog.total + 1
-                                catalog.modules[liveEntry.moduleName] = (catalog.modules[liveEntry.moduleName] or 0) + 1
-                                catalog.categories[liveEntry.category] = (catalog.categories[liveEntry.category] or 0) + 1
-                                for _, tag in ipairs(liveEntry.tags or {}) do
-                                    catalog.tags[tag] = (catalog.tags[tag] or 0) + 1
-                                end
-                            end
+            for _, row in ipairs(group.items or {}) do
+                local fullType = tostring(row[1] or "")
+                if fullType ~= "" then
+                    local skip = hasRulesSkip and runtimeRules.shouldSkip(fullType) or false
+                    local availability = cacheOnly
+                        and cachedAvailability(fullType, stale)
+                        or Availability.get(fullType)
+                    if availability.status ~= "obtainable" then
+                        skip = skip or not cacheOnly
+                    end
+                    if not skip then
+                        local score = tonumber(row[2]) or minPrice
+                        local itemOverride = hasRulesOverride and runtimeRules.getOverride(fullType) or nil
+                        local liveEntry
+                        if itemOverride == nil then
+                            local baseData = {
+                                item = fullType,
+                                intrinsicScore = score,
+                                basePrice = score,
+                                rawScore = score,
+                                tags = baseTags,
+                                stockRange = {
+                                    min = math.max(0, tonumber(row[3]) or 0),
+                                    max = math.max(0, tonumber(row[4]) or 0),
+                                },
+                                vesselPricing = row[5],
+                                isActualLiquid = row[6] == true,
+                                foodState = row[7],
+                                availability = availability,
+                                subcategory = group.subcategory,
+                                leaf = group.leaf,
+                                primaryPrefix = group.primaryPrefix,
+                            }
+                            liveEntry = Build.buildLiveEntry(
+                                fullType, baseData, group.origin,
+                                groupCategory, groupPrimary,
+                                baseTags, groupExpandedTags, groupHierarchy
+                            )
+                        else
+                            local baseData = {
+                                item = fullType,
+                                intrinsicScore = score,
+                                basePrice = score,
+                                rawScore = score,
+                                tags = Shared.copyArray(baseTags),
+                                stockRange = {
+                                    min = math.max(0, tonumber(row[3]) or 0),
+                                    max = math.max(0, tonumber(row[4]) or 0),
+                                },
+                                vesselPricing = Shared.Core.deepCopy(row[5]),
+                                isActualLiquid = row[6] == true,
+                                foodState = row[7],
+                            }
+                            local liveData = Build.applyRuntimeOverride(fullType, baseData, runtimeRules)
+                            liveData.availability = availability
+                            liveEntry = Build.buildLiveEntry(fullType, liveData, group.origin, nil, nil)
+                        end
+                        catalogItems[fullType] = liveEntry
+                        catalog.total = catalog.total + 1
+                        catalogModules[liveEntry.moduleName] = (catalogModules[liveEntry.moduleName] or 0) + 1
+                        catalogCategories[liveEntry.category] = (catalogCategories[liveEntry.category] or 0) + 1
+                        local entryTags = liveEntry.tags
+                        for tIdx = 1, #entryTags do
+                            local tag = entryTags[tIdx]
+                            catalogTags[tag] = (catalogTags[tag] or 0) + 1
                         end
                     end
                 end
@@ -113,63 +149,80 @@ local function populateMasterList(indexData, activeState, options)
         end
     end
 
+    -- Share one authoritative catalog table (zero duplicate 4,400-item MasterList deepCopy).
+    MarketSense.Config = MarketSense.Config or {}
+    MarketSense.Config.MasterList = catalogItems
+    MarketSense.Config.ItemRegistryRevision = (tonumber(MarketSense.Config.ItemRegistryRevision) or 0) + 1
+
     Registry.state.loaded = true
     Registry.state.activeModsHash = activeState.activeModsHash
-    Registry.state.pricingConfigHash = catalog.pricingConfigHash
     Registry.state.intrinsicConfigHash = catalog.intrinsicConfigHash
-    Registry.state.pricingPolicyHash = catalog.pricingPolicyHash
+    Registry.state.appliedPricingRevision = pricingRev
     Registry.state.catalog = catalog
-    Registry.state.lastIndex = indexData
+    Registry.state.lastCatalog = catalogData
     Registry.state.stale = stale
     Registry.state.knownSnapshot = nil
 
     return catalog
 end
 
--- Sandbox and modifier policy changes only require this O(n) arithmetic pass.
--- The persisted intrinsic rows remain valid and no PropertyReader/AutoTag
--- work is repeated.
+-- O(1) revision check; only runs the zero-copy O(n) arithmetic pass when
+-- SandboxVars or MarketModifiers actually changed pricingRevision.
 function Runtime.refreshCatalogPrices()
     local catalog = Registry.state.catalog
     if type(catalog) ~= "table" or type(catalog.items) ~= "table" then
         return false
     end
 
-    local policyHash = Shared.buildPricingConfigHash()
-    if Registry.state.pricingPolicyHash == policyHash then return false end
+    local currentRev = currentPricingRevision()
+    if Registry.state.appliedPricingRevision == currentRev then
+        return false
+    end
 
-    for fullType, entry in pairs(catalog.items) do
-        local details = Shared.Pricing.finalizeIntrinsicSnapshot
-            and Shared.Pricing.finalizeIntrinsicSnapshot(entry, false) or nil
-        if type(details) == "table" then
-            entry.price = tonumber(details.price) or entry.price or 0
-            entry.pricingSource = details.source or "intrinsic-cache"
-            local masterList = MarketSense.Config and MarketSense.Config.MasterList
-            if type(masterList) == "table" and type(masterList[fullType]) == "table" then
-                masterList[fullType].price = entry.price
-                masterList[fullType].pricingSource = entry.pricingSource
+    local finalizeFast = Shared.Pricing and Shared.Pricing.finalizeCatalogEntryPrice
+    local finalizeFull = Shared.Pricing and Shared.Pricing.finalizeIntrinsicSnapshot
+    local cfg = MarketSense and MarketSense.ItemRuntimeConfig or Config
+    local stockMult = tonumber(cfg and cfg.stock and cfg.stock.globalMultiplier) or 1.0
+    local stockCap = tonumber(cfg and cfg.stock and cfg.stock.maxCap) or 100
+    for _, entry in pairs(catalog.items) do
+        if type(finalizeFast) == "function" then
+            local price, sourceLabel = finalizeFast(entry)
+            if price ~= nil then
+                entry.price = price
+                entry.pricingSource = sourceLabel or "intrinsic-cache"
             end
+        elseif type(finalizeFull) == "function" then
+            local details = finalizeFull(entry, false)
+            if type(details) == "table" then
+                entry.price = tonumber(details.price) or entry.price or 0
+                entry.pricingSource = details.source or "intrinsic-cache"
+            end
+        end
+        local baseStock = entry.baseStock
+        if type(baseStock) == "table" and type(entry.stock) == "table" then
+            local scaledMax = math.min(stockCap, math.max(0, math.floor((baseStock.max * stockMult) + 0.5)))
+            local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseStock.min * stockMult) + 0.5)))
+            entry.stock.min = scaledMin
+            entry.stock.max = scaledMax
         end
     end
 
-    catalog.pricingConfigHash = policyHash
-    catalog.pricingPolicyHash = policyHash
-    Registry.state.pricingConfigHash = policyHash
-    Registry.state.pricingPolicyHash = policyHash
+    Registry.state.appliedPricingRevision = currentRev
     Registry.state.knownSnapshot = nil
     return true
 end
 
 function Runtime.loadCatalogFromCache()
     local activeState = Shared.buildActiveModState()
-    local indexData = IO.loadIndex()
-    local valid, reason = IO.validateIndex(indexData, activeState)
+    local catalogData = IO.loadCatalog()
+    local valid, reason = IO.validateCatalog(catalogData, activeState)
     if not valid then
-        Shared.debugLog("Cache load skipped because index validation failed: " .. tostring(reason))
+        Shared.debugLog("Catalog shard load skipped (" .. tostring(reason) .. ")")
         return nil
     end
-    Shared.debugLog("Loading MS_Items cache from " .. Registry.OUTPUT_HINT .. " using hash " .. tostring(activeState.activeModsHash))
-    return populateMasterList(indexData, activeState, { cacheOnly = true })
+    Shared.debugLog("Loading MarketSense PZS1 catalog from " .. Registry.OUTPUT_HINT
+        .. " using hash " .. tostring(activeState.activeModsHash))
+    return populateCatalog(catalogData, activeState, { cacheOnly = true })
 end
 
 local function prepareRebuild()
@@ -179,34 +232,26 @@ local function prepareRebuild()
         runtimeRules.loaded = false
     end
 
-    -- A registry rebuild can be the first evaluation after PZ finishes
-    -- loading craft recipes.  Never let a resolver index built during an
-    -- earlier, partially initialized phase survive into this pass.
     if MarketSense.YieldResolver and type(MarketSense.YieldResolver.clear) == "function" then
         MarketSense.YieldResolver.clear()
     end
 end
 
-local function persistGeneratedItems(generatedItems, reason, activeState, previousIndex)
+local function persistGeneratedItems(generatedItems, reason, activeState, previousCatalog)
     local rebuildReason = tostring(reason or "rebuild")
     activeState = activeState or Shared.buildActiveModState()
-    previousIndex = previousIndex or IO.loadIndex()
+    previousCatalog = previousCatalog or IO.loadCatalog()
 
-    Shared.log("Info", "Rebuilding MS_Items runtime cache (" .. rebuildReason .. ") from live item data.")
+    Shared.log("Info", "Rebuilding MarketSense PZS1 catalog (" .. rebuildReason .. ") from live item data.")
     Shared.debugLog("Active mods hash: " .. tostring(activeState.activeModsHash))
 
     if not Shared.hasEntries(generatedItems) then
-        Shared.log("Warn", "Runtime cache rebuild produced no live items. Falling back to the previous cache if available.")
-        IO.writeRebuildRequest(rebuildReason, activeState, previousIndex, "Runtime rebuild produced no items and kept the previous MS_Items cache if one was available.")
-        if previousIndex and type(previousIndex.files) == "table" and #previousIndex.files > 0 then
-            local fallback = populateMasterList(previousIndex, activeState, {
+        Shared.log("Warn", "Runtime catalog rebuild produced no live items. Retaining previous cache if available.")
+        if type(previousCatalog) == "table" and type(previousCatalog.groups) == "table" and #previousCatalog.groups > 0 then
+            local fallback = populateCatalog(previousCatalog, activeState, {
                 cacheOnly = true,
                 stale = true,
             })
-            -- This is a temporary view, not a successful rebuild.  PZ can
-            -- call the registry before getAllItems() is ready; keeping the
-            -- loaded flag set here would make Refresh catalog reuse the old
-            -- cache forever and require the manual Generate button.
             Registry.state.loaded = false
             Registry.state.deferredRebuild = true
             return fallback, false
@@ -218,16 +263,15 @@ local function persistGeneratedItems(generatedItems, reason, activeState, previo
     end
 
     local mergedItems = generatedItems
-    if previousIndex and type(previousIndex.files) == "table" and #previousIndex.files > 0 then
-        mergedItems = Build.mergeStoredAndGenerated(IO.loadStoredItems(previousIndex), generatedItems, activeState)
+    if type(previousCatalog) == "table" and type(previousCatalog.groups) == "table" and #previousCatalog.groups > 0 then
+        mergedItems = Build.mergeStoredAndGenerated(IO.loadStoredItems(previousCatalog), generatedItems, activeState)
     end
 
     local grouped = Build.groupForWrite(mergedItems)
     if not Shared.hasEntries(grouped) then
-        Shared.log("Warn", "Runtime cache rebuild failed to group generated items for MS_Items persistence.")
-        IO.writeRebuildRequest(rebuildReason, activeState, previousIndex, "Runtime rebuild failed while grouping generated MS_Items.")
-        if previousIndex and type(previousIndex.files) == "table" and #previousIndex.files > 0 then
-            return populateMasterList(previousIndex, activeState, {
+        Shared.log("Warn", "Runtime catalog rebuild failed to group generated items.")
+        if type(previousCatalog) == "table" and type(previousCatalog.groups) == "table" and #previousCatalog.groups > 0 then
+            return populateCatalog(previousCatalog, activeState, {
                 cacheOnly = true,
                 stale = true,
             }), false
@@ -236,12 +280,11 @@ local function persistGeneratedItems(generatedItems, reason, activeState, previo
     end
 
     local sourceManifestHash = Shared.buildSourceManifestHash(mergedItems, activeState)
-    local indexData = Build.writeGroupedFiles(grouped, activeState, sourceManifestHash)
-    if type(indexData) ~= "table" or type(indexData.files) ~= "table" or #indexData.files == 0 then
-        Shared.log("Warn", "Runtime cache rebuild could not persist MS_Items files. Falling back to the previous cache if available.")
-        IO.writeRebuildRequest(rebuildReason, activeState, previousIndex, "Runtime rebuild failed while writing MS_Items files.")
-        if previousIndex and type(previousIndex.files) == "table" and #previousIndex.files > 0 then
-            return populateMasterList(previousIndex, activeState, {
+    local catalogData = Build.writeCatalog(grouped, activeState, sourceManifestHash)
+    if type(catalogData) ~= "table" or type(catalogData.groups) ~= "table" or #catalogData.groups == 0 then
+        Shared.log("Warn", "Runtime catalog rebuild could not persist PZS1 shard. Retaining previous cache if available.")
+        if type(previousCatalog) == "table" and type(previousCatalog.groups) == "table" and #previousCatalog.groups > 0 then
+            return populateCatalog(previousCatalog, activeState, {
                 cacheOnly = true,
                 stale = true,
             }), false
@@ -249,11 +292,13 @@ local function persistGeneratedItems(generatedItems, reason, activeState, previo
         return Shared.buildEmptyCatalog(activeState, "runtime-rebuild-write-failed"), false
     end
 
-    Registry.state.lastRequestKey = nil
     Registry.state.deferredRebuild = false
     Registry.state.stale = false
-    Shared.log("Info", "Rebuilt MS_Items runtime cache with " .. tostring(#indexData.files) .. " files for " .. tostring(activeState.activeModsHash) .. ".")
-    return populateMasterList(indexData, activeState, { cacheOnly = true }), true
+    Shared.log("Info", "Rebuilt MarketSense PZS1 catalog shard with "
+        .. tostring(catalogData.itemTotal or 0) .. " items across "
+        .. tostring(#catalogData.groups) .. " groups for "
+        .. tostring(activeState.activeModsHash) .. ".")
+    return populateCatalog(catalogData, activeState, { cacheOnly = true }), true
 end
 
 function Runtime.rebuildCache(reason)
@@ -261,12 +306,10 @@ function Runtime.rebuildCache(reason)
     prepareRebuild()
     local generatedItems = Build.collectGeneratedItems()
     local activeState = Shared.buildActiveModState()
-    local previousIndex = IO.loadIndex()
-    local result = persistGeneratedItems(generatedItems, reason, activeState, previousIndex)
+    local previousCatalog = IO.loadCatalog()
+    local result = persistGeneratedItems(generatedItems, reason, activeState, previousCatalog)
     return result
 end
-
-local REBUILD_TICK_ID = "marketsense.items_registry.rebuild"
 
 local function removeRebuildHandler()
     local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
@@ -343,7 +386,7 @@ local function runScheduledRebuild()
         end
         job.reason = Registry.state.rebuildReason or "deferred"
         job.activeState = Shared.buildActiveModState()
-        job.previousIndex = IO.loadIndex()
+        job.previousCatalog = IO.loadCatalog()
         Registry.state.rebuildJob = job
         Registry.state.rebuildInProgress = true
     end
@@ -357,9 +400,7 @@ local function runScheduledRebuild()
     Registry.state.rebuildJob = nil
     local liveCount = Build.getLiveItemCount and Build.getLiveItemCount() or job.total
     if liveCount ~= job.total then
-        -- The live Java collection changed while the job was running. Never
-        -- persist a partial catalog; wait for another stable readiness probe.
-        Shared.log("Warn", "Discarding MS_Items rebuild because live item count changed from "
+        Shared.log("Warn", "Discarding MarketSense catalog rebuild because live item count changed from "
             .. tostring(job.total) .. " to " .. tostring(liveCount) .. ".")
         Registry.state.rebuildPending = true
         Registry.state.deferredRebuild = true
@@ -371,7 +412,7 @@ local function runScheduledRebuild()
         job.generated,
         job.reason,
         Shared.buildActiveModState(),
-        job.previousIndex
+        job.previousCatalog
     )
 
     if success then
@@ -379,11 +420,10 @@ local function runScheduledRebuild()
         Registry.state.deferredRebuild = false
         Registry.state.rebuildReason = nil
         Registry.state.stale = false
-        Shared.log("Info", "Completed deferred MS_Items rebuild with "
+        Shared.log("Info", "Completed deferred MarketSense PZS1 rebuild with "
             .. tostring(catalog and catalog.total or 0) .. " items.")
         removeRebuildHandler()
     else
-        -- Keep the old snapshot visible and retry after another stable probe.
         Registry.state.rebuildPending = true
         Registry.state.deferredRebuild = true
         Registry.state.readyProbeCount = 0
@@ -420,33 +460,34 @@ function Runtime.scheduleRebuild(reason)
 end
 
 function Runtime.ensureLoaded(forceRebuild)
-    local activeState = Shared.buildActiveModState()
     if forceRebuild then
-        Shared.log("Info", "Forced MS_Items runtime rebuild requested.")
+        Shared.log("Info", "Forced MarketSense PZS1 catalog rebuild requested.")
         return Runtime.rebuildCache("forced")
     end
 
-    if Registry.state.loaded
-        and Registry.state.activeModsHash == activeState.activeModsHash
-        and Registry.state.intrinsicConfigHash == Shared.buildIntrinsicConfigHash()
-        and type(Registry.state.catalog) == "table" then
-        Runtime.refreshCatalogPrices()
+    -- O(1) steady-state fast path: zero active-mod scans or config hashes.
+    if Registry.state.loaded == true and type(Registry.state.catalog) == "table" then
+        if Registry.state.appliedPricingRevision ~= currentPricingRevision() then
+            Runtime.refreshCatalogPrices()
+        end
         if Registry.state.rebuildPending then
             Runtime.scheduleRebuild(Registry.state.rebuildReason or "deferred")
         end
         return Registry.state.catalog
     end
 
-    local indexData = IO.loadIndex()
-    local valid, reason = IO.validateIndex(indexData, activeState)
+    local activeState = Shared.buildActiveModState()
+    local expectedIntrinsicHash = Shared.buildIntrinsicConfigHash()
+    local catalogData = IO.loadCatalog()
+    local valid, reason = IO.validateCatalog(catalogData, activeState, expectedIntrinsicHash)
     if valid then
-        Shared.debugLog("MS_Items cache already valid; loading from " .. Registry.OUTPUT_HINT)
+        Shared.debugLog("MarketSense PZS1 catalog valid; loading from " .. Registry.OUTPUT_HINT)
         local rebuilding = Registry.state.rebuildPending == true
         if not rebuilding then
             Registry.state.deferredRebuild = false
             Registry.state.stale = false
         end
-        local catalog = populateMasterList(indexData, activeState, {
+        local catalog = populateCatalog(catalogData, activeState, {
             cacheOnly = true,
             stale = rebuilding,
         })
@@ -455,7 +496,9 @@ function Runtime.ensureLoaded(forceRebuild)
     end
 
     if reason == "mods" then
-        local addedMods, removedMods = Shared.diffActiveMods(indexData and indexData.activeMods or {}, activeState.activeMods)
+        local addedMods, removedMods = Shared.diffActiveMods(
+            catalogData and catalogData.activeMods or {}, activeState.activeMods
+        )
         local parts = {}
         if #addedMods > 0 then
             parts[#parts + 1] = "new mods found: " .. table.concat(addedMods, ", ")
@@ -464,16 +507,13 @@ function Runtime.ensureLoaded(forceRebuild)
             parts[#parts + 1] = "removed mods: " .. table.concat(removedMods, ", ")
         end
         local extra = #parts > 0 and (" | " .. table.concat(parts, " | ")) or ""
-        Shared.log("Warn", "MS_Items cache invalidated by active mod change; scheduling runtime rebuild." .. extra)
+        Shared.log("Warn", "MarketSense catalog invalidated by active mod change; scheduling runtime rebuild." .. extra)
     else
-        Shared.log("Warn", "MS_Items cache invalidated (" .. tostring(reason) .. "); scheduling a nonblocking rebuild.")
+        Shared.log("Warn", "MarketSense catalog invalidated (" .. tostring(reason) .. "); scheduling a nonblocking rebuild.")
     end
 
-    if type(indexData) == "table" and type(indexData.files) == "table" and #indexData.files > 0 then
-        -- Keep the previous catalog usable while the live PZ tables settle.
-        -- It is explicitly marked stale and is never used as final live price
-        -- data by the pricing API.
-        populateMasterList(indexData, activeState, {
+    if type(catalogData) == "table" and type(catalogData.groups) == "table" and #catalogData.groups > 0 then
+        populateCatalog(catalogData, activeState, {
             cacheOnly = true,
             stale = true,
         })
@@ -481,9 +521,8 @@ function Runtime.ensureLoaded(forceRebuild)
         Registry.state.catalog = Shared.buildEmptyCatalog(activeState, "runtime-cache-pending")
         Registry.state.loaded = true
         Registry.state.activeModsHash = activeState.activeModsHash
-        Registry.state.pricingConfigHash = Shared.buildPricingConfigHash()
-        Registry.state.intrinsicConfigHash = Shared.buildIntrinsicConfigHash()
-        Registry.state.pricingPolicyHash = Shared.buildPricingConfigHash()
+        Registry.state.intrinsicConfigHash = expectedIntrinsicHash
+        Registry.state.appliedPricingRevision = currentPricingRevision()
         Registry.state.stale = true
     end
 

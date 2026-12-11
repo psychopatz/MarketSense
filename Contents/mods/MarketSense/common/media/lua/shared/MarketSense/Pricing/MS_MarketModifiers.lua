@@ -117,24 +117,13 @@ local function clamp(value, minimum, maximum)
     return math.max(minimum, math.min(maximum, number(value, minimum)))
 end
 
-local function optionKey(tag, suffix)
-    return "Price" .. tostring(tag):gsub("%.", "") .. suffix
-end
-
-local function sandboxRule(tag, rule)
-    local result = copyRule(rule)
-    local vars = Config and Config.sandboxVars or nil
-    local prefix = optionKey(tag, "")
-    local add = vars and vars[prefix .. "Value"] or nil
-    local mult = vars and vars[prefix .. "Mult"] or nil
-    local percent = vars and vars[prefix .. "Percent"] or nil
-    if add ~= nil then result.add = number(add, result.add or 0) end
-    if mult ~= nil then result.mult = math.max(0, number(mult, result.mult or 1)) end
-    if percent ~= nil then
-        result.mult = math.max(0, 1 + (math.floor(number(percent, 0)) / 100.0))
-    end
-    return result
-end
+local RARE_PREMIUM_TAGS = {
+    ["Rarity.Uncommon"] = true,
+    ["Rarity.Rare"] = true,
+    ["Rarity.UltraRare"] = true,
+    ["Rarity.Legendary"] = true,
+    ["Quality.Luxury"] = true,
+}
 
 local function categoryAllowed(rule, category)
     if type(rule.categories) ~= "table" or #rule.categories == 0 then return true end
@@ -167,38 +156,49 @@ local function stateScale(details, rule)
     return clamp(heuristic and heuristic.stateFactor or 1, 0, 1.5)
 end
 
-local function applyRule(value, rule, label, details, audit, summary)
+local function applyRuleFast(value, rule, label, details, audit, summary, rareScale)
     if type(rule) ~= "table" or not categoryAllowed(rule, details and details.category) then
         return value
     end
 
     local working = value
-    local add = number(rule.add, 0) * stateScale(details, rule)
-    local mult = math.max(0, number(rule.mult, 1))
+    local rawAdd = number(rule.add, 0)
+    local rawMult = math.max(0, number(rule.mult, 1))
+    if rareScale ~= nil and rareScale ~= 1 then
+        if rawAdd > 0 then rawAdd = rawAdd * rareScale end
+        if rawMult > 1 then rawMult = 1 + ((rawMult - 1) * rareScale) end
+    end
+    local add = rawAdd * stateScale(details, rule)
     if rule.add ~= nil and add ~= 0 then
         local before = working
         working = working + add
-        summary.add = summary.add + add
-        addAudit(audit, label .. " add", before, working, {
-            configured = number(rule.add, 0),
-            stateScale = stateScale(details, rule),
-            reason = rule.reason,
-        })
+        if summary then summary.add = summary.add + add end
+        if audit then
+            addAudit(audit, label .. " add", before, working, {
+                configured = rawAdd,
+                stateScale = stateScale(details, rule),
+                reason = rule.reason,
+            })
+        end
     end
-    if rule.mult ~= nil and mult ~= 1 then
+    if rule.mult ~= nil and rawMult ~= 1 then
         local before = working
-        working = working * mult
-        summary.mult = summary.mult * mult
-        addAudit(audit, label .. " mult", before, working, {
-            configured = mult,
-            reason = rule.reason,
-        })
+        working = working * rawMult
+        if summary then summary.mult = summary.mult * rawMult end
+        if audit then
+            addAudit(audit, label .. " mult", before, working, {
+                configured = rawMult,
+                reason = rule.reason,
+            })
+        end
     end
     local minimum = rule.minPrice or rule.min
     if minimum ~= nil then
         local before = working
         working = math.max(working, number(minimum, working))
-        addAudit(audit, label .. " min", before, working, { reason = rule.reason })
+        if audit then
+            addAudit(audit, label .. " min", before, working, { reason = rule.reason })
+        end
     end
     return working
 end
@@ -419,68 +419,76 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         return working, summary
     end
 
-    working = applyAnchorSpread(working, details, audit, summary)
-
-    local categoryRule = categoryModifiers[details and details.category]
-        or DB.getCategory(details and details.category)
+    local category = tostring(details and details.category or "Misc")
+    local categoryRule = categoryModifiers[category] or DB.getCategory(category)
     local beforeCategory = working
-    working = applyRule(
+    working = applyRuleFast(
         working,
-        sandboxRule("Category." .. tostring(details and details.category or "Misc"), categoryRule),
+        categoryRule,
         "category modifier",
         details,
         audit,
-        summary
+        summary,
+        nil
     )
     summary.categoryAdd = working - beforeCategory
 
-    local category = tostring(details and details.category or "Misc")
     local subcategory = tostring(ensureHierarchy(details) or "General")
     local subcategoryKey = category .. "." .. subcategory
     local subcategoryRule = subcategoryModifiers[subcategoryKey]
     local beforeSubcategory = working
-    working = applyRule(
+    working = applyRuleFast(
         working,
-        sandboxRule("Subcategory." .. subcategoryKey, subcategoryRule),
+        subcategoryRule,
         "subcategory modifier",
         details,
         audit,
-        summary
+        summary,
+        nil
     )
     summary.subcategoryAdd = working - beforeSubcategory
 
-    for _, tag in ipairs(uniqueTags(details)) do
-        local rule = tagModifiers[tag]
-        if not rule then
-            local dbRule = DB.getTag(tag)
-            if dbRule and (dbRule.priceModifier == true or dbRule.add ~= nil or dbRule.mult ~= nil) then
-                rule = dbRule
+    local rareScale = number(Config and Config.pricing and Config.pricing.rarePremiumMultiplier, 1.0)
+    local tagList = (details and type(details.expandedTags) == "table" and #details.expandedTags > 0)
+        and details.expandedTags
+        or uniqueTags(details)
+    local seenTags = {}
+    for index = 1, #tagList do
+        local tag = tostring(tagList[index] or "")
+        if tag ~= "" and not seenTags[tag] then
+            seenTags[tag] = true
+            local rule = tagModifiers[tag]
+            if not rule then
+                local dbRule = DB.getTag(tag)
+                if dbRule and (dbRule.priceModifier == true or dbRule.add ~= nil or dbRule.mult ~= nil) then
+                    rule = dbRule
+                end
             end
-        end
-        if rule then
-            local configured = sandboxRule(tag, rule)
-            local before = working
-            working = applyRule(working, configured, "tag modifier:" .. tag, details, audit, summary)
-            if working ~= before then
-                summary.applied[#summary.applied + 1] = tag
-                summary.tagAdd = summary.tagAdd + (working - before)
+            if rule then
+                local before = working
+                local scale = RARE_PREMIUM_TAGS[tag] and rareScale or nil
+                working = applyRuleFast(working, rule, "tag modifier:" .. tag, details, audit, summary, scale)
+                if working ~= before then
+                    summary.applied[#summary.applied + 1] = tag
+                    summary.tagAdd = summary.tagAdd + (working - before)
+                end
             end
         end
     end
 
     local moduleRule = DB.getModule(ctx and ctx.moduleName)
     local beforeModule = working
-    working = applyRule(working, moduleRule, "module modifier", details, audit, summary)
+    working = applyRuleFast(working, moduleRule, "module modifier", details, audit, summary, nil)
     summary.moduleAdd = working - beforeModule
 
     local registeredItem = itemModifiers[ctx and ctx.fullType or ""]
     if registeredItem then
         local beforeItem = working
-        working = applyRule(working, registeredItem, "item modifier:" .. tostring(ctx.fullType), details, audit, summary)
+        working = applyRuleFast(working, registeredItem, "item modifier:" .. tostring(ctx.fullType), details, audit, summary, nil)
         summary.itemAdd = working - beforeItem
     elseif itemRule then
         local beforeItem = working
-        working = applyRule(working, itemRule, "item modifier:" .. tostring(ctx.fullType), details, audit, summary)
+        working = applyRuleFast(working, itemRule, "item modifier:" .. tostring(ctx.fullType), details, audit, summary, nil)
         summary.itemAdd = working - beforeItem
     end
 
@@ -491,8 +499,72 @@ function Modifiers.apply(ctx, details, value, audit, skipVariation, options)
         working = applyVariation(working, ctx, details, audit, summary)
     end
     details.marketPricing = summary
-    addAudit(audit, "market modifier summary", summary.baseScore, working, Core.deepCopy(summary))
+    if audit then
+        addAudit(audit, "market modifier summary", summary.baseScore, working, Core.deepCopy(summary))
+    end
     return working, summary
+end
+
+-- Zero-allocation fast path for catalog batch finalization (no audit/summary tables).
+function Modifiers.applyFast(fullType, moduleName, category, subcategory, expandedTags, details, value)
+    local working = number(value, 0)
+    local itemRule = itemModifiers[fullType] or DB.getItem(fullType)
+    if itemRule and itemRule.price ~= nil then
+        local overridePrice = number(itemRule.price, working)
+        if Config and Config.pricing and Config.pricing.variationAbsoluteOverrides == true then
+            overridePrice = applyVariation(overridePrice, nil, details, nil, {})
+        end
+        return overridePrice, true
+    end
+
+    local catRule = categoryModifiers[category] or DB.getCategory(category)
+    if catRule then
+        working = applyRuleFast(working, catRule, "", details, nil, nil, nil)
+    end
+
+    if subcategory and subcategory ~= "" then
+        local subRule = subcategoryModifiers[category .. "." .. subcategory]
+        if subRule then
+            working = applyRuleFast(working, subRule, "", details, nil, nil, nil)
+        end
+    end
+
+    local rareScale = number(Config and Config.pricing and Config.pricing.rarePremiumMultiplier, 1.0)
+    if type(expandedTags) == "table" then
+        for i = 1, #expandedTags do
+            local tag = expandedTags[i]
+            local rule = tagModifiers[tag]
+            if not rule then
+                local dbRule = DB.getTag(tag)
+                if dbRule and (dbRule.priceModifier == true or dbRule.add ~= nil or dbRule.mult ~= nil) then
+                    rule = dbRule
+                end
+            end
+            if rule then
+                working = applyRuleFast(working, rule, "", details, nil, nil, RARE_PREMIUM_TAGS[tag] and rareScale or nil)
+            end
+        end
+    end
+
+    local modRule = DB.getModule(moduleName)
+    if modRule then
+        working = applyRuleFast(working, modRule, "", details, nil, nil, nil)
+    end
+
+    if itemRule then
+        working = applyRuleFast(working, itemRule, "", details, nil, nil, nil)
+    end
+
+    local pricing = Config and Config.pricing or {}
+    local strength = clamp(pricing.variationStrength or 0, 0, 0.50)
+    if pricing.variationEnabled ~= false and strength > 0 then
+        local seed = seedInfo()
+        local salt = tostring(pricing.variationSalt or 1)
+        local unit = hashUnit(seed .. "|MarketSensePrice|" .. tostring(fullType) .. "|" .. salt)
+        working = working * (1 + ((unit * 2) - 1) * strength)
+    end
+
+    return working, false
 end
 
 function Modifiers.getTagModifiers()

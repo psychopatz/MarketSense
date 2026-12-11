@@ -4,14 +4,26 @@ local modRoot = os.getenv("MARKET_SENSE_TEST_MOD")
 assert(modRoot and modRoot ~= "", "MARKET_SENSE_TEST_MOD is required")
 
 local sharedRoot = modRoot .. "/common/media/lua/shared/"
+local coreSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/common/media/lua/shared/"
 local pathsAdded = false
 
 function Test.addPackagePaths()
     if not pathsAdded then
-        package.path = sharedRoot .. "?.lua;" .. package.path
+        package.path = sharedRoot .. "?.lua;" .. coreSharedRoot .. "?.lua;" .. package.path
         pathsAdded = true
     end
     return package.path
+end
+
+function Test.installMemoryStorage()
+    Test.addPackagePaths()
+    local Backend = require "PsychopatzCore/Storage/PsychopatzStorageBackend"
+    local MemoryBackend = require "PsychopatzCore/Storage/PsychopatzStorageMemoryBackend"
+    local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"
+    local mem = MemoryBackend.new()
+    Backend.setOverride(mem)
+    StoreManager.reset()
+    return mem
 end
 
 function Test.path(relative)

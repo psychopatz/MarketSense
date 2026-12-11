@@ -52,7 +52,7 @@ function Registry.getAvailabilitySummary()
     return {}
 end
 
-function Registry.get(fullType)
+function Registry.getRaw(fullType)
     if type(fullType) ~= "string" or fullType == "" then
         return nil
     end
@@ -61,17 +61,24 @@ function Registry.get(fullType)
         Registry.refreshCatalogPrices()
     end
 
-    local masterList = MarketSense.Config and MarketSense.Config.MasterList
-    if type(masterList) == "table" and type(masterList[fullType]) == "table" then
-        return MarketSense.Core.deepCopy(masterList[fullType])
-    end
-
     local catalog = Registry.state and Registry.state.catalog
     if type(catalog) == "table" and type(catalog.items) == "table" then
-        return MarketSense.Core.deepCopy(catalog.items[fullType])
+        local entry = catalog.items[fullType]
+        if type(entry) == "table" then return entry end
+    end
+
+    local masterList = MarketSense.Config and MarketSense.Config.MasterList
+    if type(masterList) == "table" and type(masterList[fullType]) == "table" then
+        return masterList[fullType]
     end
 
     return nil
+end
+
+function Registry.get(fullType)
+    local entry = Registry.getRaw(fullType)
+    if type(entry) ~= "table" then return nil end
+    return MarketSense.Core.deepCopy(entry)
 end
 
 function Registry.getAllKnown()

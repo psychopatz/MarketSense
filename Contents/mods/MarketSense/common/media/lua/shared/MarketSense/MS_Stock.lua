@@ -38,9 +38,10 @@ function Stock.baseMaxForWeight(weight)
     return Config.stock.massiveMax
 end
 
-function Stock.calculate(fullType, ctx, details)
+function Stock.calculate(fullType, ctx, details, options)
     ctx = ctx or MarketSense.PropertyReader.buildContext(fullType)
     details = details or {}
+    options = type(options) == "table" and options or nil
 
     local baseStock = details.stock and cloneStock(details.stock) or {
         min = 0,
@@ -56,7 +57,9 @@ function Stock.calculate(fullType, ctx, details)
     if details.theme   and details.theme   ~= "" then table.insert(tags, "Theme."   .. details.theme)   end
     if details.origin  and details.origin  ~= "" then table.insert(tags, "Origin."  .. details.origin)  end
 
-    local globalMult = Config.stock.globalMultiplier or 1.0
+    local globalMult = (options and options.ignoreGlobalMultiplier == true)
+        and 1.0
+        or (Config.stock.globalMultiplier or 1.0)
     local tagMult    = Config.getSandboxTagMultiplier and Config.getSandboxTagMultiplier("Stock", tags) or 1.0
 
     local state = {

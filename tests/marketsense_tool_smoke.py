@@ -126,25 +126,16 @@ def main() -> int:
     assert "PriceResourceMaterialValue" not in sandbox_options
     assert "PriceMiscValue" not in sandbox_options
     for option in (
-        "PriceThemeHighCalorieThreshold", "PriceThemeHighFatThreshold",
-        "PriceThemeHighProteinThreshold", "PriceThemeHighCarbohydrateThreshold",
-        "PriceThemeHydrationThreshold", "PriceThemeThirstThreshold",
-        "PriceThemeSummerMaxInsulation", "PriceThemeSummerMaxWindResistance",
-        "PriceThemeWinterMinInsulation", "PriceThemeWinterMinWindResistance",
-        "PriceThemeRainMinWaterResistance",
-        "PriceThemeHighCalorieValue", "PriceThemeHydratingValue",
-        "PriceThemeThirstInducingValue", "PriceThemeCommunicationValue",
-        "PriceThemeSummerValue", "PriceThemeSummerMult", "PriceThemeRainValue",
-        "PriceThemeRainMult", "StockThemeSummerMult", "StockThemeRainMult",
-        "StockThemeHighCalorieMult", "StockThemeCommunicationMult",
-        "PriceThemeSwimwearValue", "PriceThemeSwimwearMult",
-        "StockThemeSwimwearMult", "PriceThemeGrowingSeasonValue",
-        "PriceThemeGrowingSeasonMult", "StockThemeGrowingSeasonMult",
-        "PriceThemeHuntingSeasonValue", "PriceThemeHuntingSeasonMult",
-        "StockThemeHuntingSeasonMult", "PriceThemeFishingSeasonValue",
-        "PriceThemeFishingSeasonMult", "StockThemeFishingSeasonMult",
-        "PriceThemeHolidayValue", "PriceThemeHolidayMult",
-        "StockThemeHolidayMult",
+        "EconomyPreset", "GlobalPricePercent", "GlobalStockPercent",
+        "RareItemPremiumPercent", "UsedConditionImpactPercent",
+        "PriceVariationPercent", "PriceVariationSeed",
+        "CategoryFoodPricePercent", "CategoryBeveragePricePercent",
+        "CategoryLiquidPricePercent", "CategoryMedicalPricePercent",
+        "CategoryWeaponPricePercent", "CategoryToolPricePercent",
+        "CategoryClothingPricePercent", "CategoryContainerPricePercent",
+        "CategoryElectronicsPricePercent", "CategoryLiteraturePricePercent",
+        "CategoryResourcePricePercent", "CategoryBuildingPricePercent",
+        "CategoryMiscPricePercent",
     ):
         assert f"option MarketSense.{option}" in sandbox_options
 
@@ -613,61 +604,15 @@ tileset {
     assert narrowed_summary["view_filtered_out"] == 3
 
     specs = load_sandbox_option_specs()
-    assert len(specs) >= 3
-    assert next(spec for spec in specs if spec.key == "PriceMultiplierPercent").default == 0
-    assert not any(spec.key.startswith("PriceLiterature") for spec in specs)
-    assert not any(spec.key == "PriceWeaponValue" for spec in specs)
-    assert not any(spec.key == "PriceWeaponExplosiveValue" for spec in specs)
-    assert not any(spec.key.startswith("PriceClothing") for spec in specs)
-    assert not any(spec.key.startswith("PriceContainer") for spec in specs)
-    assert not any(spec.key.startswith("PriceTool") for spec in specs)
-    assert not any(spec.key.startswith("PriceElectronics") for spec in specs)
-    assert not any(spec.key.startswith("PriceMedical") for spec in specs)
-    assert not any(spec.key.startswith("PriceBuilding") for spec in specs)
-    assert next(spec for spec in specs if spec.key == "StockWeaponSpearMult").default == 1.0
-    recommendations = recommended_sandbox_settings(specs)
-    assert not any(key.startswith("PriceLiterature") for key in recommendations)
-    assert not any(key.startswith("PriceClothing") for key in recommendations)
-    assert not any(key.startswith("PriceContainer") for key in recommendations)
-    assert not any(key.startswith("PriceTool") for key in recommendations)
-    assert not any(key.startswith("PriceElectronics") for key in recommendations)
-    assert not any(key.startswith("PriceMedical") for key in recommendations)
-    assert not any(key.startswith("PriceBuilding") for key in recommendations)
-    assert recommendations["StockWeaponSpearMult"] == 1.0
-    sandbox_audit = sandbox_definition_audit()
-    assert sandbox_audit["status"] == "warning"
-    assert sandbox_audit["recommendationGapCount"] > 0
-    assert not any(
-        warning["key"].startswith("PriceLiterature")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceClothing")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceContainer")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceTool")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceElectronics")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceMedical")
-        for warning in sandbox_audit["warnings"]
-    )
-    assert not any(
-        warning["key"].startswith("PriceBuilding")
-        for warning in sandbox_audit["warnings"]
-    )
-    effective = effective_sandbox_settings({"PriceGlobalValue": 123}, specs)
-    assert effective["PriceGlobalValue"] == 123
-    assert effective["PriceMultiplierPercent"] == 0
+    assert len(specs) == 20
+    assert next(spec for spec in specs if spec.key == "GlobalPricePercent").default == 100
+    assert next(spec for spec in specs if spec.key == "GlobalStockPercent").default == 100
+    assert next(spec for spec in specs if spec.key == "EconomyPreset").default == 1
+    assert next(spec for spec in specs if spec.key == "CategoryFoodPricePercent").default == 100
+    assert not any(spec.key.startswith("PriceTheme") for spec in specs)
+    effective = effective_sandbox_settings({"GlobalPricePercent": 150}, specs)
+    assert effective["GlobalPricePercent"] == 150
+    assert effective["GlobalStockPercent"] == 100
     assert "PriceWeaponSpearValue" not in effective
 
     with TemporaryDirectory(prefix="marketsense-result-cache-") as temp_dir:
@@ -726,8 +671,8 @@ tileset {
 
     with TemporaryDirectory(prefix="marketsense-settings-") as temp_dir:
         settings_path = Path(temp_dir) / "settings.json"
-        save_sandbox_settings(settings_path, {"PriceGlobalValue": 123}, specs)
-        assert load_sandbox_settings(settings_path, specs) == {"PriceGlobalValue": 123}
+        save_sandbox_settings(settings_path, {"GlobalPricePercent": 150}, specs)
+        assert load_sandbox_settings(settings_path, specs) == {"GlobalPricePercent": 150}
         low_path = Path(temp_dir) / "low.jsonl"
         write_low_confidence_report(low_path, [flagged], 0.5)
         assert len(low_path.read_text(encoding="utf-8").splitlines()) == 1

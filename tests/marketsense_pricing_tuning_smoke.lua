@@ -46,12 +46,14 @@ Runtime.pricing.baseMultiplier = 1
 
 local intrinsicHashBeforePolicyChange = Shared.buildIntrinsicConfigHash()
 _G.SandboxVars = { MarketSense = {
-    PriceMultiplierPercent = 35,
+    EconomyPreset = 3,
+    GlobalPricePercent = 135,
+    GlobalStockPercent = 80,
+    RareItemPremiumPercent = 150,
+    UsedConditionImpactPercent = 120,
     PriceVariationPercent = 10,
-    PriceFoodOpenedMultiplierPercent = 65,
-    PriceFoodSealedPreservationPercent = 150,
-    PriceVesselCapacityValue = 7,
-    PriceCategoryFoodMin = 80,
+    PriceVariationSeed = 4,
+    CategoryFoodPricePercent = 140,
 }}
 Config.applySandboxOptions()
 T.equal(Shared.buildIntrinsicConfigHash(), intrinsicHashBeforePolicyChange,
@@ -194,10 +196,10 @@ T.equal(policyPrice, cachedPrice * 2,
     "cached intrinsic score is finalized with the current policy")
 Runtime.pricing.baseMultiplier = 1
 
-Runtime.sandboxVars = {
-    PriceSubcategoryFoodNonPerishableValue = 40,
-}
-local subcategoryValue, subcategorySummary = require("MarketSense/Pricing/MS_MarketModifiers").apply(
+local Modifiers = require("MarketSense/Pricing/MS_MarketModifiers")
+local prevSub = Modifiers.subcategoryModifiers["Food.NonPerishable"]
+Modifiers.registerSubcategory("Food.NonPerishable", { add = 40 })
+local subcategoryValue, subcategorySummary = Modifiers.apply(
     readyContext({ fullType = "Base.SubcategoryValue" }),
     {
         category = "Food",
@@ -212,61 +214,61 @@ T.equal(subcategoryValue, 60,
     "subcategory pricing is an additive semantic adjustment")
 T.equal(subcategorySummary.subcategoryAdd, 40,
     "subcategory addition is exposed in the modifier summary")
-Runtime.sandboxVars = nil
+Modifiers.subcategoryModifiers["Food.NonPerishable"] = prevSub
 
 local baseDetails = {
     category = "Literature", primary = "Literature", tags = {}, expandedTags = {},
     rawScore = 100, priceHeuristic = { anchor = 100, stateFactor = 1 },
 }
+_G.SandboxVars = { MarketSense = { PriceVariationPercent = 0 } }
+Config.applySandboxOptions()
 local basePrice = Pricing.applyBalances(readyContext(), baseDetails)
+
 _G.SandboxVars = { MarketSense = {
-    PriceMultiplierPercent = 25,
-    PriceContrastPercent = 20,
+    EconomyPreset = 1,
+    GlobalPricePercent = 125,
+    GlobalStockPercent = 150,
+    RareItemPremiumPercent = 140,
+    UsedConditionImpactPercent = 150,
     PriceVariationPercent = 12,
-    PriceFoodOpenedMultiplierPercent = 70,
-    PriceFoodSealedPreservationPercent = 125,
-    PriceVesselEnabled = false,
-    PriceVesselBaseValue = 12,
-    PriceVesselCapacityValue = 8,
-    PriceVesselOpenedPenalty = 4,
-    PriceCategoryFoodMin = 100,
-    PriceCategoryFoodMax = 600,
+    PriceVariationSeed = 7,
+    CategoryLiteraturePricePercent = 200,
 }}
 Config.applySandboxOptions()
 T.equal(Runtime.pricing.baseMultiplier, 1.25,
-    "integer global percentage becomes a neutral-centered multiplier")
-T.equal(Runtime.pricing.contrastStrength, 0.20,
-    "integer contrast percentage becomes the internal fraction")
+    "GlobalPricePercent=125 becomes 1.25x global multiplier")
+T.equal(Runtime.stock.globalMultiplier, 1.50,
+    "GlobalStockPercent=150 becomes 1.50x global stock multiplier")
+T.equal(Runtime.pricing.rarePremiumMultiplier, 1.40,
+    "RareItemPremiumPercent=140 becomes 1.40x rare premium multiplier")
+T.equal(Runtime.pricing.conditionImpactMultiplier, 1.50,
+    "UsedConditionImpactPercent=150 becomes 1.50x condition impact")
 T.equal(Runtime.pricing.variationStrength, 0.12,
-    "integer variation percentage becomes the internal fraction")
-T.equal(Runtime.foodPricing.openedPenalty, 0.70,
-    "integer opened-food percentage becomes the internal penalty")
-T.equal(Runtime.foodPricing.sealedPreservationMultiplier, 1.25,
-    "integer sealed-preservation percentage becomes the internal premium")
-T.equal(Runtime.vesselPricing.enabled, false,
-    "vessel pricing enable option is applied")
-T.equal(Runtime.vesselPricing.baseValue, 12,
-    "integer vessel base value remains an integer dollar addition")
-T.equal(Runtime.vesselPricing.capacityValue, 8,
-    "integer vessel capacity value is applied")
-T.equal(Runtime.vesselPricing.openedPenalty, 4,
-    "integer opened-vessel penalty is applied")
-T.equal(Runtime.pricing.categoryBands.Food.min, 100,
-    "category band minimum is sandbox configurable")
-T.equal(Runtime.pricing.categoryBands.Food.max, 600,
-    "category band maximum is sandbox configurable")
-_G.SandboxVars = nil
-Config.applySandboxOptions()
+    "PriceVariationPercent=12 becomes 0.12 variation strength")
+T.equal(Runtime.pricing.variationSalt, 7,
+    "PriceVariationSeed sets variation salt")
+T.equal(Runtime.pricing.categoryMultipliers.Literature, 2.0,
+    "CategoryLiteraturePricePercent=200 becomes 2.0x Literature multiplier")
+
+-- Harsh preset (3) scales price=1.5x, stock=0.65x, rare=1.4x, condition=1.2x
 _G.SandboxVars = { MarketSense = {
-    PriceMultiplierPercent = 100,
-    PriceContrastPercent = 25,
-    PriceVariationEnabled = false,
+    EconomyPreset = 3,
+    GlobalPricePercent = 100,
+    GlobalStockPercent = 100,
+    PriceVariationPercent = 0,
+}}
+Config.applySandboxOptions()
+T.equal(Runtime.pricing.baseMultiplier, 1.50, "Harsh preset applies 1.5x price")
+T.equal(Runtime.stock.globalMultiplier, 0.65, "Harsh preset applies 0.65x stock")
+
+_G.SandboxVars = { MarketSense = {
+    EconomyPreset = 1,
+    GlobalPricePercent = 200,
+    PriceVariationPercent = 0,
 }}
 Config.applySandboxOptions()
 T.equal(Runtime.pricing.baseMultiplier, 2,
-    "integer-percent sandbox multiplier applies cleanly")
-T.equal(Runtime.pricing.contrastStrength, 0.25,
-    "integer-percent sandbox contrast option applies cleanly")
+    "GlobalPricePercent=200 becomes 2x multiplier")
 local doubledPrice = Pricing.applyBalances(readyContext(), baseDetails)
 T.equal(doubledPrice, basePrice * 2, "sandbox multiplier is applied exactly once")
 _G.SandboxVars = nil

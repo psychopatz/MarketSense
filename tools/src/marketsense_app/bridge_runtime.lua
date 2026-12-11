@@ -1,5 +1,6 @@
 local modRoot = assert(arg[1], "MarketSense mod root is required")
-package.path = modRoot .. "/common/media/lua/shared/?.lua;" .. package.path
+local coreSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/common/media/lua/shared/?.lua"
+package.path = modRoot .. "/common/media/lua/shared/?.lua;" .. coreSharedRoot .. ";" .. package.path
 _G.unpack = _G.unpack or table.unpack
 
 local specs = __MARKETSENSE_SPEC_LITERAL__

@@ -147,10 +147,13 @@ local function descriptor(entry, includeTags)
 end
 
 function Query.isReady()
-    if type(Registry.ensureLoaded) == "function" then
-        Registry.ensureLoaded(false)
+    local state = Registry.state
+    if not (state and state.loaded == true and type(state.catalog) == "table") then
+        if type(Registry.ensureLoaded) == "function" then
+            Registry.ensureLoaded(false)
+        end
+        state = Registry.state or {}
     end
-    local state = Registry.state or {}
     return state.loaded == true
         and state.stale ~= true
         and type(state.catalog) == "table"

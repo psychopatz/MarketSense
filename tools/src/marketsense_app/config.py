@@ -10,4 +10,6 @@ DEFAULT_GAME_VERSION = "42.23"
 DEFAULT_CACHE_DIR = TOOLS_ROOT / ".cache" / "results"
 DEFAULT_SANDBOX_SETTINGS_PATH = TOOLS_ROOT / ".config" / "sandbox-settings.json"
 DEFAULT_INSPECTOR_SETTINGS_PATH = TOOLS_ROOT / ".config" / "inspector-settings.json"
-DEFAULT_RUNTIME_ITEMS_DIR = Path.home() / "Zomboid" / "mod_storage" / "marketsense" / "MS_Items"
+DEFAULT_RUNTIME_ITEMS_DIR = (
+    Path.home() / "Zomboid" / "mod_storage" / "psychopatzcore" / "local" / "marketsense"
+)
