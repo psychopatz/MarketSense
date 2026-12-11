@@ -58,6 +58,9 @@ class SavesTabMixin:
             bar, text="Open Save", command=self.open_selected_save_from_tab
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
+            bar, text="Scan Mods", command=self.scan_selected_save_mods
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
             bar, text="Browse…", command=self.browse_save_folder
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
@@ -119,16 +122,19 @@ class SavesTabMixin:
         actions = self.ttk.Frame(right)
         actions.pack(fill="x", pady=(8, 0))
         self.ttk.Button(
-            actions, text="Load Save Into Workbench", command=self.open_selected_save_from_tab
+            actions, text="Load Save", command=self.open_selected_save_from_tab
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
+            actions, text="Scan Save's Mods", command=self.scan_selected_save_mods
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
             actions,
-            text="Edit in Policy Studio",
+            text="Policy Studio",
             command=self._open_selected_save_in_policy_studio,
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
             actions,
-            text="Audit Economy",
+            text="Audit",
             command=self.run_economy_audit_and_show,
         ).pack(side="left")
 
@@ -296,6 +302,13 @@ class SavesTabMixin:
             self.messagebox.showinfo("Saves", "Select a save from the list first.")
             return
         self.open_save_record(rec)
+
+    def scan_selected_save_mods(self) -> None:
+        rec = self._selected_save_record()
+        if rec is None:
+            self.messagebox.showinfo("Scan Save's Mods", "Select a save from the list first.")
+            return
+        self.scan_save_mods(rec)
 
     def _open_selected_save_in_policy_studio(self) -> None:
         rec = self._selected_save_record()

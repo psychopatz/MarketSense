@@ -117,6 +117,10 @@ def initialize_runtime(
     # terms to a discovered label (or falls back to All).
     view.mod_filter_var = view.tk.StringVar(value="")
     view.mod_filter_count_var = view.tk.StringVar(value="0 mods detected")
+    view.scan_mod_scope_var = view.tk.StringVar(
+        value="Local owned mods (~/Zomboid/Workshop)"
+    )
+    view.scan_mod_scope_options: dict[str, tuple[str, ...]] = {}
     configured_category = (
         getattr(args, "category", None)
         or view.preferences.get("categoryFilter")

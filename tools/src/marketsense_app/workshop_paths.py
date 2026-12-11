@@ -6,8 +6,28 @@ from pathlib import Path
 from typing import Iterator
 
 
+def _has_mod_info(mod_root: Path) -> bool:
+    if (mod_root / "mod.info").is_file() or (mod_root / "common" / "mod.info").is_file():
+        return True
+    try:
+        for child in mod_root.iterdir():
+            if child.is_dir() and pz_version_int(child.name) > 0 and (child / "mod.info").is_file():
+                return True
+    except OSError:
+        return False
+    return False
+
+
 def candidate_mod_roots(root: Path) -> Iterator[tuple[Path, str, str]]:
-    """Yield (mod root, Workshop id, source kind) from Steam/local layouts."""
+    """Yield (mod root, Workshop id, source kind) from Steam/local layouts.
+
+    Supports:
+      1. Single repo root:          <root>/Contents/mods/<Mod>
+      2. Single workshop item root: <root>/mods/<Mod>
+      3. Steam Workshop 108600:     <root>/<numeric_id>/mods/<Mod>
+      4. Local Workshop directory:  <root>/<RepoName>/Contents/mods/<Mod>
+      5. Local ~/Zomboid/mods dir:  <root>/<ModName> (with mod.info)
+    """
     if (root / "Contents" / "mods").is_dir():
         for mod_root in sorted((root / "Contents" / "mods").iterdir()):
             if mod_root.is_dir():
@@ -18,15 +38,27 @@ def candidate_mod_roots(root: Path) -> Iterator[tuple[Path, str, str]]:
             if mod_root.is_dir():
                 yield mod_root, root.name, "workshop"
         return
-    for workshop_dir in sorted(root.iterdir() if root.is_dir() else []):
-        if not workshop_dir.is_dir() or not workshop_dir.name.isdigit():
+    for entry in sorted(root.iterdir() if root.is_dir() else []):
+        if not entry.is_dir():
             continue
-        mods_dir = workshop_dir / "mods"
-        if not mods_dir.is_dir():
+        # Steam Workshop numeric folder: 108600/<id>/mods/<Mod>
+        if entry.name.isdigit():
+            mods_dir = entry / "mods"
+            if mods_dir.is_dir():
+                for mod_root in sorted(mods_dir.iterdir()):
+                    if mod_root.is_dir():
+                        yield mod_root, entry.name, "workshop"
             continue
-        for mod_root in sorted(mods_dir.iterdir()):
-            if mod_root.is_dir():
-                yield mod_root, workshop_dir.name, "workshop"
+        # Local owned mod repository under ~/Zomboid/Workshop/<Repo>/Contents/mods/<Mod>
+        local_contents_mods = entry / "Contents" / "mods"
+        if local_contents_mods.is_dir():
+            for mod_root in sorted(local_contents_mods.iterdir()):
+                if mod_root.is_dir():
+                    yield mod_root, f"local:{entry.name}", "local"
+            continue
+        # Direct local mod folder under ~/Zomboid/mods/<Mod>
+        if _has_mod_info(entry):
+            yield entry, "local", "local"
 
 
 def pz_version_int(value: str) -> int:
@@ -83,17 +115,23 @@ def item_script_paths(mod_root: Path, game_version: str | None) -> tuple[list[Pa
 def default_roots() -> list[Path]:
     home = Path.home()
     candidates = [
+        home / "Zomboid" / "Workshop",
+        home / "Zomboid" / "mods",
         home / ".steam" / "debian-installation" / "steamapps" / "workshop" / "content" / "108600",
         home / ".steam" / "steam" / "steamapps" / "workshop" / "content" / "108600",
         home / ".local" / "share" / "Steam" / "steamapps" / "workshop" / "content" / "108600",
         home / ".steam" / "debian-installation" / "steamapps" / "common" / "ProjectZomboid" / "projectzomboid" / "steamapps" / "workshop" / "content" / "108600",
         home / ".steam" / "steam" / "steamapps" / "common" / "ProjectZomboid" / "projectzomboid" / "steamapps" / "workshop" / "content" / "108600",
         home / ".local" / "share" / "Steam" / "steamapps" / "common" / "ProjectZomboid" / "projectzomboid" / "steamapps" / "workshop" / "content" / "108600",
-        home / "Zomboid" / "Workshop",
     ]
     result: list[Path] = []
+    seen_resolved: set[Path] = set()
     for candidate in candidates:
-        if candidate.is_dir() and candidate not in result:
+        if not candidate.is_dir():
+            continue
+        resolved = candidate.resolve()
+        if resolved not in seen_resolved:
+            seen_resolved.add(resolved)
             result.append(candidate)
     return result
 

@@ -934,6 +934,47 @@ Base.Shell|12|2|10
         assert "Save Diagnosis: Sandbox/TestSaveA" in format_save_diagnosis(diag_a)
         assert any("legacy/retired" in w for w in diag_a["warnings"])
 
+        # 9. Owned local ~/Zomboid/Workshop/<Repo>/Contents/mods/<Mod> discovery, load-order preservation & fluid simulation
+        from marketsense_app.workshop_paths import candidate_mod_roots
+        from marketsense_app.gui_filters import is_vanilla_row, row_mod_id
+
+        local_ws = ms_dir / "LocalWorkshop"
+        repo_a = local_ws / "OwnedRepoA" / "Contents" / "mods" / "OwnedModA"
+        repo_b = local_ws / "OwnedRepoB" / "Contents" / "mods" / "OwnedModB"
+        for mdir, mid in ((repo_a, "OwnedModA"), (repo_b, "OwnedModB")):
+            (mdir / "42.23" / "media" / "scripts").mkdir(parents=True, exist_ok=True)
+            (mdir / "42.23" / "mod.info").write_text(f"id={mid}\nname={mid}\n", encoding="utf-8")
+            (mdir / "42.23" / "media" / "scripts" / "items.txt").write_text(
+                f"module {mid} {{\n  item TestItem {{ DisplayCategory = Food, ItemType = base:food, Weight = 0.2, HungerChange = -10 }}\n}}\n",
+                encoding="utf-8",
+            )
+        discovered_local = list(candidate_mod_roots(local_ws))
+        assert len(discovered_local) == 2
+        assert all(src == "local" for _p, _wid, src in discovered_local)
+
+        # Verify load-order preservation when filters specify [OwnedModB, OwnedModA]
+        ordered_mods, ordered_defs, _, _ = discover_items([local_ws], ["OwnedModB", "OwnedModA"], "42.23")
+        assert [m.mod_id for m in ordered_mods] == ["OwnedModB", "OwnedModA"]
+        assert "OwnedModA.TestItem" in ordered_defs and "OwnedModB.TestItem" in ordered_defs
+
+        # Verify fluid fill % & real conditionMax in simulate_instance
+        fluid_row = {
+            "fullType": "Base.WaterBottle", "moduleName": "Base", "typeName": "WaterBottle",
+            "workshopMod": "Base", "sourceModId": "Vanilla", "origin": "Vanilla",
+            "category": "Liquid", "subcategory": "Water", "leaf": "Water",
+            "primary": "LiquidWater",
+            "tags": ["LiquidWater", "Quality.Standard", "Origin.Vanilla", "Rarity.Common"],
+            "intrinsicScore": 25.0, "baseStock": {"min": 5, "max": 25},
+            "isActualLiquid": True, "fluidCapacity": 1.0, "fluidType": "Water",
+            "conditionMax": 15,
+        }
+        assert row_mod_id(fluid_row) == "Base" and is_vanilla_row(fluid_row)
+        repriced_fluid = reprice_rows(lua_bin, [fluid_row], policy=empty_policy(), include_baseline=True)["rows"][0]
+        sim_wet = simulate_instance(lua_bin, repriced_fluid, policy=empty_policy(), fluid_ratio=1.0)
+        sim_dry = simulate_instance(lua_bin, repriced_fluid, policy=empty_policy(), fluid_ratio=0.0)
+        assert sim_wet["hasFluid"] is True and sim_wet["conditionMax"] == 15
+        assert sim_dry["instancePrice"] < sim_wet["instancePrice"] and sim_dry["instancePrice"] >= 1
+
         assert delete_preset(slug, base_dir=ms_dir) is True
         assert list_presets(base_dir=ms_dir) == []
 

@@ -498,6 +498,12 @@ def _compact_row_for_reprice(row: dict[str, Any]) -> dict[str, Any]:
         "vesselPricing": row.get("vesselPricing"),
         "isActualLiquid": bool(row.get("isActualLiquid")),
         "foodState": row.get("foodState"),
+        "conditionMax": row.get("conditionMax") or (row.get("context") or {}).get("conditionMax") or 0,
+        "useDelta": row.get("useDelta") or (row.get("context") or {}).get("useDelta") or 0,
+        "fluidCapacity": row.get("fluidCapacity") or (row.get("context") or {}).get("fluidCapacity") or 0,
+        "fluidAmount": row.get("fluidAmount") or (row.get("context") or {}).get("fluidAmount") or 0,
+        "fluidFilledRatio": row.get("fluidFilledRatio") if row.get("fluidFilledRatio") is not None else 1.0,
+        "fluidType": row.get("fluidType") or (row.get("context") or {}).get("fluidType") or "",
     }
 
 
@@ -568,6 +574,7 @@ def load_pz_catalog_as_rows(
     active_mods = list(shard_meta.get("activeMods") or [])
 
     raw_rows: list[dict[str, Any]] = []
+    discovered_origins: set[str] = set()
     for ft, entry in sorted(rt_items.items()):
         mod_name, type_name = ft.split(".", 1) if "." in ft else ("Unknown", ft)
         tags = list(entry.get("tags") or [])
@@ -576,6 +583,11 @@ def load_pz_catalog_as_rows(
         sub = str(entry.get("subcategory") or "General")
         leaf = str(entry.get("leaf") or primary)
         origin = str(entry.get("origin") or "Vanilla")
+        is_vanilla = origin.casefold() in {"vanilla", "base", "project zomboid"}
+        workshop_mod_id = "Base" if is_vanilla else origin
+        workshop_mod_name = "Project Zomboid" if is_vanilla else origin
+        if not is_vanilla:
+            discovered_origins.add(origin)
         score = float(entry.get("intrinsicScore", entry.get("basePrice", 1.0)) or 1.0)
         stock = entry.get("stock") or {"min": 0, "max": 0}
         raw_rows.append({
@@ -583,8 +595,10 @@ def load_pz_catalog_as_rows(
             "moduleName": mod_name,
             "typeName": type_name,
             "displayName": type_name,
+            "workshopMod": workshop_mod_id,
+            "workshopName": workshop_mod_name,
             "sourceModId": origin,
-            "sourceModName": "Project Zomboid (Vanilla)" if origin == "Vanilla" else origin,
+            "sourceModName": "Project Zomboid (Vanilla)" if is_vanilla else origin,
             "origin": origin,
             "category": category,
             "subcategory": sub,
@@ -626,13 +640,26 @@ def load_pz_catalog_as_rows(
         active_mods=active_mods,
     )
     rows = reprice_res["rows"]
+    from .models import WorkshopMod
+    catalog_mods = [
+        WorkshopMod(
+            root=rt_dir,
+            workshop_id="pzs1",
+            mod_id=mod_id,
+            name=mod_id,
+            source_kind="pzs1-catalog",
+            script_version=str(shard_meta.get("gameVersion") or "42.23"),
+        )
+        for mod_id in sorted(set(active_mods) | discovered_origins)
+        if mod_id and mod_id.casefold() not in {"vanilla", "base"}
+    ]
     summary = build_summary(
         rows,
-        mods=[],
+        mods=catalog_mods,
         definition_count=len(rows),
         source_files=1,
         duplicate_count=0,
-        base_definition_count=sum(1 for r in rows if r.get("origin") == "Vanilla"),
+        base_definition_count=sum(1 for r in rows if r.get("workshopMod") == "Base"),
         base_source_files=1,
         game_scripts_root=None,
         game_version=str(shard_meta.get("gameVersion") or "42.23"),
@@ -660,6 +687,7 @@ def simulate_instance(
     *,
     condition_ratio: float = 1.0,
     uses_ratio: float = 1.0,
+    fluid_ratio: float = 1.0,
     food_state: str = "fresh",
     sandbox_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -671,6 +699,7 @@ def simulate_instance(
         "sandbox": sandbox_options or {},
         "conditionRatio": condition_ratio,
         "usesRatio": uses_ratio,
+        "fluidRatio": fluid_ratio,
         "foodState": food_state,
     }
     if not worker.is_seeded():

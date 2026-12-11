@@ -141,41 +141,49 @@ class ItemTreeMixin:
             "<ButtonRelease-1>", self._finish_item_column_drag, add="+"
         )
         sim = self.ttk.LabelFrame(
-            frame, text="Live Instance Simulator (Condition / Uses / Food State)", padding=6
+            frame, text="Live Instance Simulator (Condition / Uses / Fluid / Food State)", padding=6
         )
         sim.pack(fill="x", pady=(6, 2))
         self.sim_cond_var = self.tk.IntVar(value=100)
         self.sim_uses_var = self.tk.IntVar(value=100)
+        self.sim_fluid_var = self.tk.IntVar(value=100)
         self.sim_food_var = self.tk.StringVar(value="fresh")
         self.sim_result_var = self.tk.StringVar(
-            value="Select an item above to simulate condition, uses, or food state."
+            value="Select an item above to simulate condition, uses, fluid fill, or food state."
         )
-        self.ttk.Label(sim, text="Condition %").pack(side="left")
+        self.ttk.Label(sim, text="Cond %").pack(side="left")
         self.ttk.Scale(
-            sim, from_=5, to=100, orient="horizontal", length=110,
+            sim, from_=5, to=100, orient="horizontal", length=85,
             variable=self.sim_cond_var,
             command=lambda _v: self._schedule_instance_sim(),
-        ).pack(side="left", padx=(4, 2))
-        self.ttk.Label(sim, textvariable=self.sim_cond_var, width=4).pack(side="left")
-        self.ttk.Label(sim, text="Uses %").pack(side="left", padx=(10, 0))
+        ).pack(side="left", padx=(3, 2))
+        self.ttk.Label(sim, textvariable=self.sim_cond_var, width=3).pack(side="left")
+        self.ttk.Label(sim, text="Uses %").pack(side="left", padx=(8, 0))
         self.ttk.Scale(
-            sim, from_=5, to=100, orient="horizontal", length=110,
+            sim, from_=5, to=100, orient="horizontal", length=85,
             variable=self.sim_uses_var,
             command=lambda _v: self._schedule_instance_sim(),
-        ).pack(side="left", padx=(4, 2))
-        self.ttk.Label(sim, textvariable=self.sim_uses_var, width=4).pack(side="left")
-        self.ttk.Label(sim, text="Food").pack(side="left", padx=(10, 4))
+        ).pack(side="left", padx=(3, 2))
+        self.ttk.Label(sim, textvariable=self.sim_uses_var, width=3).pack(side="left")
+        self.ttk.Label(sim, text="Fluid %").pack(side="left", padx=(8, 0))
+        self.ttk.Scale(
+            sim, from_=0, to=100, orient="horizontal", length=85,
+            variable=self.sim_fluid_var,
+            command=lambda _v: self._schedule_instance_sim(),
+        ).pack(side="left", padx=(3, 2))
+        self.ttk.Label(sim, textvariable=self.sim_fluid_var, width=3).pack(side="left")
+        self.ttk.Label(sim, text="Food").pack(side="left", padx=(8, 3))
         sim_food_combo = self.ttk.Combobox(
             sim, textvariable=self.sim_food_var,
             values=("fresh", "opened", "stale", "rotten"),
-            state="readonly", width=9,
+            state="readonly", width=8,
         )
         sim_food_combo.pack(side="left")
         sim_food_combo.bind("<<ComboboxSelected>>", lambda _e: self._schedule_instance_sim())
         self.ttk.Button(
             sim, text="Edit in Policy Studio", command=self._send_selected_item_to_policy_studio
         ).pack(side="right", padx=(8, 0))
-        self.ttk.Label(sim, textvariable=self.sim_result_var).pack(side="left", padx=(12, 0))
+        self.ttk.Label(sim, textvariable=self.sim_result_var).pack(side="left", padx=(10, 0))
 
         self.ttk.Label(
             frame, text="Selected item runtime evidence"
@@ -498,8 +506,10 @@ class ItemTreeMixin:
             lua = find_lua(getattr(self.args, "lua", None))
             cond = max(5, min(100, int(round(float(self.sim_cond_var.get())))))
             uses = max(5, min(100, int(round(float(self.sim_uses_var.get())))))
+            fluid = max(0, min(100, int(round(float(self.sim_fluid_var.get())))))
             self.sim_cond_var.set(cond)
             self.sim_uses_var.set(uses)
+            self.sim_fluid_var.set(fluid)
             food_state = str(self.sim_food_var.get() or "fresh")
             sim = simulate_instance(
                 lua,
@@ -507,14 +517,21 @@ class ItemTreeMixin:
                 policy=getattr(self, "active_policy", None),
                 condition_ratio=cond / 100.0,
                 uses_ratio=uses / 100.0,
+                fluid_ratio=fluid / 100.0,
                 food_state=food_state,
                 sandbox_options=dict(getattr(self, "sandbox_overrides", {}) or {}),
             )
             tag = " [BLOCKED]" if sim.get("blocked") else ""
+            fluid_note = (
+                f" · Fluid {fluid}%"
+                if sim.get("hasFluid") else ""
+            )
+            cond_max = int(sim.get("conditionMax") or 100)
+            cur_cond = int(sim.get("currentCondition") or cond_max)
             self.sim_result_var.set(
-                f"Catalog: ${sim.get('catalogPrice', 0):,}  ->  "
-                f"Simulated: ${sim.get('instancePrice', 0):,}  "
-                f"(Wear Impact: {sim.get('conditionImpactPercent', 100)}%){tag}"
+                f"Catalog: ${sim.get('catalogPrice', 0):,} -> "
+                f"Sim: ${sim.get('instancePrice', 0):,} "
+                f"(Cond {cur_cond}/{cond_max}{fluid_note}, Wear {sim.get('conditionImpactPercent', 100)}%){tag}"
             )
         except Exception as error:
             self.sim_result_var.set(f"Simulator error: {error}")

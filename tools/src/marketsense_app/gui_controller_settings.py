@@ -161,7 +161,31 @@ class SettingsControllerMixin:
         self.mod_filter_options = labels
         self.mod_filter_combo.configure(values=tuple(labels))
         self.mod_filter_var.set(selected)
-        self.mod_filter_count_var.set(f"{len(mods):,} mods detected")
+        local_owned_ids = tuple(
+            str(m.mod_id) for m in sorted_mods if m.source_kind == "local"
+        )
+        self.mod_filter_count_var.set(
+            f"{len(mods):,} mods detected ({len(local_owned_ids)} local owned)"
+        )
+
+        # Populate Tab 5 Mod scan scope selector (fast single-mod / local-owned / save-scoped scans)
+        if hasattr(self, "scan_mod_scope_combo"):
+            local_label = f"Local owned mods ({len(local_owned_ids)} mods)"
+            save_label = "Active Save's Mods (load order)"
+            all_label = f"All detected mods ({len(mods)} mods)"
+            scan_opts: dict[str, tuple[str, ...]] = {
+                local_label: local_owned_ids,
+                save_label: ("__ACTIVE_SAVE__",),
+                all_label: (),
+            }
+            for label, terms in labels.items():
+                if label != ALL_MODS_LABEL and terms:
+                    scan_opts[label] = terms
+            self.scan_mod_scope_options = scan_opts
+            prev_scan = self.scan_mod_scope_var.get()
+            self.scan_mod_scope_combo.configure(values=tuple(scan_opts))
+            if prev_scan not in scan_opts:
+                self.scan_mod_scope_var.set(local_label if local_owned_ids else all_label)
 
     def _on_mod_filter_selected(self) -> None:
         if not hasattr(self, "status_var"):
@@ -380,14 +404,28 @@ class SettingsControllerMixin:
             return
         self._start("load-cache", options)
 
-    def _options(self) -> ScanOptions:
+    def _resolved_scan_filters(self, override_filters: tuple[str, ...] | None = None) -> tuple[str, ...]:
+        if override_filters is not None:
+            return tuple(override_filters)
+        if not hasattr(self, "scan_mod_scope_var"):
+            return ()
+        selected = self.scan_mod_scope_var.get()
+        terms = getattr(self, "scan_mod_scope_options", {}).get(selected, ())
+        if terms == ("__ACTIVE_SAVE__",):
+            rec = getattr(self, "loaded_save_record", None)
+            if rec is not None and getattr(rec, "mods", None):
+                return tuple(rec.mods)
+            return ()
+        return tuple(terms)
+
+    def _options(self, override_filters: tuple[str, ...] | None = None) -> ScanOptions:
         confidence_threshold = self._confidence_threshold()
         game_root = self.game_root_var.get().strip()
-        # Category is an evaluator scope. Availability, Workshop mod, vanilla
-        # visibility, and Max items remain local view filters over that scope.
+        # Category and Mod scan scope narrow the Lua evaluation pass; Items tab
+        # Mod/Availability/Skip-vanilla controls filter the loaded rows locally.
         return ScanOptions(
             workshop_roots=self._workshop_roots(),
-            filters=(),
+            filters=self._resolved_scan_filters(override_filters),
             game_version=self.version_var.get().strip() or DEFAULT_GAME_VERSION,
             game_root=(
                 None

@@ -36,17 +36,44 @@ def discover_mods(roots: Iterable[Path]) -> list[WorkshopMod]:
     return mods
 
 
+def _match_filter_rank(mod: WorkshopMod, filters: list[str]) -> int | None:
+    """Return the first matching filter index (exact mod_id first, then substring).
+
+    Preserves PZ save `mods.txt` load order when scanning a save's active modlist.
+    """
+    mod_id_cf = str(mod.mod_id or "").casefold()
+    searchable = " ".join((mod.mod_id, mod.name, mod.workshop_id, mod.root.name)).casefold()
+    for idx, term in enumerate(filters):
+        t = str(term or "").strip().casefold()
+        if t and mod_id_cf == t:
+            return idx
+    for idx, term in enumerate(filters):
+        t = str(term or "").strip().casefold()
+        if t and t in searchable:
+            return idx
+    return None
+
+
 def discover_items(
     roots: Iterable[Path], filters: list[str], game_version: str | None,
 ) -> tuple[list[WorkshopMod], dict[str, ItemDefinition], int, int]:
+    all_mods = discover_mods(roots)
+    if filters:
+        ranked: list[tuple[int, int, WorkshopMod]] = []
+        for pos, mod in enumerate(all_mods):
+            rank = _match_filter_rank(mod, filters)
+            if rank is not None:
+                ranked.append((rank, pos, mod))
+        ranked.sort(key=lambda entry: (entry[0], entry[1]))
+        selected_mods = [entry[2] for entry in ranked]
+    else:
+        selected_mods = all_mods
+
     mods: list[WorkshopMod] = []
     definitions: dict[str, ItemDefinition] = {}
     source_files = 0
     definition_count = 0
-    for mod in discover_mods(roots):
-        searchable = " ".join((mod.mod_id, mod.name, mod.workshop_id, mod.root.name)).casefold()
-        if filters and not any(term.casefold() in searchable for term in filters):
-            continue
+    for mod in selected_mods:
         mods.append(mod)
         script_paths, selected_version = item_script_paths(mod.root, game_version)
         mod.script_version = selected_version
@@ -57,8 +84,7 @@ def discover_items(
             for definition in parsed:
                 previous = definitions.get(definition.full_type)
                 if previous is not None:
-                    definition.sources = list(previous.sources or [previous.script_path])
-                    definition.sources.append(definition.script_path)
+                    definition = merge_definitions(previous, definition)
                 definitions[definition.full_type] = definition
     return mods, definitions, source_files, definition_count
 

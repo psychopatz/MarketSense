@@ -24,8 +24,38 @@ class ExecutionControllerMixin:
         except ValueError as error:
             self.messagebox.showerror("Invalid settings", str(error))
             return
+        selected_scope = (
+            self.scan_mod_scope_var.get() if hasattr(self, "scan_mod_scope_var") else ""
+        )
+        terms = getattr(self, "scan_mod_scope_options", {}).get(selected_scope, ())
+        if terms == ("__ACTIVE_SAVE__",) and getattr(self, "loaded_save_record", None) is not None:
+            self.scan_save_mods(self.loaded_save_record)
+            return
+        self.loaded_save_record = None
+        self.loaded_save_diagnosis = None
+        self._active_source_id = "workshop-scan"
+        if hasattr(self, "workspace_source_var"):
+            from .gui_workspace_bar import WORKSHOP_SCAN_LABEL
+            self._source_syncing = True
+            self.workspace_source_var.set(WORKSHOP_SCAN_LABEL)
+            self._source_syncing = False
         self._persist_preferences()
         self._start("scan", options)
+
+    def scan_save_mods(self, record: SaveRecord) -> None:
+        if self.busy:
+            return
+        try:
+            self._refresh_mod_filter_choices()
+            mod_filters = tuple(record.mods) if record.mods else ()
+            options = self._options(override_filters=mod_filters)
+        except ValueError as error:
+            self.messagebox.showerror("Scan Save Mods", str(error))
+            return
+        self._pending_save_record = record
+        self._active_source_id = f"save:{record.save_id}"
+        self._persist_preferences()
+        self._start("scan-save-mods", options)
 
     def load_pz_catalog(self) -> None:
         self._start("load-pz-catalog", None)
@@ -139,6 +169,7 @@ class ExecutionControllerMixin:
             "load-cache": "Loading exact cached result…",
             "load-pz-catalog": "Loading PZ PZS1 catalog.b.bin and applying active Policy…",
             "load-save": "Loading PZ Save context (map_sand.bin + world Policy + catalog)…",
+            "scan-save-mods": "Scanning exact active mods from save's mods.txt in load order…",
             "reprice-policy": "Re-pricing loaded catalog with active MarketSense Policy…",
         }
         self.status_var.set(
@@ -213,6 +244,37 @@ class ExecutionControllerMixin:
                 self.root.after(
                     0,
                     lambda: self._show_save_results(rec, diag, save_sandbox, summary, rows, reprice_res),
+                )
+            elif operation == "scan-save-mods":
+                rec = getattr(self, "_pending_save_record", None)
+                if rec is None or options is None:
+                    raise RuntimeError("No save record selected for mod scan.")
+                rt_dir_text = (
+                    self.runtime_items_dir_var.get().strip()
+                    if hasattr(self, "runtime_items_dir_var")
+                    else str(DEFAULT_RUNTIME_ITEMS_DIR)
+                )
+                self._worker_progress(
+                    f"save-scan: scanning {len(rec.mods)} mod(s) for {rec.save_id} in load order"
+                )
+                diag = diagnose_save(rec, runtime_dir=rt_dir_text)
+                save_policy = rec.effective_policy()
+                save_sandbox = rec.effective_sandbox()
+                summary, rows = evaluate(lua, options, self._worker_progress)
+                reprice_res = reprice_rows(
+                    lua,
+                    rows,
+                    policy=save_policy,
+                    sandbox_options=save_sandbox,
+                    include_baseline=True,
+                    active_mods=list(rec.mods),
+                )
+                summary["saveDiagnosis"] = diag
+                self.root.after(
+                    0,
+                    lambda: self._show_save_results(
+                        rec, diag, save_sandbox, summary, reprice_res["rows"], reprice_res
+                    ),
                 )
             elif operation == "reprice-policy":
                 self._worker_progress(

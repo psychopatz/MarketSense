@@ -105,6 +105,12 @@ local function buildCatalogEntry(row)
         vesselPricing = type(row.vesselPricing) == "table" and row.vesselPricing or nil,
         isActualLiquid = row.isActualLiquid == true,
         foodState = row.foodState,
+        conditionMax = math.max(0, tonumber(row.conditionMax) or 0),
+        useDelta = math.max(0, tonumber(row.useDelta) or 0),
+        fluidCapacity = math.max(0, tonumber(row.fluidCapacity) or 0),
+        fluidAmount = math.max(0, tonumber(row.fluidAmount) or 0),
+        fluidFilledRatio = math.max(0, math.min(1, tonumber(row.fluidFilledRatio) or 1.0)),
+        fluidType = tostring(row.fluidType or ""),
         availability = { status = "obtainable", obtainable = true },
     }
 end
@@ -285,32 +291,89 @@ local function handleRequest(request)
 
         local condRatio = math.max(0, math.min(1, tonumber(request.conditionRatio) or 1.0))
         local usesRatio = math.max(0, math.min(1, tonumber(request.usesRatio) or 1.0))
+        local fluidRatio = math.max(0, math.min(1, tonumber(request.fluidRatio) or 1.0))
         local foodState = tostring(request.foodState or "fresh")
 
-        local mockItem = {
-            getConditionMax = function() return 100 end,
-            getCondition = function() return math.floor(condRatio * 100 + 0.5) end,
-            getCurrentUsesFloat = function() return usesRatio end,
-            getUsedDelta = function() return usesRatio end,
-            isRotten = function() return foodState == "rotten" end,
-            isFresh = function() return foodState == "fresh" end,
-            getFluidContainer = function() return nil end,
-        }
+        local condMax = (entry and tonumber(entry.conditionMax) and entry.conditionMax > 0)
+            and math.floor(entry.conditionMax + 0.5) or 100
+        local currentCond = math.max(0, math.min(condMax, math.floor(condRatio * condMax + 0.5)))
 
         local catalogPrice = entry and tonumber(entry.price) or 0
-        local instancePrice = api.GetPriceForInstance(ft, mockItem)
-        if foodState == "opened" and entry and entry.category == "Food" then
-            local cfg = MarketSense.ItemRuntimeConfig
-            local rawPenalty = tonumber(cfg and cfg.foodPricing and cfg.foodPricing.openedPenalty) or 0.72
-            local impact = tonumber(cfg and cfg.pricing and cfg.pricing.conditionImpactMultiplier) or 1.0
-            local mult = math.max(0.05, math.min(2.0, 1.0 - ((1.0 - rawPenalty) * impact)))
-            instancePrice = math.max(1, math.floor((instancePrice * mult) + 0.5))
+        local cfg = MarketSense.ItemRuntimeConfig
+        local impact = tonumber(cfg and cfg.pricing and cfg.pricing.conditionImpactMultiplier) or 1.0
+        local minPrice = tonumber(cfg and cfg.pricing and cfg.pricing.minPrice) or 1
+
+        local isFluidItem = entry ~= nil and (
+            entry.isActualLiquid == true
+            or entry.category == "Liquid"
+            or entry.category == "Beverage"
+            or (tonumber(entry.fluidCapacity) or 0) > 0
+        )
+        local hasComplexVessel = entry ~= nil and entry.vesselPricing ~= nil
+
+        local instancePrice
+        if isFluidItem or hasComplexVessel then
+            -- Mirrors MarketSense liquid/vessel valuation offline: fluid fill scales
+            -- liquid content while preserving empty-vessel baseline value, then applies
+            -- condition/uses/food wear modifiers with the active conditionImpactMultiplier.
+            local vesselFloorRatio = 0.22
+            if entry.vesselPricing and type(entry.vesselPricing) == "table" then
+                local state = tostring(entry.vesselPricing.vesselState or "")
+                if state == "retained" then
+                    vesselFloorRatio = 0.30
+                elseif state == "sealed" then
+                    vesselFloorRatio = 0.25
+                end
+            end
+            local fillFactor = 1.0
+            if isFluidItem then
+                local rawFill = vesselFloorRatio + ((1.0 - vesselFloorRatio) * fluidRatio)
+                fillFactor = math.max(0.05, math.min(1.5, 1.0 - ((1.0 - rawFill) * impact)))
+            end
+            local factor = fillFactor
+            if condRatio < 0.999 then
+                factor = factor * (1.0 - ((1.0 - math.max(0.05, condRatio)) * impact))
+            end
+            if usesRatio < 0.999 then
+                factor = factor * (1.0 - ((1.0 - math.max(0.05, usesRatio)) * impact))
+            end
+            if foodState == "rotten" then
+                factor = factor * math.max(0.05, 1.0 - (0.85 * impact))
+            elseif foodState == "stale" and (entry.category == "Food" or entry.category == "Beverage") then
+                factor = factor * math.max(0.10, 1.0 - (0.35 * impact))
+            elseif foodState == "opened" and (entry.category == "Food" or entry.category == "Beverage") then
+                local rawPenalty = tonumber(cfg and cfg.foodPricing and cfg.foodPricing.openedPenalty) or 0.72
+                factor = factor * math.max(0.05, math.min(2.0, 1.0 - ((1.0 - rawPenalty) * impact)))
+            end
+            factor = math.max(0.05, math.min(1.5, factor))
+            instancePrice = catalogPrice > 0 and math.max(minPrice, math.floor((catalogPrice * factor) + 0.5)) or 0
+        else
+            local mockItem = {
+                getConditionMax = function() return condMax end,
+                getCondition = function() return currentCond end,
+                getCurrentUsesFloat = function() return usesRatio end,
+                getUsedDelta = function() return usesRatio end,
+                isRotten = function() return foodState == "rotten" end,
+                isFresh = function() return foodState == "fresh" end,
+                getFluidContainer = function() return nil end,
+            }
+            instancePrice = api.GetPriceForInstance(ft, mockItem)
+            if foodState == "opened" and entry and entry.category == "Food" then
+                local rawPenalty = tonumber(cfg and cfg.foodPricing and cfg.foodPricing.openedPenalty) or 0.72
+                local mult = math.max(0.05, math.min(2.0, 1.0 - ((1.0 - rawPenalty) * impact)))
+                instancePrice = math.max(minPrice, math.floor((instancePrice * mult) + 0.5))
+            end
         end
 
         response.fullType = ft
         response.catalogPrice = catalogPrice
         response.instancePrice = instancePrice
         response.blocked = entry and entry.policyBlocked == true or false
+        response.conditionMax = condMax
+        response.currentCondition = currentCond
+        response.hasFluid = isFluidItem
+        response.fluidCapacity = entry and tonumber(entry.fluidCapacity) or 0
+        response.fluidType = entry and tostring(entry.fluidType or "") or ""
         response.conditionImpactPercent = MarketSense.ItemRuntimeConfig
             and MarketSense.ItemRuntimeConfig.pricing
             and MarketSense.ItemRuntimeConfig.pricing.usedConditionImpactPercent or 100

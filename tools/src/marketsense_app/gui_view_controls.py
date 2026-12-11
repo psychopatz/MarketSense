@@ -24,8 +24,24 @@ def build_scan_controls(view: Any, parent: Any) -> None:
     ).grid(row=0, column=5, padx=(6, 0), sticky="w")
 
     view._entry(controls, 1, 0, "Game version", view.version_var, 12)
-    view.ttk.Label(controls, text="Category (scan)").grid(
+    view.ttk.Label(controls, text="Mod scan scope").grid(
         row=1, column=2, sticky="e", padx=(6, 6), pady=2
+    )
+    view.scan_mod_scope_combo = view.ttk.Combobox(
+        controls,
+        textvariable=view.scan_mod_scope_var,
+        values=(
+            "Local owned mods (~/Zomboid/Workshop)",
+            "Active Save's Mods (load order)",
+            "All detected mods",
+        ),
+        state="readonly",
+        width=34,
+    )
+    view.scan_mod_scope_combo.grid(row=1, column=3, columnspan=3, sticky="ew", pady=2)
+
+    view.ttk.Label(controls, text="Category (scan)").grid(
+        row=2, column=0, sticky="w", padx=(0, 6), pady=2
     )
     category_choices = list(CATEGORY_SCOPE_CHOICES)
     selected_category = view.category_scope_var.get()
@@ -38,14 +54,14 @@ def build_scan_controls(view: Any, parent: Any) -> None:
         state="readonly",
         width=18,
     )
-    view.category_scope_combo.grid(row=1, column=3, sticky="w", pady=2)
+    view.category_scope_combo.grid(row=2, column=1, sticky="w", pady=2)
     view.category_scope_combo.bind(
         "<<ComboboxSelected>>",
         lambda _event: view._on_category_scope_selected(),
     )
 
     cache_options = view.ttk.Frame(controls)
-    cache_options.grid(row=1, column=4, columnspan=2, sticky="w", padx=(8, 0))
+    cache_options.grid(row=2, column=2, columnspan=4, sticky="w", padx=(8, 0))
     view.ttk.Checkbutton(
         cache_options, text="Use cache", variable=view.use_cache_var
     ).pack(side="left")
@@ -57,7 +73,7 @@ def build_scan_controls(view: Any, parent: Any) -> None:
     ).pack(side="left", padx=(14, 0))
 
     buttons = view.ttk.Frame(controls)
-    buttons.grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 0))
+    buttons.grid(row=3, column=0, columnspan=6, sticky="w", pady=(8, 0))
     view.scan_button = view.ttk.Button(
         buttons, text="Scan selected scope / cache", command=view.scan
     )

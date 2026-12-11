@@ -46,9 +46,15 @@ def normalize_view_availability(value: str | None) -> str:
 
 
 def row_mod_id(row: dict[str, Any]) -> str:
-    """Return the stable mod identity emitted by the Lua bridge."""
+    """Return the stable mod identity emitted by the Lua bridge or PZS1 catalog."""
 
-    return str(row.get("workshopMod") or row.get("mod") or "").strip()
+    return str(
+        row.get("workshopMod")
+        or row.get("mod")
+        or row.get("sourceModId")
+        or row.get("origin")
+        or ""
+    ).strip()
 
 
 def is_vanilla_row(row: dict[str, Any]) -> bool:
