@@ -37,10 +37,11 @@ class SandboxOption:
     declared_default: bool | int | float | None = None
     category_path: str = ""
     definition_source: str = "declared"
+    choices: tuple[str, ...] = ()
 
     @property
     def is_integer(self) -> bool:
-        return self.option_type == "integer"
+        return self.option_type in {"integer", "enum"}
 
 
 class SandboxSettingsError(ValueError):
@@ -233,8 +234,8 @@ def _parse_scalar(value: str, option_type: str) -> bool | int | float | None:
         return None
     if not math.isfinite(parsed):
         return None
-    if option_type == "integer":
-        return int(parsed)
+    if option_type in {"integer", "enum"}:
+        return int(round(parsed))
     return parsed
 
 
@@ -288,24 +289,39 @@ def _load_declared_sandbox_option_specs(
         fields = {name: value for name, value in _FIELD.findall(body)}
         option_type = fields.get("type", "double")
         declared_default = _parse_scalar(fields.get("default", ""), option_type)
-        label = translations.get(
-            fields.get("translation", key), translations.get(key, key)
-        )
+        minimum = _parse_scalar(fields.get("min", ""), option_type)
+        maximum = _parse_scalar(fields.get("max", ""), option_type)
+        translation_key = fields.get("translation", key).removeprefix("MarketSense.")
+        value_translation_key = fields.get("valueTranslation", translation_key).removeprefix("MarketSense.")
+        choices: list[str] = []
+        if option_type == "enum":
+            num_values = _parse_scalar(fields.get("numValues", ""), "integer")
+            if isinstance(num_values, int) and num_values >= 1:
+                minimum = 1 if minimum is None else minimum
+                maximum = num_values if maximum is None else maximum
+                for idx in range(1, num_values + 1):
+                    choice_label = translations.get(
+                        f"{value_translation_key}_option{idx}",
+                        translations.get(f"{key}_option{idx}", f"Option {idx}"),
+                    )
+                    choices.append(choice_label)
+        label = translations.get(translation_key, translations.get(key, key))
         specs.append(SandboxOption(
             key=key,
             label=label,
             tooltip=translations.get(
-                f"{fields.get('translation', key)}_tooltip",
+                f"{translation_key}_tooltip",
                 translations.get(f"{key}_tooltip", ""),
             ),
             option_type=option_type,
             default=declared_default,
-            minimum=_parse_scalar(fields.get("min", ""), option_type),
-            maximum=_parse_scalar(fields.get("max", ""), option_type),
+            minimum=minimum,
+            maximum=maximum,
             page=fields.get("page", "MarketSense"),
             declared_default=declared_default,
             category_path=_path_from_label(label),
             definition_source="declared",
+            choices=tuple(choices),
         ))
 
     if not specs:
@@ -423,7 +439,7 @@ def _coerce_value(value: Any, spec: SandboxOption | None) -> bool | int | float:
 def normalize_settings(
     values: Mapping[str, Any], specs: list[SandboxOption] | None = None,
 ) -> dict[str, bool | int | float]:
-    """Validate settings while retaining only MarketSense numeric option keys."""
+    """Validate settings while retaining only declared/known MarketSense options."""
 
     known = option_map(specs)
     normalized: dict[str, bool | int | float] = {}
@@ -432,7 +448,7 @@ def normalize_settings(
             continue
         key = str(key)
         spec = known.get(key)
-        if spec is None and not (key.startswith("Price") or key.startswith("Stock")):
+        if spec is None:
             continue
         normalized[key] = _coerce_value(value, spec)
     return dict(sorted(normalized.items()))

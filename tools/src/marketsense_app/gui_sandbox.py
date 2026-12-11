@@ -45,7 +45,7 @@ class SandboxMixin:
             toolbar, text="Audit definitions", command=self.refresh_sandbox_audit
         ).pack(side="left", padx=(12, 0))
         self.ttk.Button(
-            toolbar, text="Reset recommended", command=self.reset_sandbox
+            toolbar, text="Reset defaults", command=self.reset_sandbox
         ).pack(
             side="left", padx=(12, 0)
         )
@@ -59,10 +59,10 @@ class SandboxMixin:
         self.ttk.Label(
             frame,
             text=(
-                "Overrides are applied as SandboxVars.MarketSense inside the Lua "
-                "harness. Blank/inherit leaves the live default or Python JSON "
-                "recommendation active. Saved settings: "
-                f"{self.sandbox_path}"
+                "Overrides apply as SandboxVars.MarketSense inside the Lua harness. "
+                "Granular category, rarity, mod, item, and whitelist/blacklist rules live "
+                "in the in-game MarketSense Economy Studio (local/marketsense/presets/). "
+                f"Saved settings: {self.sandbox_path}"
             ),
         ).pack(fill="x", pady=(0, 6))
         self.sandbox_audit_var = self.tk.StringVar()
@@ -70,9 +70,9 @@ class SandboxMixin:
             frame, textvariable=self.sandbox_audit_var
         ).pack(fill="x", pady=(0, 6))
         self.sandbox_tree = self._tree(frame, [
-            ("key", 230), ("value", 105), ("default", 105),
-            ("definition", 145), ("type", 80), ("page", 150),
-            ("description", 440),
+            ("key", 210), ("value", 220), ("default", 220),
+            ("definition", 90), ("type", 70), ("page", 120),
+            ("description", 360),
         ])
         self.sandbox_tree.bind(
             "<<TreeviewSelect>>", lambda _event: self._select_sandbox_setting()
@@ -82,6 +82,7 @@ class SandboxMixin:
         editor.columnconfigure(1, weight=1)
         self.sandbox_selected_key_var = self.tk.StringVar(value="—")
         self.sandbox_value_var = self.tk.StringVar()
+        self.sandbox_choice_var = self.tk.StringVar()
         self.sandbox_description_var = self.tk.StringVar(
             value="Select a setting to edit it."
         )
@@ -100,6 +101,12 @@ class SandboxMixin:
         self.sandbox_value_entry.grid(row=1, column=1, sticky="w")
         self.sandbox_value_entry.bind(
             "<Return>", lambda _event: self.apply_sandbox_value()
+        )
+        self.sandbox_choice_combo = self.ttk.Combobox(
+            editor, textvariable=self.sandbox_choice_var, state="readonly", width=34
+        )
+        self.sandbox_choice_combo.bind(
+            "<<ComboboxSelected>>", lambda _event: self._on_sandbox_choice_selected()
         )
         self.ttk.Button(
             editor, text="Apply override", command=self.apply_sandbox_value
@@ -162,6 +169,16 @@ class SandboxMixin:
         key = selection[0].removeprefix("sandbox:")
         return self.sandbox_spec_by_key.get(key)
 
+    def _on_sandbox_choice_selected(self) -> None:
+        spec = self._selected_sandbox_spec()
+        if spec is None or not spec.choices:
+            return
+        selected = self.sandbox_choice_var.get()
+        for idx, choice in enumerate(spec.choices, start=1):
+            if selected == f"{idx} — {choice}":
+                self.sandbox_value_var.set(str(idx))
+                return
+
     def _select_sandbox_setting(self) -> None:
         spec = self._selected_sandbox_spec()
         if spec is None:
@@ -169,6 +186,17 @@ class SandboxMixin:
         self.sandbox_selected_key_var.set(spec.key)
         current = self.sandbox_overrides.get(spec.key)
         self.sandbox_value_var.set("" if current is None else str(current))
+        if spec.option_type == "enum" and spec.choices:
+            labels = [f"{idx} — {choice}" for idx, choice in enumerate(spec.choices, start=1)]
+            self.sandbox_choice_combo.configure(values=tuple(labels))
+            active_idx = int(current if current is not None else (spec.default or 1))
+            if 1 <= active_idx <= len(labels):
+                self.sandbox_choice_var.set(labels[active_idx - 1])
+            self.sandbox_value_entry.grid_remove()
+            self.sandbox_choice_combo.grid(row=1, column=1, sticky="w")
+        else:
+            self.sandbox_choice_combo.grid_remove()
+            self.sandbox_value_entry.grid(row=1, column=1, sticky="w")
         range_text = ""
         if spec.minimum is not None or spec.maximum is not None:
             range_text = f"range {spec.minimum:g}..{spec.maximum:g}"

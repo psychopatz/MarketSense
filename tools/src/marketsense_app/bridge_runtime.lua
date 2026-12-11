@@ -69,14 +69,13 @@ function methods.getBodyLocation(self) return property(self, "bodyLocation", "")
 function methods.getLootType(self)
     local explicit = property(self, "lootType", "")
     if explicit ~= "" then return explicit end
-    -- Mirror PZ 42.23 ItemPickerJava.getLootType(Item) for canned/non-perishable
-    -- food so offline harness matches in-game canned food classification.
+    -- Mirror PZ 42.23 ItemPickerJava.getLootType(Item) for explicitly canned
+    -- food (e.g., Base.TinnedBeans with CannedFood = true) without mislabeling
+    -- non-canned dry mixes or mod food recipes that simply omit DaysFresh.
     local itemType = string.lower(tostring(property(self, "itemType", property(self, "type", ""))))
     local displayCat = tostring(property(self, "displayCategory", ""))
     if itemType == "base:food" or itemType == "food" or displayCat == "Food" then
-        local canned = property(self, "cannedFood", false) == true
-        local daysFresh = tonumber(property(self, "daysFresh", 1000000000)) or 1000000000
-        if canned or daysFresh >= 1000000000 then
+        if property(self, "cannedFood", false) == true then
             return "CannedFood"
         end
         return "Food"
@@ -502,10 +501,12 @@ local function printRuntimeMetadata()
             pricing = {
                 minPrice = pricing.minPrice,
                 maxPrice = pricing.maxPrice,
+                economyPreset = pricing.economyPreset,
                 baseMultiplier = pricing.baseMultiplier,
-                baseMultiplierPercent = pricing.baseMultiplierPercent,
+                globalPricePercent = pricing.globalPricePercent,
+                rareItemPremiumPercent = pricing.rareItemPremiumPercent,
+                usedConditionImpactPercent = pricing.usedConditionImpactPercent,
                 globalValue = pricing.globalValue,
-                contrastPercent = pricing.contrastPercent,
                 variationPercent = pricing.variationPercent,
                 categoryBands = pricing.categoryBands,
             },

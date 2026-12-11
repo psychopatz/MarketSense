@@ -43,7 +43,7 @@ class AuditMixin:
         self.notebook.add(frame, text="Verify")
         toolbar = self.ttk.Frame(frame)
         toolbar.pack(fill="x", pady=(0, 6))
-        self.ttk.Label(toolbar, text="MarketSense runtime cache (MS_Items)").pack(side="left")
+        self.ttk.Label(toolbar, text="MarketSense runtime catalog (PZS1 / local/marketsense)").pack(side="left")
         self.runtime_items_dir_var = self.tk.StringVar(
             value=str(DEFAULT_RUNTIME_ITEMS_DIR)
         )

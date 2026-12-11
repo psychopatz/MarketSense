@@ -915,31 +915,32 @@ def run_pricing_checks(
         "hunger, weapon damage, and container capacity",
     )
     overridden = run_lua_result(
-        lua, mock_definitions(), {"PriceGlobalValue": 100}
+        lua, mock_definitions(), {"EconomyPreset": 3}
     )
     overridden_by_type = {row.get("fullType"): row for row in overridden.rows}
+    harsh_canned = overridden_by_type.get("MarketSenseFixture.CannedMeal", {})
     check(
-        "sandbox override reaches Lua pricing",
+        "sandbox EconomyPreset=3 (Harsh) reaches Lua pricing",
         (
-            overridden.metadata.get("requested", {}).get("PriceGlobalValue") == 100
-            and overridden.metadata.get("runtime", {}).get("pricing", {}).get("globalValue") == 100
-            and overridden_by_type.get("MarketSenseFixture.CannedMeal", {}).get("price", 0)
-            == canned.get("price", 0) + 100
+            isinstance(overridden.metadata.get("requested"), dict)
+            and overridden.metadata.get("requested", {}).get("EconomyPreset") == 3
+            and overridden.metadata.get("runtime", {}).get("pricing", {}).get("economyPreset") == 3
+            and abs(float(overridden.metadata.get("runtime", {}).get("pricing", {}).get("baseMultiplier", 0)) - 1.5) < 1e-6
+            and harsh_canned.get("price", 0) > canned.get("price", 0)
         ),
-        f"base={canned.get('price', '?')} overridden="
-        f"{overridden_by_type.get('MarketSenseFixture.CannedMeal', {}).get('price', '?')}",
+        f"base={canned.get('price', '?')} harsh={harsh_canned.get('price', '?')}",
     )
-    recommended = run_lua_result(
-        lua, mock_definitions(), recommended_sandbox_settings()
+    abundant = run_lua_result(
+        lua, mock_definitions(), {"EconomyPreset": 2}
     )
-    recommended_by_type = {row.get("fullType"): row for row in recommended.rows}
+    abundant_by_type = {row.get("fullType"): row for row in abundant.rows}
+    abundant_canned = abundant_by_type.get("MarketSenseFixture.CannedMeal", {})
     check(
-        "Python sandbox recommendations reach Lua pricing",
+        "sandbox EconomyPreset=2 (Abundant) scales prices down",
         (
-            recommended_by_type.get("MarketSenseFixture.Spear", {}).get("price", 0)
-            == by_type.get("MarketSenseFixture.Spear", {}).get("price", 0)
-            and recommended.metadata.get("requested", {}).get("StockWeaponSpearMult") == 1.0
+            abundant.metadata.get("runtime", {}).get("pricing", {}).get("economyPreset") == 2
+            and abs(float(abundant.metadata.get("runtime", {}).get("pricing", {}).get("baseMultiplier", 0)) - 0.65) < 1e-6
+            and abundant_canned.get("price", 0) < canned.get("price", 0)
         ),
-        f"spear={by_type.get('MarketSenseFixture.Spear', {}).get('price', '?')} -> "
-        f"{recommended_by_type.get('MarketSenseFixture.Spear', {}).get('price', '?')}",
+        f"base={canned.get('price', '?')} abundant={abundant_canned.get('price', '?')}",
     )

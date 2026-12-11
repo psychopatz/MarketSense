@@ -59,9 +59,20 @@ def save_sandbox_settings(
     return target
 
 
+def _format_scalar(value: Any, spec: SandboxOption) -> str:
+    if spec.option_type == "enum" and spec.choices:
+        try:
+            idx = int(round(float(value)))
+        except (TypeError, ValueError):
+            return str(value)
+        if 1 <= idx <= len(spec.choices):
+            return f"{idx} — {spec.choices[idx - 1]}"
+    return str(value)
+
+
 def setting_display(value: Any, spec: SandboxOption) -> str:
     if value is not None:
-        return str(value)
+        return _format_scalar(value, spec)
     if spec.default is None:
         return "inherit"
-    return f"default ({spec.default})"
+    return f"default ({_format_scalar(spec.default, spec)})"

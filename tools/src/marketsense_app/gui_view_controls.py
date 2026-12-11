@@ -12,7 +12,6 @@ def build_scan_controls(view: Any, root: Any) -> None:
     controls = view.ttk.LabelFrame(root, text="Scan settings", padding=8)
     controls.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
     controls.columnconfigure(1, weight=1)
-    controls.columnconfigure(3, weight=1)
     controls.columnconfigure(4, weight=1)
 
     view._entry(
@@ -31,7 +30,7 @@ def build_scan_controls(view: Any, root: Any) -> None:
         width=32,
     )
     view.mod_filter_combo.grid(
-        row=0, column=4, sticky="ew", pady=2
+        row=0, column=4, columnspan=2, sticky="ew", pady=2
     )
     view.mod_filter_combo.bind(
         "<<ComboboxSelected>>",
@@ -39,7 +38,7 @@ def build_scan_controls(view: Any, root: Any) -> None:
     )
     view.ttk.Label(
         controls, textvariable=view.mod_filter_count_var
-    ).grid(row=3, column=3, columnspan=2, sticky="w", pady=(0, 2))
+    ).grid(row=3, column=3, columnspan=3, sticky="w", pady=(0, 2))
     view._entry(
         controls, 1, 0, "Game version", view.version_var, 12
     )
@@ -48,7 +47,7 @@ def build_scan_controls(view: Any, root: Any) -> None:
     )
     view.ttk.Button(
         controls, text="Browse…", command=view._browse_game_root
-    ).grid(row=1, column=2, padx=(6, 12), sticky="w")
+    ).grid(row=1, column=5, padx=(6, 0), sticky="w")
     view.ttk.Label(controls, text="Category (scan)").grid(
         row=2, column=0, sticky="w", padx=(0, 6), pady=2
     )

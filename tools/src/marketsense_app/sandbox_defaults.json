@@ -1,6 +1,6 @@
 {
-  "version": 2,
+  "version": 3,
   "gameVersion": "42.23",
-  "purpose": "MarketSense 42.23 uses 20 live sandbox options declared directly in 42.23/media/sandbox-options.txt. Internal tag/subcategory rules live in MS_MarketModifiers_Data.lua.",
+  "purpose": "MarketSense 42.23 exposes EconomyPreset in 42.23/media/sandbox-options.txt; granular tuning lives in the in-game MarketSense Economy Studio (MarketSense.Policy) and internal MS_MarketModifiers_Data.lua.",
   "recommendations": []
 }

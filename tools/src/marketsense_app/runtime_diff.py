@@ -246,7 +246,8 @@ def compare_harness_to_runtime(
         "unavailableFields": dict(sorted(unavailable_fields.items())),
         "differences": differences,
         "priceNote": (
-            "MarketSense MS_Items stores generated basePrice. Final lazy GetPriceDetails price "
-            "is not serialized in the MS_Items text schema."
+            "MarketSense PZS1 catalog.{a,b}.bin stores unrounded intrinsicScore and "
+            "policy-neutral stockRange; final dollar prices are computed dynamically "
+            "from the active Economy Preset / Economy Studio Policy."
         ),
     }

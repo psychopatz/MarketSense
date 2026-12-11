@@ -6,7 +6,11 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .config import DEFAULT_INSPECTOR_SETTINGS_PATH, DEFAULT_SANDBOX_SETTINGS_PATH
+from .config import (
+    DEFAULT_GAME_VERSION,
+    DEFAULT_INSPECTOR_SETTINGS_PATH,
+    DEFAULT_SANDBOX_SETTINGS_PATH,
+)
 from .gui_controller import ALL_MODS_LABEL
 from .preferences import load_preferences, normalize_preferences
 from .sandbox import (
@@ -17,6 +21,27 @@ from .sandbox import (
 )
 from .scan_scope import category_scope_label
 from .workshop_paths import default_roots, game_scripts_root
+
+
+def _version_tuple(value: str) -> tuple[int, int]:
+    parts = str(value or "").strip().split(".", 1)
+    try:
+        return int(parts[0]), int(parts[1]) if len(parts) == 2 else 0
+    except ValueError:
+        return 0, 0
+
+
+def _resolve_initial_game_version(args: Any, preferences: dict[str, Any]) -> str:
+    cli_version = str(getattr(args, "game_version", "") or "").strip()
+    saved_version = str(preferences.get("gameVersion") or "").strip()
+    default_version = DEFAULT_GAME_VERSION
+    # If the user explicitly passed a non-default --game-version on CLI, honor it.
+    if cli_version and cli_version != default_version:
+        return cli_version
+    # Auto-upgrade stale saved versions (e.g., 42.20 -> 42.23) when the mod advances.
+    if saved_version and _version_tuple(saved_version) >= _version_tuple(default_version):
+        return saved_version
+    return cli_version or default_version
 
 
 def initialize_runtime(
@@ -53,9 +78,9 @@ def initialize_runtime(
     view._mod_filter_after_id: str | None = None
     view._view_filter_after_id: str | None = None
 
+    initial_version = _resolve_initial_game_version(args, view.preferences)
     root.title(
-        f"MarketSense Inspector — Project Zomboid "
-        f"{getattr(args, 'game_version', '42.23')}"
+        f"MarketSense Inspector — Project Zomboid {initial_version}"
     )
     root.geometry("1280x860")
     root.minsize(980, 680)
@@ -100,12 +125,7 @@ def initialize_runtime(
     view.category_scope_var = view.tk.StringVar(
         value=category_scope_label(configured_category)
     )
-    view.version_var = view.tk.StringVar(
-        value=str(
-            view.preferences.get("gameVersion")
-            or getattr(args, "game_version", "42.23")
-        )
-    )
+    view.version_var = view.tk.StringVar(value=initial_version)
     view.game_root_var = view.tk.StringVar(
         value=str(configured_game_root or "")
     )

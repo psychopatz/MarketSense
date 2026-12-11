@@ -194,22 +194,23 @@ def sandbox_definition_audit(
             )
 
     generated_keys: set[str] = set()
-    if not generated_error:
+    stale_generated: list[str] = []
+    if generated_path.is_file() and not generated_error:
         generated_keys = {
             str(key)
             for key, value in generated.items()
             if (str(key).startswith("Price") or str(key).startswith("Stock"))
             and isinstance(value, (int, float))
         }
-    known_keys = set(declared_by_key) | set(records)
-    stale_generated = sorted(generated_keys - known_keys)
-    for key in stale_generated:
-        warn(
-            "stale-generated-option",
-            key,
-            "generated override has no live declaration or Python recommendation",
-            source="MS_SandboxOverrides_Data.lua",
-        )
+        known_keys = set(declared_by_key) | set(records)
+        stale_generated = sorted(generated_keys - known_keys)
+        for key in stale_generated:
+            warn(
+                "stale-generated-option",
+                key,
+                "generated override has no live declaration or Python recommendation",
+                source="MS_SandboxOverrides_Data.lua",
+            )
 
     return {
         "status": "warning" if warnings or recommendation_gaps else "ok",

@@ -50,6 +50,13 @@ def bind_view_events(view: Any, root: Any) -> None:
     view.workshop_var.trace_add(
         "write", lambda *_args: view._queue_mod_filter_refresh()
     )
+    view.version_var.trace_add(
+        "write",
+        lambda *_args: root.title(
+            f"MarketSense Inspector — Project Zomboid "
+            f"{view.version_var.get().strip() or '42.23'}"
+        ),
+    )
     view.game_root_var.trace_add(
         "write", lambda *_args: view._mark_game_root_explicit()
     )
