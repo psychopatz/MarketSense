@@ -17,17 +17,19 @@ import json
 import os
 import re
 import statistics
-import subprocess
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from .config import DEFAULT_RUNTIME_ITEMS_DIR, MOD_ROOT, REPO_ROOT
+from .config import DEFAULT_RUNTIME_ITEMS_DIR
+from .policy_worker import (
+    catalog_fingerprint,
+    get_policy_worker,
+    shutdown_policy_workers,
+)
 from .reporting import build_summary
 from .runtime_loading import decode_pzs1_world_policy, load_runtime_items
 
-REPRICE_SCRIPT = Path(__file__).with_name("policy_reprice.lua")
 PZ_WORLDS_ROOT = DEFAULT_RUNTIME_ITEMS_DIR.parents[1] / "worlds"
 
 PRESET_PROFILES: dict[int, dict[str, Any]] = {
@@ -124,28 +126,9 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> Path:
 
 
 def _run_policy_lua(lua: str, payload: dict[str, Any], timeout: int = 60) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="marketsense-policy-") as temp_dir:
-        in_path = Path(temp_dir) / "in.json"
-        out_path = Path(temp_dir) / "out.json"
-        in_path.write_text(
-            json.dumps(payload, separators=(",", ":"), ensure_ascii=False),
-            encoding="utf-8",
-        )
-        process = subprocess.run(
-            [lua, str(REPRICE_SCRIPT), str(MOD_ROOT), str(in_path), str(out_path)],
-            cwd=REPO_ROOT,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-        if process.returncode != 0 or not out_path.is_file():
-            detail = (process.stdout or "").strip()[-800:]
-            raise RuntimeError(
-                f"Policy Lua runner exited with {process.returncode}: {detail}"
-            )
-        return json.loads(out_path.read_text(encoding="utf-8"))
+    _ = timeout
+    worker = get_policy_worker(lua)
+    return worker.request(payload)
 
 
 # ============================================================================
@@ -439,18 +422,19 @@ def reprice_rows(
     include_baseline: bool = True,
     active_mods: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Instantly re-price existing scan/catalog rows through real MS_PolicyEngine (~100 ms)."""
+    """Instantly re-price existing scan/catalog rows through the warm Lua worker."""
     compact = [_compact_row_for_reprice(r) for r in rows if r.get("fullType")]
-    res = _run_policy_lua(
-        lua,
+    cat_key = catalog_fingerprint(compact)
+    worker = get_policy_worker(lua)
+    worker.ensure_seeded(compact, cat_key)
+    res = worker.request(
         {
             "mode": "reprice",
-            "items": compact,
             "policy": policy or empty_policy(),
             "sandbox": sandbox_options or {},
             "includeBaseline": include_baseline,
             "activeMods": list(active_mods or []),
-        },
+        }
     )
     results_map: dict[str, dict[str, Any]] = res.get("results") or {}
     updated_rows: list[dict[str, Any]] = []
@@ -591,18 +575,19 @@ def simulate_instance(
     food_state: str = "fresh",
     sandbox_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return _run_policy_lua(
-        lua,
-        {
-            "mode": "instance",
-            "item": _compact_row_for_reprice(row),
-            "policy": policy or empty_policy(),
-            "sandbox": sandbox_options or {},
-            "conditionRatio": condition_ratio,
-            "usesRatio": uses_ratio,
-            "foodState": food_state,
-        },
-    )
+    worker = get_policy_worker(lua)
+    payload: dict[str, Any] = {
+        "mode": "instance",
+        "fullType": str(row.get("fullType") or ""),
+        "policy": policy or empty_policy(),
+        "sandbox": sandbox_options or {},
+        "conditionRatio": condition_ratio,
+        "usesRatio": uses_ratio,
+        "foodState": food_state,
+    }
+    if not worker.is_seeded():
+        payload["item"] = _compact_row_for_reprice(row)
+    return worker.request(payload)
 
 
 def compare_policies(

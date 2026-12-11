@@ -60,8 +60,9 @@ class OverviewMixin:
             row=2, column=0, columnspan=2, sticky="nsew", pady=(8, 0)
         )
         self.category_tree = self._tree(categories, [
-            ("category", 170), ("count", 80), ("min", 80),
-            ("median", 90), ("max", 80), ("unique", 80),
+            ("category", 160), ("count", 75), ("min", 75),
+            ("base_med", 90), ("median", 90), ("delta_pct", 85),
+            ("max", 80), ("unique", 75),
         ])
 
     def _build_availability_overview(self) -> None:

@@ -16,6 +16,7 @@ from .config import (
     DEFAULT_RUNTIME_ITEMS_DIR,
     DEFAULT_SANDBOX_SETTINGS_PATH,
 )
+from .economy_audit import audit_economy, format_economy_audit
 from .evaluation import ScanOptions, evaluate
 from .engine_runner import EngineOptions, run_engine
 from .item_scope import load_item_types, normalize_item_types
@@ -237,6 +238,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Validate and write the active --preset / --share-code policy to local/marketsense/pending_policy.json for the next PZ world.",
     )
+    parser.add_argument(
+        "--audit-economy",
+        action="store_true",
+        help="Run declarative monotonicity, wear, B42 regression, and outlier anomaly checks over the evaluated catalog.",
+    )
     return parser.parse_args(argv)
 
 
@@ -379,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.from_pz_catalog and not args.compare_policy and not args.workshop_root:
             return 0
 
-    if args.from_pz_catalog is not None or args.compare_policy is not None:
+    if args.from_pz_catalog is not None or args.compare_policy is not None or args.audit_economy:
         try:
             catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
             summary, rows, _ = load_pz_catalog_as_rows(
@@ -398,6 +404,18 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     _print_policy_comparison(comparison)
                 return 0
+            if args.audit_economy:
+                report = audit_economy(
+                    rows,
+                    lua=lua,
+                    policy=active_policy,
+                    sandbox_options=sandbox_options,
+                )
+                if args.format == "json":
+                    print(json.dumps(report, indent=2, sort_keys=True))
+                else:
+                    print(format_economy_audit(report))
+                return 1 if report["status"] == "fail" else 0
         except (OSError, ValueError, RuntimeError) as error:
             print(f"MarketSense PZS1 catalog evaluation failed: {error}", file=sys.stderr)
             return 1

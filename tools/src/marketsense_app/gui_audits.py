@@ -57,6 +57,9 @@ class AuditMixin:
             toolbar, text="Compare", command=self._compare_runtime_items
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
+            toolbar, text="Audit Economy", command=self._run_economy_audit
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
             toolbar, text="Save JSON…", command=self._save_runtime_comparison_json
         ).pack(side="left")
         self.runtime_verify_status_var = self.tk.StringVar(
@@ -161,6 +164,61 @@ class AuditMixin:
             message += f"; unavailable harness fields: {unavailable}"
         self.runtime_verify_status_var.set(message)
         self._show_runtime_difference()
+
+    def _run_economy_audit(self) -> None:
+        if not self.master_rows:
+            self.messagebox.showinfo(
+                "Economy Audit",
+                "Load PZ catalog.b.bin or run a scan before running the Economy Audit.",
+            )
+            return
+        try:
+            from .bridge import find_lua
+            from .economy_audit import audit_economy, format_economy_audit
+            lua = find_lua(getattr(self.args, "lua", None))
+            report = audit_economy(
+                self.master_rows,
+                lua=lua,
+                policy=getattr(self, "active_policy", None),
+                sandbox_options=dict(getattr(self, "sandbox_overrides", {}) or {}),
+            )
+        except Exception as error:
+            self.messagebox.showerror("Economy Audit", str(error))
+            return
+
+        self.runtime_verification = report
+        self.runtime_verify_tree.delete(*self.runtime_verify_tree.get_children())
+        self.runtime_verify_difference_by_iid.clear()
+        for inv in report.get("invariants") or []:
+            tag = "PASS" if inv.get("passed") else str(inv.get("severity") or "fail").upper()
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=(tag, inv.get("name", ""), "invariant", inv.get("detail", "")),
+            )
+            self.runtime_verify_difference_by_iid[iid] = inv
+        for anom in report.get("anomalies") or []:
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=(
+                    str(anom.get("severity") or "warn").upper(),
+                    anom.get("kind", ""),
+                    f"{anom.get('count', 0)} item(s)",
+                    anom.get("message", ""),
+                ),
+            )
+            self.runtime_verify_difference_by_iid[iid] = anom
+
+        self.runtime_verify_status_var.set(
+            f"ECONOMY AUDIT {str(report.get('status', 'unknown')).upper()}: "
+            f"{report.get('invariantCount', 0)} invariants "
+            f"({report.get('failedInvariants', 0)} failed, "
+            f"{report.get('warningInvariants', 0)} warnings), "
+            f"{report.get('anomalyCount', 0)} anomaly group(s)."
+        )
+        self.runtime_verify_detail.configure(state="normal")
+        self.runtime_verify_detail.delete("1.0", "end")
+        self.runtime_verify_detail.insert("end", format_economy_audit(report))
+        self.runtime_verify_detail.configure(state="disabled")
 
     def _show_runtime_difference(self) -> None:
         selection = self.runtime_verify_tree.selection()

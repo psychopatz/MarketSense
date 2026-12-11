@@ -204,12 +204,16 @@ class SandboxMixin:
         self.ptm_disabled_var = self.tk.BooleanVar(value=False)
 
         self.ttk.Label(tab, text="Target Type").grid(row=0, column=0, sticky="w", pady=3)
-        self.ttk.Combobox(
+        self.ptm_kind_combo = self.ttk.Combobox(
             tab, textvariable=self.ptm_kind_var,
             values=("Tag / Rarity", "Mod ID"), state="readonly", width=18,
-        ).grid(row=0, column=1, sticky="w", padx=(6, 0), pady=3)
+        )
+        self.ptm_kind_combo.grid(row=0, column=1, sticky="w", padx=(6, 0), pady=3)
+        self.ptm_kind_combo.bind(
+            "<<ComboboxSelected>>", lambda _e: self._refresh_policy_catalog_choices()
+        )
         self.ttk.Label(tab, text="Tag or Mod Key").grid(row=1, column=0, sticky="w", pady=3)
-        self.ttk.Combobox(
+        self.ptm_key_combo = self.ttk.Combobox(
             tab, textvariable=self.ptm_key_var,
             values=(
                 "Rarity.Common", "Rarity.Uncommon", "Rarity.Rare", "Rarity.UltraRare",
@@ -218,7 +222,8 @@ class SandboxMixin:
                 "Vanilla",
             ),
             width=30,
-        ).grid(row=1, column=1, sticky="ew", padx=(6, 0), pady=3)
+        )
+        self.ptm_key_combo.grid(row=1, column=1, sticky="ew", padx=(6, 0), pady=3)
         for idx, (lbl, var) in enumerate((
             ("Price % (100=default)", self.ptm_price_var),
             ("Stock % (Mod only)", self.ptm_stock_var),
@@ -257,7 +262,10 @@ class SandboxMixin:
             ("Stock Min / Max", None),
         )):
             self.ttk.Label(tab, text=lbl).grid(row=idx, column=0, sticky="w", pady=2)
-            if var is not None:
+            if idx == 0:
+                self.pitem_id_combo = self.ttk.Combobox(tab, textvariable=var, width=26)
+                self.pitem_id_combo.grid(row=idx, column=1, sticky="ew", padx=(6, 0), pady=2)
+            elif var is not None:
                 self.ttk.Entry(tab, textvariable=var, width=26).grid(row=idx, column=1, sticky="ew", padx=(6, 0), pady=2)
             else:
                 sf = self.ttk.Frame(tab)
@@ -655,6 +663,50 @@ class SandboxMixin:
             "| Click 'Apply Policy (Fast Reprice)' to update all tabs."
         )
 
+    def _refresh_policy_catalog_choices(self) -> None:
+        rows = getattr(self, "master_rows", None) or []
+        cats = list(ROOT_CATEGORIES)
+        subs: set[str] = set()
+        tags: set[str] = {
+            "Rarity.Common", "Rarity.Uncommon", "Rarity.Rare", "Rarity.UltraRare",
+            "Rarity.Legendary", "Quality.Luxury", "Quality.Sterile", "Quality.Waste",
+            "Theme.Combat", "Theme.Survival", "Theme.Police", "Theme.Militia",
+        }
+        mods: set[str] = {"Vanilla"}
+        item_ids: list[str] = []
+
+        for row in rows:
+            cat = str(row.get("category") or "").strip()
+            sub = str(row.get("subcategory") or "").strip()
+            if cat and cat not in cats:
+                cats.append(cat)
+            if cat and sub:
+                subs.add(f"{cat}.{sub}")
+            for t in (row.get("expandedTags") or row.get("tags") or []):
+                ts = str(t or "").strip()
+                if ts:
+                    tags.add(ts)
+            mod_id = str(row.get("sourceModId") or row.get("workshopMod") or row.get("origin") or "").strip()
+            if mod_id:
+                mods.add(mod_id)
+            ft = str(row.get("fullType") or "").strip()
+            if ft:
+                item_ids.append(ft)
+
+        if hasattr(self, "pcat_combo"):
+            self.pcat_combo.configure(values=tuple(cats + sorted(subs)))
+        if hasattr(self, "ptm_key_combo"):
+            if self.ptm_kind_var.get() == "Mod ID":
+                mod_values = tuple(sorted(mods))
+                self.ptm_key_combo.configure(values=mod_values)
+                if self.ptm_key_var.get() not in mod_values and mod_values:
+                    self.ptm_key_var.set(mod_values[0])
+            else:
+                tag_values = tuple(sorted(tags))
+                self.ptm_key_combo.configure(values=tag_values)
+        if hasattr(self, "pitem_id_combo") and item_ids:
+            self.pitem_id_combo.configure(values=tuple(sorted(set(item_ids))[:500]))
+
     def _refresh_policy_studio_ui(self) -> None:
         self._policy_syncing = True
         try:
@@ -671,8 +723,9 @@ class SandboxMixin:
             presets = list_presets()
             names = [p["slug"] for p in presets]
             self.policy_preset_combo.configure(values=tuple(names))
-            if names and not self.policy_preset_var.get():
+            if names and self.policy_preset_var.get() not in names:
                 self.policy_preset_var.set(names[0])
+            self._refresh_policy_catalog_choices()
             self._refresh_policy_diff_tree()
         finally:
             self._policy_syncing = False

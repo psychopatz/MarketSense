@@ -258,22 +258,68 @@ class SettingsControllerMixin:
             180, self._apply_view_filters
         )
 
+    def _mod_storage_mtimes(self) -> tuple[int, int, int]:
+        from .policy_bridge import pending_policy_path, presets_dir
+        from .config import DEFAULT_RUNTIME_ITEMS_DIR
+
+        def mtime(path: Path) -> int:
+            try:
+                return path.stat().st_mtime_ns
+            except OSError:
+                return 0
+
+        rt_dir = (
+            Path(self.runtime_items_dir_var.get().strip()).expanduser()
+            if hasattr(self, "runtime_items_dir_var")
+            and self.runtime_items_dir_var.get().strip()
+            else DEFAULT_RUNTIME_ITEMS_DIR
+        )
+        cat_mtime = max(mtime(rt_dir / "catalog.a.bin"), mtime(rt_dir / "catalog.b.bin"))
+        preset_mtime = mtime(presets_dir() / "index.json")
+        pending_mtime = mtime(pending_policy_path())
+        return (cat_mtime, preset_mtime, pending_mtime)
+
+    def _start_mod_storage_watcher(self) -> None:
+        self._last_mod_storage_mtimes = self._mod_storage_mtimes()
+        self._mod_storage_watch_id = self.root.after(2500, self._poll_mod_storage)
+
+    def _poll_mod_storage(self) -> None:
+        self._mod_storage_watch_id = None
+        try:
+            current = self._mod_storage_mtimes()
+            previous = getattr(self, "_last_mod_storage_mtimes", current)
+            self._last_mod_storage_mtimes = current
+            if current[1] != previous[1] and hasattr(self, "_refresh_policy_studio_ui"):
+                self._refresh_policy_studio_ui()
+                self.status_var.set("Detected updated PZ preset library on disk; dropdown refreshed.")
+            if current[0] != previous[0] and current[0] > 0:
+                self.status_var.set(
+                    "Detected freshly built PZ catalog.{a,b}.bin on disk — click 'Load PZ catalog.b.bin' to reload."
+                )
+        except Exception:
+            pass
+        try:
+            self._mod_storage_watch_id = self.root.after(2500, self._poll_mod_storage)
+        except (RuntimeError, self.tk.TclError):
+            pass
+
     def _close(self) -> None:
-        if self._preferences_after_id is not None:
-            try:
-                self.root.after_cancel(self._preferences_after_id)
-            except (RuntimeError, self.tk.TclError):
-                pass
-        if self._mod_filter_after_id is not None:
-            try:
-                self.root.after_cancel(self._mod_filter_after_id)
-            except (RuntimeError, self.tk.TclError):
-                pass
-        if self._view_filter_after_id is not None:
-            try:
-                self.root.after_cancel(self._view_filter_after_id)
-            except (RuntimeError, self.tk.TclError):
-                pass
+        for attr in (
+            "_preferences_after_id",
+            "_mod_filter_after_id",
+            "_view_filter_after_id",
+            "_sim_after_id",
+            "_mod_storage_watch_id",
+        ):
+            timer_id = getattr(self, attr, None)
+            if timer_id is not None:
+                try:
+                    self.root.after_cancel(timer_id)
+                except (RuntimeError, self.tk.TclError):
+                    pass
+                setattr(self, attr, None)
+        from .policy_worker import shutdown_policy_workers
+        shutdown_policy_workers()
         self._persist_preferences()
         self.root.destroy()
 

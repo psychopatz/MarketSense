@@ -1,0 +1,183 @@
+{
+  "schema": "psychopatz.test-manifest.v1",
+  "repo": "MarketSense",
+  "active_runtime": "42.23",
+  "contracts": [],
+  "domains": {},
+  "legacy_smokes": [
+    "tests/marketsense_api_smoke.lua",
+    "tests/marketsense_availability_budget_smoke.lua",
+    "tests/marketsense_catalog_query_smoke.lua",
+    "tests/marketsense_catalog_ui_smoke.lua",
+    "tests/marketsense_descriptor_smoke.lua",
+    "tests/marketsense_economy_studio_smoke.lua",
+    "tests/marketsense_food_variant_smoke.lua",
+    "tests/marketsense_liquid_pricing_smoke.lua",
+    "tests/marketsense_market_modifiers_smoke.lua",
+    "tests/marketsense_perf_stats_smoke.lua",
+    "tests/marketsense_policy_engine_smoke.lua",
+    "tests/marketsense_pricing_tuning_smoke.lua",
+    "tests/marketsense_runtime_scheduler_smoke.lua",
+    "tests/marketsense_runtime_smoke.lua",
+    "tests/marketsense_subcategory_smoke.lua",
+    "tests/marketsense_vessel_pricing_smoke.lua",
+    "tests/marketsense_yield_resolver_smoke.lua"
+  ],
+  "benchmarks": [],
+  "python_fast": [],
+  "python_heavy": [],
+  "module_index": {
+    "5, ": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "MS_Config": [
+      "tests/marketsense_market_modifiers_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_ContainerPricing": [
+      "tests/marketsense_vessel_pricing_smoke.lua"
+    ],
+    "MS_Core": [
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_EconomyStudio_Model": [
+      "tests/marketsense_economy_studio_smoke.lua"
+    ],
+    "MS_FoodVariantEvidence": [
+      "tests/marketsense_food_variant_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_HeuristicsDB": [
+      "tests/marketsense_market_modifiers_smoke.lua"
+    ],
+    "MS_ItemAvailability": [
+      "tests/marketsense_descriptor_smoke.lua"
+    ],
+    "MS_ItemsRegistry_Runtime": [
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_ItemsRegistry_Shared": [
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_MarketModifiers": [
+      "tests/marketsense_market_modifiers_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_PolicyClient": [
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_PolicyEngine": [
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_PolicySchema": [
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_PolicyServer": [
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_PolicyStore": [
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_Pricing": [
+      "tests/marketsense_food_variant_smoke.lua",
+      "tests/marketsense_liquid_pricing_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua",
+      "tests/marketsense_vessel_pricing_smoke.lua"
+    ],
+    "MS_PropertyReader": [
+      "tests/marketsense_food_variant_smoke.lua",
+      "tests/marketsense_subcategory_smoke.lua"
+    ],
+    "MS_PropertyReader_Signals": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "MS_PublicAPI": [
+      "tests/marketsense_api_smoke.lua",
+      "tests/marketsense_catalog_query_smoke.lua",
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "MS_RuntimeCache": [
+      "tests/marketsense_market_modifiers_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua"
+    ],
+    "MS_SandboxStudioMount": [
+      "tests/marketsense_economy_studio_smoke.lua"
+    ],
+    "MS_Stock": [
+      "tests/marketsense_liquid_pricing_smoke.lua",
+      "tests/marketsense_subcategory_smoke.lua"
+    ],
+    "MS_TagMapper": [
+      "tests/marketsense_catalog_ui_smoke.lua"
+    ],
+    "MS_ToolRecipeDemand": [
+      "tests/marketsense_yield_resolver_smoke.lua"
+    ],
+    "MS_TransformPricing": [
+      "tests/marketsense_market_modifiers_smoke.lua"
+    ],
+    "MS_VesselPricing": [
+      "tests/marketsense_vessel_pricing_smoke.lua"
+    ],
+    "MS_YieldResolver": [
+      "tests/marketsense_yield_resolver_smoke.lua"
+    ],
+    "PC_Transport": [
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "PsychopatzStoreManager": [
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "PsychopatzWorldAnchor": [
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua"
+    ],
+    "conditionMax, 99, ": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "description, ": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "hasRuntimeFoodAge, true, ": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "lipids, 1,\n    ": [
+      "tests/marketsense_food_variant_smoke.lua"
+    ],
+    "lua": [
+      "tests/marketsense_availability_budget_smoke.lua",
+      "tests/marketsense_descriptor_smoke.lua",
+      "tests/marketsense_perf_stats_smoke.lua",
+      "tests/marketsense_runtime_scheduler_smoke.lua",
+      "tests/marketsense_runtime_smoke.lua",
+      "tests/marketsense_subcategory_smoke.lua"
+    ],
+    "lvlSkillTrained, 3, ": [
+      "tests/marketsense_api_smoke.lua"
+    ],
+    "test": [
+      "tests/marketsense_api_smoke.lua",
+      "tests/marketsense_availability_budget_smoke.lua",
+      "tests/marketsense_catalog_query_smoke.lua",
+      "tests/marketsense_catalog_ui_smoke.lua",
+      "tests/marketsense_descriptor_smoke.lua",
+      "tests/marketsense_economy_studio_smoke.lua",
+      "tests/marketsense_food_variant_smoke.lua",
+      "tests/marketsense_liquid_pricing_smoke.lua",
+      "tests/marketsense_market_modifiers_smoke.lua",
+      "tests/marketsense_perf_stats_smoke.lua",
+      "tests/marketsense_policy_engine_smoke.lua",
+      "tests/marketsense_pricing_tuning_smoke.lua",
+      "tests/marketsense_runtime_scheduler_smoke.lua",
+      "tests/marketsense_runtime_smoke.lua",
+      "tests/marketsense_subcategory_smoke.lua",
+      "tests/marketsense_vessel_pricing_smoke.lua",
+      "tests/marketsense_yield_resolver_smoke.lua"
+    ]
+  },
+  "case_index": {}
+}

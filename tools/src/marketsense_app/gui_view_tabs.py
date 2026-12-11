@@ -69,3 +69,5 @@ def bind_view_events(view: Any, root: Any) -> None:
     view._refresh_mod_filter_choices()
     root.protocol("WM_DELETE_WINDOW", view._close)
     root.after(80, view._restore_cached_result)
+    if hasattr(view, "_start_mod_storage_watcher"):
+        root.after(2500, view._start_mod_storage_watcher)

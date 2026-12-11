@@ -1,7 +1,9 @@
 local Test = {}
 
 local modRoot = os.getenv("MARKET_SENSE_TEST_MOD")
-assert(modRoot and modRoot ~= "", "MARKET_SENSE_TEST_MOD is required")
+if not modRoot or modRoot == "" then
+    modRoot = "Contents/mods/MarketSense"
+end
 
 local sharedRoot = modRoot .. "/common/media/lua/shared/"
 local coreSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/common/media/lua/shared/"

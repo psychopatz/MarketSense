@@ -853,6 +853,13 @@ Base.Shell|12|2|10
         comp = compare_policies(lua_bin, sample_rows, empty_policy("Standard"), decoded)
         assert comp["changedItems"] == 3 and comp["blockedB"] == 1
 
+        # 7. Economy Invariant Audit (monotonicity + wear + B42 classification guards)
+        from marketsense_app.economy_audit import audit_economy, format_economy_audit
+        audit_report = audit_economy(list(by_ft.values()), lua=lua_bin, policy=decoded)
+        assert audit_report["status"] in {"pass", "warn"}
+        assert audit_report["failedInvariants"] == 0
+        assert "MarketSense Economy Audit" in format_economy_audit(audit_report)
+
         assert delete_preset(slug, base_dir=ms_dir) is True
         assert list_presets(base_dir=ms_dir) == []
 

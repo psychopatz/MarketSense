@@ -54,6 +54,32 @@ class ItemRulesMixin:
             state["override"] = {
                 key: value for key, value in entry.items() if key != "id"
             }
+
+        # Overlay Active Policy rules & overrides so every tree badge, color,
+        # and availability filter reflects the live Economy Studio policy.
+        policy = getattr(self, "active_policy", None)
+        if isinstance(policy, dict):
+            p_rules = policy.get("rules") or {}
+            for item_id in p_rules.get("blacklist") or []:
+                state = indexed.setdefault(
+                    str(item_id), {"membership": None, "override": {}}
+                )
+                state["membership"] = "blacklist"
+            for item_id in p_rules.get("whitelist") or []:
+                state = indexed.setdefault(
+                    str(item_id), {"membership": None, "override": {}}
+                )
+                state["membership"] = "whitelist"
+            for item_id, override in (policy.get("items") or {}).items():
+                if not isinstance(override, dict) or not override:
+                    continue
+                state = indexed.setdefault(
+                    str(item_id), {"membership": None, "override": {}}
+                )
+                merged = dict(state.get("override") or {})
+                merged.update(override)
+                state["override"] = merged
+
         self.item_rule_state_by_id = indexed
 
     def _refresh_item_tree_row(self, item_id: str) -> None:
@@ -135,46 +161,189 @@ class ItemRulesMixin:
 
         menu = self.tk.Menu(self.root, tearoff=False)
         menu.add_command(
-            label="Blacklist this item",
+            label="Blacklist in Active Policy",
+            command=lambda: self._policy_ctx_membership(item_id, "blacklist"),
+        )
+        menu.add_command(
+            label="Whitelist in Active Policy",
+            command=lambda: self._policy_ctx_membership(item_id, "whitelist"),
+        )
+        menu.add_command(
+            label="Clear Policy Blacklist / Whitelist",
+            command=lambda: self._policy_ctx_membership(item_id, None),
+        )
+        menu.add_separator()
+        menu.add_command(
+            label="Set Exact Price in Active Policy…",
+            command=lambda: self._policy_ctx_price(item_id, row),
+        )
+        menu.add_command(
+            label="Set Stock Range in Active Policy…",
+            command=lambda: self._policy_ctx_stock(item_id, row),
+        )
+        menu.add_command(
+            label="Remove Policy Item Override",
+            command=lambda: self._policy_ctx_clear_override(item_id),
+        )
+        menu.add_command(
+            label="Open in Policy Studio…",
+            command=lambda: self.focus_policy_item(item_id),
+        )
+        menu.add_separator()
+        shipped_menu = self.tk.Menu(menu, tearoff=False)
+        shipped_menu.add_command(
+            label="Promote Policy Override to Shipped Defaults",
+            command=lambda: self._promote_policy_item_to_shipped(item_id),
+        )
+        shipped_menu.add_command(
+            label="Blacklist in Shipped Defaults (MS_RuntimeRules_Data.lua)",
             command=lambda: self._edit_item_membership(item_id, "blacklist"),
         )
-        menu.add_command(
-            label="Whitelist this item",
-            command=lambda: self._edit_item_membership(item_id, "whitelist"),
-        )
-        menu.add_command(
-            label="Clear blacklist / whitelist status",
-            command=lambda: self._edit_item_membership(item_id, None),
-        )
-        menu.add_separator()
-        menu.add_command(
-            label="Set exact price…",
-            command=lambda: self._edit_item_price(item_id, row),
-        )
-        menu.add_command(
-            label="Set exact tags…",
+        shipped_menu.add_command(
+            label="Set Shipped Exact Tags…",
             command=lambda: self._edit_item_tags(item_id, row),
         )
-        menu.add_command(
-            label="Set stock range…",
-            command=lambda: self._edit_item_stock(item_id, row),
-        )
-        menu.add_command(
-            label="Remove item override",
-            command=lambda: self._remove_item_override(item_id),
-        )
-        menu.add_command(
-            label="Clear all MarketSense rules for item",
+        shipped_menu.add_command(
+            label="Clear All Shipped Rules for Item",
             command=lambda: self._clear_item_rules(item_id),
         )
-        menu.add_separator()
-        menu.add_command(
-            label=f"Edit: {RUNTIME_RULES_PATH.name}",
+        shipped_menu.add_separator()
+        shipped_menu.add_command(
+            label=f"Show path: {RUNTIME_RULES_PATH.name}",
             command=lambda: self._show_rule_file_location(),
+        )
+        menu.add_cascade(
+            label="Shipped Mod Defaults (Developer)",
+            menu=shipped_menu,
         )
         menu.tk_popup(event.x_root, event.y_root)
         menu.grab_release()
         return "break"
+
+    def _apply_policy_ctx_change(self, item_id: str, action: str) -> None:
+        self._sync_runtime_rules(getattr(self, "runtime_rules", None))
+        if hasattr(self, "_refresh_policy_studio_ui"):
+            self._refresh_policy_studio_ui()
+        if hasattr(self, "apply_policy_reprice") and getattr(self, "master_rows", None):
+            self.apply_policy_reprice()
+        self.status_var.set(
+            f"{action} updated in Active Policy for {item_id} (shipped mod files untouched)."
+        )
+
+    def _policy_ctx_membership(self, item_id: str, membership: str | None) -> None:
+        rules = self.active_policy.setdefault(
+            "rules",
+            {"blacklist": [], "blacklistPatterns": [], "whitelist": [], "whitelistPatterns": []},
+        )
+        bl = [x for x in (rules.get("blacklist") or []) if x != item_id]
+        wl = [x for x in (rules.get("whitelist") or []) if x != item_id]
+        if membership == "blacklist":
+            bl.append(item_id)
+        elif membership == "whitelist":
+            wl.append(item_id)
+        rules["blacklist"] = bl
+        rules["whitelist"] = wl
+        label = {
+            "blacklist": "Blacklist",
+            "whitelist": "Whitelist",
+            None: "Blacklist/Whitelist cleared",
+        }[membership]
+        self._apply_policy_ctx_change(item_id, label)
+
+    def _policy_ctx_price(self, item_id: str, row: dict[str, Any]) -> None:
+        existing = (self.active_policy.get("items") or {}).get(item_id) or {}
+        current = existing.get("price", row.get("price"))
+        try:
+            current_value = int(float(current)) if current not in (None, "") else 0
+        except (TypeError, ValueError):
+            current_value = 0
+        value = self.simpledialog.askinteger(
+            "Active Policy — Exact Price",
+            f"Exact price override for {item_id} in Active Policy:",
+            initialvalue=max(1, current_value),
+            minvalue=1,
+            parent=self.root,
+        )
+        if value is None:
+            return
+        entry = dict(existing)
+        entry["price"] = value
+        self.active_policy.setdefault("items", {})[item_id] = entry
+        self._apply_policy_ctx_change(item_id, f"Exact price (${value})")
+
+    def _policy_ctx_stock(self, item_id: str, row: dict[str, Any]) -> None:
+        existing = (self.active_policy.get("items") or {}).get(item_id) or {}
+        row_stock = row.get("stock") if isinstance(row.get("stock"), dict) else {}
+        current_min = int(existing.get("stockMin", row_stock.get("min", 0)) or 0)
+        current_max = int(existing.get("stockMax", row_stock.get("max", 1)) or 1)
+        minimum = self.simpledialog.askinteger(
+            "Active Policy — Stock Minimum",
+            f"Minimum stock for {item_id} in Active Policy:",
+            initialvalue=max(0, current_min),
+            minvalue=0,
+            parent=self.root,
+        )
+        if minimum is None:
+            return
+        maximum = self.simpledialog.askinteger(
+            "Active Policy — Stock Maximum",
+            f"Maximum stock for {item_id} in Active Policy:",
+            initialvalue=max(minimum, current_max),
+            minvalue=minimum,
+            parent=self.root,
+        )
+        if maximum is None:
+            return
+        entry = dict(existing)
+        entry["stockMin"] = minimum
+        entry["stockMax"] = maximum
+        self.active_policy.setdefault("items", {})[item_id] = entry
+        self._apply_policy_ctx_change(item_id, f"Stock range ({minimum}–{maximum})")
+
+    def _policy_ctx_clear_override(self, item_id: str) -> None:
+        items = self.active_policy.get("items") or {}
+        if item_id not in items:
+            self.status_var.set(f"No Active Policy override exists for {item_id}.")
+            return
+        del items[item_id]
+        self._apply_policy_ctx_change(item_id, "Item override removed")
+
+    def _promote_policy_item_to_shipped(self, item_id: str) -> None:
+        policy_item = (self.active_policy.get("items") or {}).get(item_id)
+        p_rules = self.active_policy.get("rules") or {}
+        in_bl = item_id in (p_rules.get("blacklist") or [])
+        in_wl = item_id in (p_rules.get("whitelist") or [])
+        if not policy_item and not in_bl and not in_wl:
+            self.messagebox.showinfo(
+                "Promote to Shipped Defaults",
+                f"No Active Policy rules exist for {item_id} to promote.",
+            )
+            return
+        if not self.messagebox.askyesno(
+            "Promote to Shipped Defaults",
+            f"Write Active Policy rules for {item_id} into tracked mod file "
+            f"{RUNTIME_RULES_PATH.name}?",
+        ):
+            return
+        rules = self._load_rules_for_edit()
+        if rules is None:
+            return
+        if in_bl:
+            set_membership_rule(rules, item_id, "blacklist")
+        elif in_wl:
+            set_membership_rule(rules, item_id, "whitelist")
+        if isinstance(policy_item, dict):
+            kwargs: dict[str, Any] = {}
+            if policy_item.get("price") is not None:
+                kwargs["price"] = policy_item["price"]
+            if policy_item.get("stockMin") is not None or policy_item.get("stockMax") is not None:
+                kwargs["stock"] = {
+                    "min": int(policy_item.get("stockMin", 0) or 0),
+                    "max": int(policy_item.get("stockMax", policy_item.get("stockMin", 1)) or 1),
+                }
+            if kwargs:
+                set_item_override(rules, item_id, **kwargs)
+        self._save_rules_after_edit(rules, item_id, "Promoted policy rules to shipped defaults")
 
     def _show_rule_file_location(self) -> None:
         self.status_var.set(f"MarketSense runtime rules: {RUNTIME_RULES_PATH}")

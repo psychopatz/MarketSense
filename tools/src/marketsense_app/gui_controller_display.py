@@ -141,11 +141,16 @@ class DisplayControllerMixin:
         if self.category_tree is None:
             return
         for category, data in self.summary["categories"].items():
+            base_med = data.get("baseline_median", data["median"])
+            delta_pct = float(data.get("median_delta_percent", 0.0) or 0.0)
+            delta_str = f"{delta_pct:+.1f}%" if abs(delta_pct) >= 0.05 else "—"
             self.category_tree.insert("", "end", values=(
                 category,
                 data["count"],
                 f"{data['min']:g}",
+                f"{base_med:g}",
                 f"{data['median']:g}",
+                delta_str,
                 f"{data['max']:g}",
                 data["unique"],
             ))

@@ -119,14 +119,14 @@ class ItemTreeMixin:
         self.ttk.Scale(
             sim, from_=5, to=100, orient="horizontal", length=110,
             variable=self.sim_cond_var,
-            command=lambda _v: self._refresh_instance_sim(),
+            command=lambda _v: self._schedule_instance_sim(),
         ).pack(side="left", padx=(4, 2))
         self.ttk.Label(sim, textvariable=self.sim_cond_var, width=4).pack(side="left")
         self.ttk.Label(sim, text="Uses %").pack(side="left", padx=(10, 0))
         self.ttk.Scale(
             sim, from_=5, to=100, orient="horizontal", length=110,
             variable=self.sim_uses_var,
-            command=lambda _v: self._refresh_instance_sim(),
+            command=lambda _v: self._schedule_instance_sim(),
         ).pack(side="left", padx=(4, 2))
         self.ttk.Label(sim, textvariable=self.sim_uses_var, width=4).pack(side="left")
         self.ttk.Label(sim, text="Food").pack(side="left", padx=(10, 4))
@@ -136,7 +136,7 @@ class ItemTreeMixin:
             state="readonly", width=9,
         )
         sim_food_combo.pack(side="left")
-        sim_food_combo.bind("<<ComboboxSelected>>", lambda _e: self._refresh_instance_sim())
+        sim_food_combo.bind("<<ComboboxSelected>>", lambda _e: self._schedule_instance_sim())
         self.ttk.Button(
             sim, text="Edit in Policy Studio", command=self._send_selected_item_to_policy_studio
         ).pack(side="right", padx=(8, 0))
@@ -437,7 +437,17 @@ class ItemTreeMixin:
             row.get("description", ""),
         )
 
+    def _schedule_instance_sim(self) -> None:
+        prev = getattr(self, "_sim_after_id", None)
+        if prev is not None:
+            try:
+                self.root.after_cancel(prev)
+            except (RuntimeError, self.tk.TclError):
+                pass
+        self._sim_after_id = self.root.after(35, self._refresh_instance_sim)
+
     def _refresh_instance_sim(self) -> None:
+        self._sim_after_id = None
         if not hasattr(self, "sim_result_var"):
             return
         selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()

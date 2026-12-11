@@ -143,12 +143,30 @@ def _valid_rows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _category_summary(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    import statistics as _stats
+
     categories: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in _valid_rows(rows):
         categories[str(row.get("category") or "Unknown")].append(row)
     output: dict[str, dict[str, Any]] = {}
     for category, category_rows in sorted(categories.items()):
         stats = price_stats(category_rows)
+        base_prices = [
+            float(row.get("baselinePrice"))
+            for row in category_rows
+            if isinstance(row.get("baselinePrice"), (int, float))
+        ]
+        if base_prices:
+            base_med = float(_stats.median(base_prices))
+            cur_med = float(stats.get("median") or 0.0)
+            stats["baseline_median"] = round(base_med, 1)
+            stats["median_delta_percent"] = (
+                round(((cur_med - base_med) / base_med) * 100.0, 1)
+                if base_med > 0 else 0.0
+            )
+        else:
+            stats["baseline_median"] = stats.get("median", 0)
+            stats["median_delta_percent"] = 0.0
         stats["primaries"] = Counter(
             str(row.get("primary") or "Unknown")
             for row in category_rows
