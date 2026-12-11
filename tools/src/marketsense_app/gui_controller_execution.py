@@ -8,9 +8,10 @@ import traceback
 from typing import Any
 
 from .bridge import find_lua
-from .config import DEFAULT_RUNTIME_ITEMS_DIR
+from .config import DEFAULT_GAME_VERSION, DEFAULT_RUNTIME_ITEMS_DIR
 from .evaluation import ScanOptions, evaluate, load_cached_result
 from .policy_bridge import load_pz_catalog_as_rows, reprice_rows
+from .save_discovery import SaveRecord, diagnose_save, discover_saves, resolve_save
 from .testing import self_test as run_self_test
 
 class ExecutionControllerMixin:
@@ -29,6 +30,82 @@ class ExecutionControllerMixin:
     def load_pz_catalog(self) -> None:
         self._start("load-pz-catalog", None)
 
+    def prompt_load_save(self) -> None:
+        if self.busy:
+            return
+        game_ver = (
+            self.version_var.get().strip()
+            if hasattr(self, "version_var")
+            else DEFAULT_GAME_VERSION
+        ) or DEFAULT_GAME_VERSION
+        saves = discover_saves(game_version=game_ver)
+        if not saves:
+            folder = self.filedialog.askdirectory(
+                title="Select a Project Zomboid Save Folder"
+            )
+            if folder:
+                try:
+                    rec = resolve_save(folder, game_version=game_ver)
+                except (OSError, ValueError) as err:
+                    self.messagebox.showerror("Load Save", str(err))
+                    return
+                self._pending_save_record = rec
+                self._start("load-save", None)
+            return
+
+        dialog = self.tk.Toplevel(self.root)
+        dialog.title("Load Project Zomboid Save for Economy Diagnosis")
+        dialog.geometry("760x420")
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        self.ttk.Label(
+            dialog,
+            text=(
+                "Select a save or MP server config to inspect read-only "
+                "(loads map_sand.bin / _SandboxVars.lua + mods.txt + world Policy shard):"
+            ),
+        ).pack(anchor="w", padx=10, pady=(10, 6))
+
+        listbox = self.tk.Listbox(dialog, height=16)
+        listbox.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        for rec in saves:
+            listbox.insert("end", rec.label)
+        if saves:
+            listbox.selection_set(0)
+
+        chosen: list[SaveRecord | None] = [None]
+
+        def accept_selected(_event: Any = None) -> None:
+            sel = listbox.curselection()
+            if sel:
+                chosen[0] = saves[sel[0]]
+                dialog.destroy()
+
+        def browse_folder() -> None:
+            folder = self.filedialog.askdirectory(
+                title="Select a Project Zomboid Save Folder",
+                parent=dialog,
+            )
+            if folder:
+                try:
+                    chosen[0] = resolve_save(folder, game_version=game_ver)
+                    dialog.destroy()
+                except (OSError, ValueError) as err:
+                    self.messagebox.showerror("Load Save", str(err), parent=dialog)
+
+        listbox.bind("<Double-Button-1>", accept_selected)
+        btn_row = self.ttk.Frame(dialog)
+        btn_row.pack(fill="x", padx=10, pady=(0, 10))
+        self.ttk.Button(btn_row, text="Browse Folder…", command=browse_folder).pack(side="left")
+        self.ttk.Button(btn_row, text="Cancel", command=dialog.destroy).pack(side="right")
+        self.ttk.Button(btn_row, text="Load Selected Save", command=accept_selected).pack(side="right", padx=(0, 6))
+
+        self.root.wait_window(dialog)
+        if chosen[0] is not None:
+            self._pending_save_record = chosen[0]
+            self._start("load-save", None)
+
     def apply_policy_reprice(self) -> None:
         if not self.master_rows:
             self.load_pz_catalog()
@@ -42,6 +119,8 @@ class ExecutionControllerMixin:
         buttons = [self.scan_button, self.test_button, self.clear_button]
         if hasattr(self, "pz_catalog_button"):
             buttons.append(self.pz_catalog_button)
+        if hasattr(self, "load_save_button"):
+            buttons.append(self.load_save_button)
         return tuple(buttons)
 
     def _start(self, operation: str, options: ScanOptions | None) -> None:
@@ -59,6 +138,7 @@ class ExecutionControllerMixin:
         status_map = {
             "load-cache": "Loading exact cached result…",
             "load-pz-catalog": "Loading PZ PZS1 catalog.b.bin and applying active Policy…",
+            "load-save": "Loading PZ Save context (map_sand.bin + world Policy + catalog)…",
             "reprice-policy": "Re-pricing loaded catalog with active MarketSense Policy…",
         }
         self.status_var.set(
@@ -108,6 +188,31 @@ class ExecutionControllerMixin:
                 self.root.after(
                     0,
                     lambda: self._show_policy_results(summary, rows, reprice_res),
+                )
+            elif operation == "load-save":
+                rec = getattr(self, "_pending_save_record", None)
+                if rec is None:
+                    raise RuntimeError("No save record selected.")
+                rt_dir_text = (
+                    self.runtime_items_dir_var.get().strip()
+                    if hasattr(self, "runtime_items_dir_var")
+                    else str(DEFAULT_RUNTIME_ITEMS_DIR)
+                )
+                self._worker_progress(f"save: diagnosing {rec.save_id}")
+                diag = diagnose_save(rec, runtime_dir=rt_dir_text)
+                save_policy = rec.effective_policy()
+                save_sandbox = rec.effective_sandbox()
+                self._worker_progress(f"save: loading PZS1 catalog from {rt_dir_text}")
+                summary, rows, reprice_res = load_pz_catalog_as_rows(
+                    lua,
+                    rt_dir_text,
+                    policy=save_policy,
+                    sandbox_options=save_sandbox,
+                )
+                summary["saveDiagnosis"] = diag
+                self.root.after(
+                    0,
+                    lambda: self._show_save_results(rec, diag, save_sandbox, summary, rows, reprice_res),
                 )
             elif operation == "reprice-policy":
                 self._worker_progress(
@@ -193,6 +298,33 @@ class ExecutionControllerMixin:
         self._show_results(summary, rows)
         if hasattr(self, "_refresh_policy_studio_ui"):
             self._refresh_policy_studio_ui()
+
+    def _show_save_results(
+        self,
+        record: SaveRecord,
+        diagnosis: dict[str, Any],
+        save_sandbox: dict[str, Any],
+        summary: dict[str, Any],
+        rows: list[dict[str, Any]],
+        reprice_res: dict[str, Any],
+    ) -> None:
+        self.loaded_save_record = record
+        self.loaded_save_diagnosis = diagnosis
+        self.sandbox_overrides = dict(save_sandbox)
+        if hasattr(self, "loaded_save_var"):
+            uuid_short = (record.world_uuid[:14] + "…") if record.world_uuid else "no-uuid"
+            warn_cnt = len(diagnosis.get("warnings") or [])
+            self.loaded_save_var.set(
+                f"Save: {record.save_id} ({uuid_short}, {warn_cnt} warning(s))"
+            )
+        self._show_policy_results(summary, rows, reprice_res)
+        if hasattr(self, "_show_save_diagnosis"):
+            self._show_save_diagnosis(switch_tab=False)
+        self.status_var.set(
+            f"Loaded save '{record.save_id}' read-only "
+            f"({len(record.mods)} mods, {len(record.sandbox_legacy)} legacy opts, "
+            f"policy={'yes' if record.policy else 'default'})."
+        )
 
     def _show_self_test(self, passed: bool, checks: list[dict[str, Any]]) -> None:
         self._finish()

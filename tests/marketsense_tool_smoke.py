@@ -860,6 +860,80 @@ Base.Shell|12|2|10
         assert audit_report["failedInvariants"] == 0
         assert "MarketSense Economy Audit" in format_economy_audit(audit_report)
 
+        # 8. Save-Aware Discovery, Binary map_sand.bin Decoder, WorldAnchor UUID & Safe PZS1 Policy Patching
+        import struct as _struct
+        from marketsense_app.policy_bridge import write_world_policy_shard
+        from marketsense_app.save_discovery import (
+            diagnose_save,
+            discover_saves,
+            extract_world_uuid_from_global_mod_data,
+            format_save_diagnosis,
+            parse_map_sand_bin,
+            resolve_save,
+        )
+
+        def _write_sand_bin(target: Path, entries: list[tuple[str, str]], preset: str) -> None:
+            buf = bytearray(b"SAND")
+            buf.extend(_struct.pack(">iii", 253, 6, len(entries)))
+            for name, value in entries:
+                nb = name.encode("utf-8")
+                vb = value.encode("utf-8")
+                buf.extend(_struct.pack(">H", len(nb)) + nb)
+                buf.extend(_struct.pack(">H", len(vb)) + vb)
+            pb = preset.encode("utf-8")
+            buf.extend(_struct.pack(">H", len(pb)) + pb)
+            target.write_bytes(bytes(buf))
+
+        saves_root = ms_dir / "Saves"
+        worlds_root = ms_dir / "worlds"
+        save_a_dir = saves_root / "Sandbox" / "TestSaveA"
+        save_a_dir.mkdir(parents=True, exist_ok=True)
+        uuid_a = "w-11223344-55667788-99aabbcc"
+        _write_sand_bin(
+            save_a_dir / "map_sand.bin",
+            [
+                ("Zombies", "4"),
+                ("MarketSense.EconomyPreset", "3"),
+                ("MarketSense.GlobalPricePercent", "175"),
+                ("MarketSense.CategoryFoodPricePercent", "120"),
+            ],
+            "HarshSavePreset",
+        )
+        (save_a_dir / "mods.txt").write_text(
+            "VERSION = 1,\nmods {\n    mod = PsychopatzCore,\n    mod = MarketSense,\n}\n",
+            encoding="utf-8",
+        )
+        (save_a_dir / "global_mod_data.bin").write_bytes(
+            b"\x00\x01PsychopatzCore.WorldAnchor\x00worldUuid\x00" + uuid_a.encode("ascii") + b"\x00"
+        )
+
+        parsed_opts, parsed_preset, sand_warns = parse_map_sand_bin(save_a_dir / "map_sand.bin")
+        assert not sand_warns and parsed_preset == "HarshSavePreset"
+        assert parsed_opts["EconomyPreset"] == 3 and parsed_opts["GlobalPricePercent"] == 175
+        assert extract_world_uuid_from_global_mod_data(save_a_dir / "global_mod_data.bin") == uuid_a
+
+        # Write a PZS1 v2 world policy shard (gen 1 -> policy.b.bin) and verify backup on gen 2 -> gen 3
+        w1 = write_world_policy_shard(lua_bin, uuid_a, decoded, worlds_root=worlds_root, backup=True)
+        assert w1["generation"] == 1 and w1["slotName"] == "policy.b.bin" and w1["backupPath"] is None
+        w2 = write_world_policy_shard(lua_bin, uuid_a, decoded, worlds_root=worlds_root, backup=True)
+        assert w2["generation"] == 2 and w2["slotName"] == "policy.a.bin"
+        w3 = write_world_policy_shard(lua_bin, uuid_a, decoded, worlds_root=worlds_root, backup=True)
+        assert w3["generation"] == 3 and w3["slotName"] == "policy.b.bin"
+        assert w3["backupPath"] is not None and Path(w3["backupPath"]).is_file()
+
+        found_saves = discover_saves(
+            saves_dir=saves_root, server_dir=ms_dir / "Server", worlds_root=worlds_root
+        )
+        assert len(found_saves) == 1
+        rec_a = resolve_save("TestSaveA", saves_dir=saves_root, server_dir=ms_dir / "Server", worlds_root=worlds_root)
+        assert rec_a.world_uuid == uuid_a
+        assert rec_a.sandbox_active == {"EconomyPreset": 3}
+        assert "GlobalPricePercent" in rec_a.sandbox_legacy
+        assert rec_a.policy is not None and rec_a.policy["items"]["Base.Apple"]["price"] == 500
+        diag_a = diagnose_save(rec_a, runtime_dir=ms_dir)
+        assert "Save Diagnosis: Sandbox/TestSaveA" in format_save_diagnosis(diag_a)
+        assert any("legacy/retired" in w for w in diag_a["warnings"])
+
         assert delete_preset(slug, base_dir=ms_dir) is True
         assert list_presets(base_dir=ms_dir) == []
 

@@ -446,11 +446,11 @@ def print_diagnostic_sections(
     else:
         mod_versions = {mod["id"]: mod["script_version"] for mod in summary["mods"]}
         ranked_mods = sorted(mod_counts.items(), key=lambda entry: (-entry[1], entry[0]))
-        for mod_id, count in ranked_mods[:top]:
+        for mod_id, count in ranked_mods[:chunk_size]:
             print(f"  {mod_id:<32} {mod_versions.get(mod_id, '-'):<14} {count:>6} items")
-        if len(ranked_mods) > top:
+        if len(ranked_mods) > chunk_size:
             print(
-                f"  ... {len(ranked_mods) - top} more; use --format json for the complete mod inventory"
+                f"  ... {len(ranked_mods) - chunk_size} more; use --format json for the complete mod inventory"
             )
     print()
 

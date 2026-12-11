@@ -26,6 +26,7 @@ from .policy_bridge import (
     load_preset,
     save_preset,
     stage_pending_policy,
+    write_world_policy_shard,
 )
 from .sandbox import sandbox_definition_audit
 
@@ -85,6 +86,7 @@ class SandboxMixin:
         self.ttk.Button(bar, text="Copy MS1", command=self._policy_copy_share_code).pack(side="left", padx=(8, 2))
         self.ttk.Button(bar, text="Import MS1…", command=self._policy_import_share_code).pack(side="left", padx=2)
         self.ttk.Button(bar, text="Reset Defaults", command=self._policy_reset_defaults).pack(side="left", padx=(8, 2))
+        self.ttk.Button(bar, text="Write to Save…", command=self._policy_write_to_save).pack(side="right", padx=(4, 0))
         self.ttk.Button(bar, text="Stage to PZ", command=self._policy_stage_to_pz).pack(side="right", padx=(4, 0))
         self.ttk.Button(
             bar, text="Apply Policy (Fast Reprice)", command=self.apply_policy_reprice
@@ -617,6 +619,43 @@ class SandboxMixin:
             self.status_var.set(f"Staged active policy to {path} — will activate on next new PZ world!")
         except Exception as error:
             self.messagebox.showerror("Stage Policy to PZ", str(error))
+
+    def _policy_write_to_save(self) -> None:
+        rec = getattr(self, "loaded_save_record", None)
+        if rec is None or not getattr(rec, "world_uuid", None):
+            self.messagebox.showinfo(
+                "Write Policy to Save",
+                "Load a save with a PsychopatzCore World UUID first via 'Load Save…' in the top toolbar.\n\n"
+                "(Saves without a World UUID have not been mounted with PsychopatzCore yet.)",
+            )
+            return
+        policy_name = (self.active_policy.get("meta") or {}).get("name") or "Custom Policy"
+        confirmed = self.messagebox.askyesno(
+            "Write MarketSense Policy to Save",
+            f"Write Active Policy '{policy_name}' directly into:\n\n"
+            f"  Save: {rec.save_id}\n"
+            f"  World UUID: {rec.world_uuid}\n"
+            f"  Target: worlds/{rec.world_uuid}/marketsense/policy.{{a,b}}.bin\n\n"
+            "• Native PZ files (map_sand.bin, global_mod_data.bin) are NEVER touched.\n"
+            "• Any existing shard slot is backed up to .bak before writing.\n\n"
+            "Proceed?",
+        )
+        if not confirmed:
+            return
+        try:
+            lua = find_lua(getattr(self.args, "lua", None))
+            res = write_world_policy_shard(lua, rec.world_uuid, self.active_policy, backup=True)
+            self.active_policy = res["policy"]
+            rec.policy = res["policy"]
+            rec.policy_meta = {"present": True, "path": res["path"], "generation": res["generation"]}
+            self._refresh_policy_studio_ui()
+            bak_note = f" (backup: {res['backupPath']})" if res.get("backupPath") else ""
+            self.status_var.set(
+                f"Wrote PZS1 world policy gen {res['generation']} ({res['bytes']} B) "
+                f"to {res['slotName']} for {rec.save_id}{bak_note}."
+            )
+        except Exception as error:
+            self.messagebox.showerror("Write Policy to Save", str(error))
 
     def _policy_reset_defaults(self) -> None:
         self.active_policy = empty_policy()

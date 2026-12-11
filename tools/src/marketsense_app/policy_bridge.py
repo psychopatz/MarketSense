@@ -349,6 +349,94 @@ def list_world_policies(worlds_root: Path | None = None) -> list[dict[str, Any]]
     return found
 
 
+def write_world_policy_shard(
+    lua: str,
+    world_uuid: str,
+    policy: dict[str, Any],
+    *,
+    worlds_root: Path | None = None,
+    backup: bool = True,
+) -> dict[str, Any]:
+    """Write a valid PZS1 v2 A/B world policy shard via real Lua BinaryCodec.
+
+    Creates a `.bak` backup of the overwritten slot when `backup=True`, writes
+    atomically, and registers the shard in `worlds/index.json` if present.
+    Never modifies PZ native save files (`map_sand.bin`, `global_mod_data.bin`).
+    """
+    import shutil
+
+    uuid = str(world_uuid or "").strip()
+    if not uuid:
+        raise ValueError("world_uuid is required to write a world policy shard")
+    w_root = (worlds_root or PZ_WORLDS_ROOT).expanduser().resolve()
+    world_dir = w_root / uuid
+    ms_dir = world_dir / "marketsense"
+    ms_dir.mkdir(parents=True, exist_ok=True)
+
+    _existing_policy, existing_meta = decode_pzs1_world_policy(ms_dir)
+    current_gen = int(existing_meta.get("generation") or 0) if existing_meta.get("present") else 0
+    next_gen = current_gen + 1
+
+    res = _run_policy_lua(
+        lua,
+        {
+            "mode": "encode_world_policy",
+            "policy": policy or empty_policy(),
+            "generation": next_gen,
+        },
+    )
+    if not res.get("ok") or not res.get("hex"):
+        raise RuntimeError(f"Failed to encode PZS1 world policy shard: {res.get('error')}")
+
+    raw_bytes = bytes.fromhex(str(res["hex"]))
+    slot_name = str(res.get("slotName") or ("policy.a.bin" if next_gen % 2 == 0 else "policy.b.bin"))
+    target = ms_dir / slot_name
+
+    backup_path = None
+    if backup and target.is_file():
+        backup_path = target.with_name(f"{target.name}.bak")
+        shutil.copy2(target, backup_path)
+
+    tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(raw_bytes)
+    tmp.replace(target)
+
+    # Verify round-trip decode immediately before returning success.
+    verified, verify_meta = decode_pzs1_world_policy(ms_dir)
+    if verified is None or int(verify_meta.get("generation") or 0) != next_gen:
+        raise RuntimeError("Post-write PZS1 verification failed for world policy shard")
+
+    # Register shard in worlds/index.json if the world entry exists.
+    idx_file = w_root / "index.json"
+    if idx_file.is_file():
+        try:
+            idx_data = json.loads(idx_file.read_text(encoding="utf-8"))
+            worlds_map = idx_data.get("worlds") if isinstance(idx_data, dict) else None
+            if isinstance(worlds_map, dict) and isinstance(worlds_map.get(uuid), dict):
+                entry = worlds_map[uuid]
+                shard_rel = f"worlds/{uuid}/marketsense/policy"
+                shards = list(entry.get("shards") or [])
+                if shard_rel not in shards:
+                    shards.append(shard_rel)
+                    shards.sort()
+                    entry["shards"] = shards
+                    entry["shardCount"] = len(shards)
+                    _atomic_write_json(idx_file, idx_data)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    return {
+        "worldUuid": uuid,
+        "path": str(target),
+        "slotName": slot_name,
+        "generation": next_gen,
+        "bytes": len(raw_bytes),
+        "backupPath": str(backup_path) if backup_path else None,
+        "fingerprint": str(res.get("fingerprint") or ""),
+        "policy": res.get("policy") or verified,
+    }
+
+
 # ============================================================================
 # 2. Real-Lua Schema Codec, Instant Catalog Re-Pricing & Instance Simulator
 # ============================================================================

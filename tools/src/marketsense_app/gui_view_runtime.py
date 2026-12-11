@@ -206,3 +206,6 @@ def initialize_runtime(
     view.policy_diff_rows: list[dict[str, Any]] = []
     view.policy_share_code: str = ""
     view.policy_fingerprint: str = ""
+    view.loaded_save_record: Any = None
+    view.loaded_save_diagnosis: dict[str, Any] | None = None
+    view.loaded_save_var = view.tk.StringVar(value="Save context: None (global catalog)")

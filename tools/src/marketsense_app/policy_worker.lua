@@ -26,6 +26,7 @@ end
 local Json = require "PsychopatzCore/Serialization/PsychopatzJson"
 local Backend = require "PsychopatzCore/Storage/PsychopatzStorageBackend"
 local MemoryBackend = require "PsychopatzCore/Storage/PsychopatzStorageMemoryBackend"
+local BinaryCodec = require "PsychopatzCore/Storage/PsychopatzBinaryCodec"
 local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"
 
 local mem = MemoryBackend.new()
@@ -313,6 +314,46 @@ local function handleRequest(request)
         response.conditionImpactPercent = MarketSense.ItemRuntimeConfig
             and MarketSense.ItemRuntimeConfig.pricing
             and MarketSense.ItemRuntimeConfig.pricing.usedConditionImpactPercent or 100
+        return response
+    end
+
+    if mode == "encode_world_policy" then
+        local clean, warnings = PolicySchema.Sanitize(request.policy or {})
+        local nextGen = math.max(1, math.floor(tonumber(request.generation) or 1))
+        local slotName = (nextGen % 2 == 0) and "policy.a.bin" or "policy.b.bin"
+        local encodedJson = Json.Encode(clean, PolicySchema.JSON_LIMITS) or "{}"
+        local writer = BinaryCodec.newShardWriter({
+            schemaVersion = PolicySchema.SCHEMA_VERSION,
+            generation = nextGen,
+            usesCatalog = false,
+        })
+        local sec = writer:beginSection(1, 0)
+        sec:writeU16(PolicySchema.SCHEMA_VERSION)
+        sec:writeString(encodedJson)
+        local prep = writer:finalize()
+        local tmpRel = "__tmp_world_policy.bin"
+        local stream, sErr = Backend.openDataOutput(tmpRel)
+        if not stream then
+            response.ok = false
+            response.error = tostring(sErr or "open_output_failed")
+            return response
+        end
+        local bytesW = writer:writePrepared(stream, prep)
+        stream:close()
+        local rawBytes = mem.files[tmpRel] or ""
+        mem.files[tmpRel] = nil
+        local hexParts = {}
+        for i = 1, #rawBytes do
+            hexParts[i] = string.format("%02x", string.byte(rawBytes, i))
+        end
+        response.ok = true
+        response.hex = table.concat(hexParts)
+        response.bytesWritten = bytesW
+        response.generation = nextGen
+        response.slotName = slotName
+        response.policy = clean
+        response.fingerprint = PolicySchema.Fingerprint(clean)
+        response.warnings = warnings or {}
         return response
     end
 

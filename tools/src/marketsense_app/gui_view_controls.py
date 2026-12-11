@@ -103,6 +103,9 @@ def build_scan_controls(view: Any, root: Any) -> None:
         "<<ComboboxSelected>>",
         lambda _event: view._apply_view_filters(),
     )
+    view.ttk.Label(
+        controls, textvariable=view.loaded_save_var
+    ).grid(row=4, column=3, columnspan=3, sticky="w", pady=2)
 
     buttons = view.ttk.Frame(controls)
     buttons.grid(row=5, column=0, columnspan=6, sticky="w", pady=(8, 0))
@@ -114,6 +117,10 @@ def build_scan_controls(view: Any, root: Any) -> None:
         buttons, text="Load PZ catalog.b.bin", command=view.load_pz_catalog
     )
     view.pz_catalog_button.pack(side="left", padx=(6, 0))
+    view.load_save_button = view.ttk.Button(
+        buttons, text="Load Save…", command=view.prompt_load_save
+    )
+    view.load_save_button.pack(side="left", padx=(6, 0))
     view.test_button = view.ttk.Button(
         buttons, text="Run self-test", command=view.self_test
     )

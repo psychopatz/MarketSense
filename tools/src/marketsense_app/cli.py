@@ -29,6 +29,13 @@ from .policy_bridge import (
     reprice_rows,
     stage_pending_policy,
 )
+from .save_discovery import (
+    compare_saves,
+    diagnose_save,
+    discover_saves,
+    format_save_diagnosis,
+    resolve_save,
+)
 from .reporting import (
     write_csv,
     write_heuristic_gap_report,
@@ -243,6 +250,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Run declarative monotonicity, wear, B42 regression, and outlier anomaly checks over the evaluated catalog.",
     )
+    parser.add_argument(
+        "--list-saves",
+        action="store_true",
+        help="List all discovered PZ SP saves, MP servers, and PsychopatzCore world policy shards.",
+    )
+    parser.add_argument(
+        "--save",
+        default=None,
+        help="Load and diagnose a specific PZ save (folder path, Mode/SaveName, save name, or world UUID).",
+    )
+    parser.add_argument(
+        "--compare-saves",
+        nargs=2,
+        metavar=("SAVE_A", "SAVE_B"),
+        default=None,
+        help="Compare two saves' sandbox options, active mods, world policies, and resulting category prices.",
+    )
     return parser.parse_args(argv)
 
 
@@ -373,19 +397,87 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid policy input: {error}", file=sys.stderr)
         return 2
 
+    if args.list_saves:
+        saves = discover_saves(game_version=args.game_version)
+        if args.format == "json":
+            payload = [diagnose_save(rec) for rec in saves]
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            print(f"Discovered {len(saves)} Project Zomboid save(s) / server config(s):")
+            for rec in saves:
+                uuid_str = rec.world_uuid or "no-world-uuid"
+                pol_str = (
+                    (rec.policy.get("meta") or {}).get("name", "Custom")
+                    if isinstance(rec.policy, dict)
+                    else "none"
+                )
+                print(
+                    f"  {rec.save_id:<36} kind={rec.kind:<12} uuid={uuid_str:<29} "
+                    f"mods={len(rec.mods):<3} active_sb={len(rec.sandbox_active)} "
+                    f"legacy_sb={len(rec.sandbox_legacy):<3} policy={pol_str}"
+                )
+        return 0
+
+    if args.compare_saves:
+        try:
+            save_a = resolve_save(args.compare_saves[0], game_version=args.game_version)
+            save_b = resolve_save(args.compare_saves[1], game_version=args.game_version)
+            catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
+            comparison = compare_saves(lua, save_a, save_b, runtime_dir=catalog_dir)
+            if args.format == "json":
+                print(json.dumps(comparison, indent=2, sort_keys=True))
+            else:
+                print(format_save_diagnosis(comparison["saveA"]))
+                print()
+                print(format_save_diagnosis(comparison["saveB"]))
+                print()
+                if comparison["modsOnlyInA"] or comparison["modsOnlyInB"]:
+                    print(f"Mods only in A: {', '.join(comparison['modsOnlyInA']) or 'none'}")
+                    print(f"Mods only in B: {', '.join(comparison['modsOnlyInB']) or 'none'}")
+                print(f"Sandbox differences: {len(comparison['sandboxDiffs'])} key(s)")
+                for k, v in list(comparison["sandboxDiffs"].items())[:15]:
+                    print(f"  {k}: A={v['saveA']!r}  vs  B={v['saveB']!r}")
+                print()
+                _print_policy_comparison(comparison["priceComparison"])
+            return 0
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Save comparison failed: {error}", file=sys.stderr)
+            return 1
+
+    save_record = None
+    save_diagnosis = None
+    if args.save:
+        try:
+            save_record = resolve_save(args.save, game_version=args.game_version)
+            catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
+            save_diagnosis = diagnose_save(save_record, runtime_dir=catalog_dir)
+            if save_record.sandbox_active:
+                sandbox_options = dict(sandbox_options)
+                sandbox_options.update(save_record.sandbox_active)
+            if active_policy is None:
+                active_policy = save_record.effective_policy()
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Failed to load save {args.save!r}: {error}", file=sys.stderr)
+            return 2
+
     if args.stage_to_pz:
         if active_policy is None:
-            print("--stage-to-pz requires --preset or --share-code.", file=sys.stderr)
+            print("--stage-to-pz requires --preset, --share-code, or --save.", file=sys.stderr)
             return 2
         staged_path, clean = stage_pending_policy(lua, active_policy)
         print(
             f"Staged policy '{(clean.get('meta') or {}).get('name', 'Custom')}' to {staged_path}",
             file=sys.stderr,
         )
-        if not args.from_pz_catalog and not args.compare_policy and not args.workshop_root:
+        if not args.from_pz_catalog and not args.compare_policy and not args.workshop_root and not args.save:
             return 0
 
-    if args.from_pz_catalog is not None or args.compare_policy is not None or args.audit_economy:
+    if (
+        args.from_pz_catalog is not None
+        or args.compare_policy is not None
+        or args.audit_economy
+        or save_record is not None
+    ):
         try:
             catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
             summary, rows, _ = load_pz_catalog_as_rows(
@@ -395,6 +487,8 @@ def main(argv: list[str] | None = None) -> int:
                 sandbox_options=sandbox_options,
                 confidence_threshold=args.confidence_threshold,
             )
+            if save_diagnosis is not None:
+                summary["saveDiagnosis"] = save_diagnosis
             if args.compare_policy:
                 policy_a = _resolve_cli_policy(lua, args.compare_policy[0])
                 policy_b = _resolve_cli_policy(lua, args.compare_policy[1])
@@ -411,11 +505,26 @@ def main(argv: list[str] | None = None) -> int:
                     policy=active_policy,
                     sandbox_options=sandbox_options,
                 )
+                if save_diagnosis is not None:
+                    report["saveDiagnosis"] = save_diagnosis
                 if args.format == "json":
                     print(json.dumps(report, indent=2, sort_keys=True))
                 else:
+                    if save_diagnosis is not None:
+                        print(format_save_diagnosis(save_diagnosis))
+                        print()
                     print(format_economy_audit(report))
                 return 1 if report["status"] == "fail" else 0
+            if save_diagnosis is not None and args.format not in ("json", "jsonl") and not args.csv_out:
+                print(format_save_diagnosis(save_diagnosis))
+                print()
+                prices = summary.get("prices") or {}
+                print(
+                    f"Effective Catalog Summary: {len(rows):,} items | "
+                    f"min=${prices.get('min', 0):g} median=${prices.get('median', 0):g} "
+                    f"max=${prices.get('max', 0):g}"
+                )
+                return 0
         except (OSError, ValueError, RuntimeError) as error:
             print(f"MarketSense PZS1 catalog evaluation failed: {error}", file=sys.stderr)
             return 1

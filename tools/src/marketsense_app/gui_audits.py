@@ -60,6 +60,12 @@ class AuditMixin:
             toolbar, text="Audit Economy", command=self._run_economy_audit
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
+            toolbar, text="Save Diagnosis", command=self._show_save_diagnosis
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
+            toolbar, text="Compare Saves…", command=self._compare_two_saves
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
             toolbar, text="Save JSON…", command=self._save_runtime_comparison_json
         ).pack(side="left")
         self.runtime_verify_status_var = self.tk.StringVar(
@@ -218,6 +224,152 @@ class AuditMixin:
         self.runtime_verify_detail.configure(state="normal")
         self.runtime_verify_detail.delete("1.0", "end")
         self.runtime_verify_detail.insert("end", format_economy_audit(report))
+        self.runtime_verify_detail.configure(state="disabled")
+
+    def _show_save_diagnosis(self, switch_tab: bool = True) -> None:
+        diag = getattr(self, "loaded_save_diagnosis", None)
+        if not isinstance(diag, dict):
+            self.messagebox.showinfo(
+                "Save Diagnosis",
+                "Use 'Load Save…' in the top toolbar first to inspect a save.",
+            )
+            return
+        from .save_discovery import format_save_diagnosis
+
+        self.runtime_verification = diag
+        self.runtime_verify_tree.delete(*self.runtime_verify_tree.get_children())
+        self.runtime_verify_difference_by_iid.clear()
+
+        def add_row(status: str, item: str, fields: str, detail: str, payload: Any) -> None:
+            iid = self.runtime_verify_tree.insert(
+                "", "end", values=(status, item, fields, detail)
+            )
+            self.runtime_verify_difference_by_iid[iid] = payload
+
+        add_row(
+            "INFO",
+            diag.get("saveId", ""),
+            f"uuid={diag.get('worldUuid') or 'none'}",
+            f"mods={len(diag.get('mods') or [])} | preset={diag.get('worldPreset') or '—'}",
+            diag,
+        )
+        for k, v in sorted((diag.get("sandboxActive") or {}).items()):
+            add_row("ACTIVE", f"Sandbox.{k}", "active option", str(v), {"key": k, "value": v, "kind": "active"})
+        for k, v in sorted((diag.get("sandboxLegacy") or {}).items()):
+            add_row("LEGACY", f"Sandbox.{k}", "retired / ignored", str(v), {"key": k, "value": v, "kind": "legacy"})
+        for w in diag.get("warnings") or []:
+            add_row("WARN", "Diagnostic Warning", "save check", w, {"warning": w})
+
+        self.runtime_verify_status_var.set(
+            f"SAVE DIAGNOSIS: {diag.get('saveId')} | "
+            f"{len(diag.get('sandboxActive') or {})} active sandbox opt(s), "
+            f"{len(diag.get('sandboxLegacy') or {})} legacy opt(s), "
+            f"{len(diag.get('warnings') or [])} warning(s)."
+        )
+        self.runtime_verify_detail.configure(state="normal")
+        self.runtime_verify_detail.delete("1.0", "end")
+        self.runtime_verify_detail.insert("end", format_save_diagnosis(diag))
+        self.runtime_verify_detail.configure(state="disabled")
+        if switch_tab and hasattr(self, "notebook"):
+            # Verify tab is index 4
+            for tab_id in self.notebook.tabs():
+                if self.notebook.tab(tab_id, "text") == "Verify":
+                    self.notebook.select(tab_id)
+                    break
+
+    def _compare_two_saves(self) -> None:
+        from .bridge import find_lua
+        from .save_discovery import compare_saves, discover_saves, format_save_diagnosis
+
+        game_ver = (
+            self.version_var.get().strip()
+            if hasattr(self, "version_var")
+            else "42.23"
+        ) or "42.23"
+        saves = discover_saves(game_version=game_ver)
+        if len(saves) < 2:
+            self.messagebox.showinfo(
+                "Compare Saves",
+                f"Need at least 2 discovered saves to compare (found {len(saves)}).",
+            )
+            return
+
+        labels = [s.label for s in saves]
+        dialog = self.tk.Toplevel(self.root)
+        dialog.title("Compare Two Project Zomboid Saves")
+        dialog.geometry("680x190")
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        var_a = self.tk.StringVar(value=labels[0])
+        var_b = self.tk.StringVar(value=labels[1])
+        self.ttk.Label(dialog, text="Save A (Baseline):").grid(row=0, column=0, sticky="w", padx=10, pady=(12, 4))
+        self.ttk.Combobox(dialog, textvariable=var_a, values=tuple(labels), state="readonly", width=62).grid(row=0, column=1, padx=10, pady=(12, 4))
+        self.ttk.Label(dialog, text="Save B (Target):").grid(row=1, column=0, sticky="w", padx=10, pady=4)
+        self.ttk.Combobox(dialog, textvariable=var_b, values=tuple(labels), state="readonly", width=62).grid(row=1, column=1, padx=10, pady=4)
+
+        picked: list[tuple[int, int] | None] = [None]
+
+        def run_compare() -> None:
+            ia = labels.index(var_a.get())
+            ib = labels.index(var_b.get())
+            picked[0] = (ia, ib)
+            dialog.destroy()
+
+        row_btns = self.ttk.Frame(dialog)
+        row_btns.grid(row=2, column=0, columnspan=2, sticky="e", padx=10, pady=12)
+        self.ttk.Button(row_btns, text="Cancel", command=dialog.destroy).pack(side="right")
+        self.ttk.Button(row_btns, text="Compare", command=run_compare).pack(side="right", padx=(0, 6))
+        self.root.wait_window(dialog)
+        if picked[0] is None:
+            return
+
+        ia, ib = picked[0]
+        try:
+            lua = find_lua(getattr(self.args, "lua", None))
+            rt_dir = Path(self.runtime_items_dir_var.get().strip())
+            result = compare_saves(lua, saves[ia], saves[ib], runtime_dir=rt_dir)
+        except Exception as error:
+            self.messagebox.showerror("Compare Saves", str(error))
+            return
+
+        self.runtime_verification = result
+        self.runtime_verify_tree.delete(*self.runtime_verify_tree.get_children())
+        self.runtime_verify_difference_by_iid.clear()
+        for k, v in sorted((result.get("sandboxDiffs") or {}).items()):
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=("SANDBOX", k, f"A={v['saveA']!r}", f"B={v['saveB']!r}"),
+            )
+            self.runtime_verify_difference_by_iid[iid] = {"sandboxKey": k, **v}
+        for cat in (result.get("priceComparison") or {}).get("categories") or []:
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=(
+                    f"{cat['medianDeltaPercent']:+.1f}%",
+                    f"Category: {cat['category']}",
+                    f"Med A=${cat['medianA']:.1f} -> B=${cat['medianB']:.1f}",
+                    f"{cat['count']} items (min=${cat['minB']}, max=${cat['maxB']})",
+                ),
+            )
+            self.runtime_verify_difference_by_iid[iid] = cat
+
+        pc = result.get("priceComparison") or {}
+        self.runtime_verify_status_var.set(
+            f"SAVE DIFF: {saves[ia].save_id} vs {saves[ib].save_id} | "
+            f"{len(result.get('sandboxDiffs') or {})} sandbox diff(s) | "
+            f"{pc.get('changedItems', 0):,}/{pc.get('totalItems', 0):,} items price-shifted."
+        )
+        summary_text = (
+            format_save_diagnosis(result["saveA"])
+            + "\n\n"
+            + format_save_diagnosis(result["saveB"])
+            + f"\n\nMods only in A: {', '.join(result.get('modsOnlyInA') or []) or 'none'}"
+            + f"\nMods only in B: {', '.join(result.get('modsOnlyInB') or []) or 'none'}"
+        )
+        self.runtime_verify_detail.configure(state="normal")
+        self.runtime_verify_detail.delete("1.0", "end")
+        self.runtime_verify_detail.insert("end", summary_text)
         self.runtime_verify_detail.configure(state="disabled")
 
     def _show_runtime_difference(self) -> None:
