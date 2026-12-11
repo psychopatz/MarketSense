@@ -616,7 +616,7 @@ local function rowJson(row)
         "workshopId", "workshopVersion", "scriptPath", "description", "subcategory", "leaf",
         "primaryPrefix", "categoryPath", "detector", "resolver", "marketEligible", "availabilityStatus",
         "fluidType", "fluidTypeString", "fluidAmount", "fluidCapacity", "fluidPrimaryAmount",
-        "fluidFilledRatio", "isActualLiquid", "fluidIsMixture", "yieldResolver" }
+        "fluidFilledRatio", "isActualLiquid", "fluidIsMixture", "yieldResolver", "foodState" }
     for _, key in ipairs(ordered) do
         local value = row[key]
         fields[#fields + 1] = jsonString(key) .. ":" .. jsonField(value)
@@ -628,6 +628,7 @@ local function rowJson(row)
     fields[#fields + 1] = jsonString("metadata") .. ":" .. jsonValue(row.metadata)
     fields[#fields + 1] = jsonString("stock") .. ":" .. jsonValue(row.stock)
     fields[#fields + 1] = jsonString("baseStock") .. ":" .. jsonValue(row.baseStock)
+    fields[#fields + 1] = jsonString("vesselPricing") .. ":" .. jsonValue(row.vesselPricing)
     fields[#fields + 1] = jsonString("hierarchy") .. ":" .. jsonValue(row.hierarchy)
     fields[#fields + 1] = jsonString("detection") .. ":" .. jsonValue(row.detection)
     fields[#fields + 1] = jsonString("context") .. ":" .. jsonValue(row.context)
@@ -711,6 +712,8 @@ for _, spec in ipairs(specs) do
         row.availabilityStatus = row.availability and row.availability.status or "uncertain"
         row.stock = details.stock
         row.baseStock = baseStock
+        row.foodState = details.foodState
+        row.vesselPricing = details._cachedVesselPricing
         row.hierarchy = hierarchy
         row.subcategory, row.leaf = subcategory, leaf
         row.primaryPrefix = hierarchy.primaryPrefix

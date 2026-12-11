@@ -105,11 +105,15 @@ def build_scan_controls(view: Any, root: Any) -> None:
     )
 
     buttons = view.ttk.Frame(controls)
-    buttons.grid(row=5, column=0, columnspan=5, sticky="w", pady=(8, 0))
+    buttons.grid(row=5, column=0, columnspan=6, sticky="w", pady=(8, 0))
     view.scan_button = view.ttk.Button(
         buttons, text="Scan selected scope / cache", command=view.scan
     )
     view.scan_button.pack(side="left")
+    view.pz_catalog_button = view.ttk.Button(
+        buttons, text="Load PZ catalog.b.bin", command=view.load_pz_catalog
+    )
+    view.pz_catalog_button.pack(side="left", padx=(6, 0))
     view.test_button = view.ttk.Button(
         buttons, text="Run self-test", command=view.self_test
     )

@@ -7,6 +7,7 @@ from typing import Any
 _DESCRIPTOR_FIELDS = ("quality", "rarity", "theme", "origin")
 _ITEM_COLUMN_SPECS = (
     ("price", 80),
+    ("delta", 125),
     ("availability", 110),
     ("review", 90),
     ("rules", 180),

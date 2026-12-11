@@ -13,11 +13,21 @@ from .config import (
     DEFAULT_CACHE_DIR,
     DEFAULT_GAME_VERSION,
     DEFAULT_INSPECTOR_SETTINGS_PATH,
+    DEFAULT_RUNTIME_ITEMS_DIR,
     DEFAULT_SANDBOX_SETTINGS_PATH,
 )
 from .evaluation import ScanOptions, evaluate
 from .engine_runner import EngineOptions, run_engine
 from .item_scope import load_item_types, normalize_item_types
+from .policy_bridge import (
+    compare_policies,
+    decode_share_code,
+    empty_policy,
+    load_preset,
+    load_pz_catalog_as_rows,
+    reprice_rows,
+    stage_pending_policy,
+)
 from .reporting import (
     write_csv,
     write_heuristic_gap_report,
@@ -195,7 +205,81 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--settings-config", type=Path, default=DEFAULT_INSPECTOR_SETTINGS_PATH,
         help=f"GUI path/settings file (default: {DEFAULT_INSPECTOR_SETTINGS_PATH}).",
     )
+    parser.add_argument(
+        "--from-pz-catalog",
+        nargs="?",
+        const=str(DEFAULT_RUNTIME_ITEMS_DIR),
+        default=None,
+        help=(
+            "Load PZ's persisted PZS1 catalog.{a,b}.bin directly (<0.5s) instead of "
+            "scanning Workshop scripts. Optional directory path."
+        ),
+    )
+    parser.add_argument(
+        "--preset",
+        default=None,
+        help="Apply a MarketSense Economy Studio preset (name/slug in local/marketsense/presets or .json path).",
+    )
+    parser.add_argument(
+        "--share-code",
+        default=None,
+        help="Apply a MarketSense MS1:... share code directly.",
+    )
+    parser.add_argument(
+        "--compare-policy",
+        nargs=2,
+        metavar=("POLICY_A", "POLICY_B"),
+        default=None,
+        help="Compare two Economy Studio presets, JSON files, built-in preset names (standard/abundant/harsh), or MS1 share codes.",
+    )
+    parser.add_argument(
+        "--stage-to-pz",
+        action="store_true",
+        help="Validate and write the active --preset / --share-code policy to local/marketsense/pending_policy.json for the next PZ world.",
+    )
     return parser.parse_args(argv)
+
+
+def _resolve_cli_policy(lua: str, spec: str) -> dict:
+    token = str(spec or "").strip()
+    lower = token.casefold()
+    builtin_map = {"standard": 1, "default": 1, "abundant": 2, "harsh": 3, "custom": 4}
+    if lower in builtin_map:
+        p = empty_policy(token.capitalize())
+        p["global"]["economyPreset"] = builtin_map[lower]
+        return p
+    if token.startswith("MS1:"):
+        decoded, _warnings = decode_share_code(lua, token)
+        return decoded
+    return load_preset(token, lua=lua)
+
+
+def _print_policy_comparison(comparison: dict) -> None:
+    print(
+        f"Policy Comparison: {comparison['policyA']} ({comparison['fingerprintA']}) "
+        f"vs {comparison['policyB']} ({comparison['fingerprintB']})"
+    )
+    print(
+        f"Items: {comparison['totalItems']:,} total | {comparison['changedItems']:,} changed | "
+        f"Blocked: {comparison['blockedA']} -> {comparison['blockedB']}"
+    )
+    print(f"{'Category':<14} {'Count':>6} {'Med A':>8} {'Med B':>8} {'Delta%':>8} {'Min B':>7} {'Max B':>7}")
+    print("-" * 64)
+    for row in comparison.get("categories") or []:
+        print(
+            f"{row['category']:<14} {row['count']:>6} {row['medianA']:>8.1f} "
+            f"{row['medianB']:>8.1f} {row['medianDeltaPercent']:>+7.1f}% "
+            f"{row['minB']:>7} {row['maxB']:>7}"
+        )
+    movers = comparison.get("topMovers") or []
+    if movers:
+        print("\nTop movers:")
+        for m in movers[:15]:
+            tag = " [BLOCKED]" if m["blockedB"] else (" [UNBLOCKED]" if m["blockedA"] else "")
+            print(
+                f"  {m['fullType']:<34} ${m['priceA']:>5} -> ${m['priceB']:>5} "
+                f"({m['deltaPercent']:+.1f}%){tag}"
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -273,34 +357,94 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid sandbox settings: {error}", file=sys.stderr)
         return 2
 
-    roots = [root.expanduser().resolve() for root in (args.workshop_root or default_roots())]
-    roots = [root for root in roots if root.is_dir()]
-    if not roots:
-        print("No Workshop roots found. Use --workshop-root PATH.", file=sys.stderr)
-        return 2
+    active_policy = None
     try:
-        summary, rows = evaluate(
-            lua,
-            ScanOptions(
-                workshop_roots=tuple(roots),
-                filters=tuple(args.mod),
-                game_version=args.game_version,
-                game_root=args.game_root,
-                no_base_game=args.no_base_game,
-                max_items=args.max_items,
-                cache_dir=args.cache_dir,
-                use_cache=not args.no_cache,
-                refresh_cache=args.refresh_cache,
-                confidence_threshold=args.confidence_threshold,
-                sandbox_options=sandbox_options,
-                availability_filter=args.availability,
-                category_filter=args.category,
-                item_types=tuple(item_types),
-            ),
+        if args.share_code:
+            active_policy, _ = decode_share_code(lua, args.share_code)
+        elif args.preset:
+            active_policy = _resolve_cli_policy(lua, args.preset)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"Invalid policy input: {error}", file=sys.stderr)
+        return 2
+
+    if args.stage_to_pz:
+        if active_policy is None:
+            print("--stage-to-pz requires --preset or --share-code.", file=sys.stderr)
+            return 2
+        staged_path, clean = stage_pending_policy(lua, active_policy)
+        print(
+            f"Staged policy '{(clean.get('meta') or {}).get('name', 'Custom')}' to {staged_path}",
+            file=sys.stderr,
         )
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-        print(f"MarketSense offline harness failed: {error}", file=sys.stderr)
-        return 1
+        if not args.from_pz_catalog and not args.compare_policy and not args.workshop_root:
+            return 0
+
+    if args.from_pz_catalog is not None or args.compare_policy is not None:
+        try:
+            catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
+            summary, rows, _ = load_pz_catalog_as_rows(
+                lua,
+                catalog_dir,
+                policy=active_policy,
+                sandbox_options=sandbox_options,
+                confidence_threshold=args.confidence_threshold,
+            )
+            if args.compare_policy:
+                policy_a = _resolve_cli_policy(lua, args.compare_policy[0])
+                policy_b = _resolve_cli_policy(lua, args.compare_policy[1])
+                comparison = compare_policies(lua, rows, policy_a, policy_b)
+                if args.format == "json":
+                    print(json.dumps(comparison, indent=2, sort_keys=True))
+                else:
+                    _print_policy_comparison(comparison)
+                return 0
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"MarketSense PZS1 catalog evaluation failed: {error}", file=sys.stderr)
+            return 1
+    else:
+        roots = [root.expanduser().resolve() for root in (args.workshop_root or default_roots())]
+        roots = [root for root in roots if root.is_dir()]
+        if not roots:
+            print("No Workshop roots found. Use --workshop-root PATH.", file=sys.stderr)
+            return 2
+        try:
+            summary, rows = evaluate(
+                lua,
+                ScanOptions(
+                    workshop_roots=tuple(roots),
+                    filters=tuple(args.mod),
+                    game_version=args.game_version,
+                    game_root=args.game_root,
+                    no_base_game=args.no_base_game,
+                    max_items=args.max_items,
+                    cache_dir=args.cache_dir,
+                    use_cache=not args.no_cache,
+                    refresh_cache=args.refresh_cache,
+                    confidence_threshold=args.confidence_threshold,
+                    sandbox_options=sandbox_options,
+                    availability_filter=args.availability,
+                    category_filter=args.category,
+                    item_types=tuple(item_types),
+                ),
+            )
+            if active_policy is not None:
+                repriced = reprice_rows(
+                    lua,
+                    rows,
+                    policy=active_policy,
+                    sandbox_options=sandbox_options,
+                    include_baseline=True,
+                )
+                rows = repriced["rows"]
+                summary["policy"] = {
+                    "fingerprint": repriced.get("fingerprint"),
+                    "name": (repriced.get("policy") or {}).get("meta", {}).get("name", "Custom"),
+                    "diffCounts": repriced.get("diffCounts") or {},
+                    "shareCode": repriced.get("shareCode") or "",
+                }
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            print(f"MarketSense offline harness failed: {error}", file=sys.stderr)
+            return 1
 
     if args.csv_out:
         write_csv(args.csv_out.expanduser().resolve(), rows)

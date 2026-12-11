@@ -171,21 +171,25 @@ def _decode_pzs1_catalog_shard(path: Path) -> tuple[int, dict[str, dict[str, Any
             score = cur.read_f32()
             stock_min = cur.read_u16()
             stock_max = cur.read_u16()
+            vessel_pricing = None
             if cur.read_bool():
-                cur.read_interned()
-                cur.read_interned()
-                cur.read_f32()
-                cur.read_f32()
-                cur.read_interned()
-                cur.read_interned()
-                cur.read_interned()
-                cur.read_interned()
-            cur.read_bool()
-            cur.read_interned()
+                vessel_pricing = {
+                    "vesselName": cur.read_interned() or "",
+                    "vesselState": cur.read_interned() or "",
+                    "capacity": cur.read_f32(),
+                    "weight": cur.read_f32(),
+                    "vesselFullType": cur.read_interned() or "",
+                    "vesselProfile": cur.read_interned() or "",
+                    "source": cur.read_interned() or "",
+                    "model": cur.read_interned() or "",
+                }
+            is_actual_liquid = cur.read_bool()
+            food_state = cur.read_interned()
             if full_type:
                 items[full_type] = {
                     "fullType": full_type,
                     "basePrice": score,
+                    "intrinsicScore": score,
                     "stock": {"min": max(0, stock_min), "max": max(0, stock_max)},
                     "tags": list(tags),
                     "origin": origin,
@@ -194,6 +198,9 @@ def _decode_pzs1_catalog_shard(path: Path) -> tuple[int, dict[str, dict[str, Any
                     "subcategory": subcategory,
                     "leaf": leaf,
                     "primaryPrefix": primary_prefix,
+                    "vesselPricing": vessel_pricing,
+                    "isActualLiquid": is_actual_liquid,
+                    "foodState": food_state,
                     "path": path.name,
                     "line": g_idx + 1,
                 }
@@ -268,6 +275,61 @@ def _try_load_pzs1_catalog(root: Path) -> tuple[dict[str, dict[str, Any]], dict[
         "parseErrorCount": len(errors),
     }
     return items, metadata
+
+
+def decode_pzs1_world_policy(policy_dir: Path) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Decode the highest valid A/B PZS1 v2 MarketSense world policy shard."""
+    import json as _json
+
+    root = policy_dir.expanduser().resolve()
+    candidates = [root / "policy.a.bin", root / "policy.b.bin"]
+    existing = [p for p in candidates if p.is_file()]
+    if not existing:
+        return None, {"present": False, "directory": str(root)}
+
+    best: tuple[int, dict[str, Any], Path] | None = None
+    errors: list[str] = []
+    for path in existing:
+        try:
+            raw = path.read_bytes()
+            if len(raw) < PZS1_HEADER_SIZE:
+                raise ValueError("truncated_header")
+            magic, fmt, _schema, _flags, sec_count, generation, payload_bytes, expected_crc = (
+                struct.unpack_from(PZS1_HEADER_FMT, raw, 0)
+            )
+            if magic != PZS1_MAGIC:
+                raise ValueError(f"bad_magic:0x{magic:08x}")
+            if fmt != PZS1_FORMAT_VERSION:
+                raise ValueError(f"format_version_mismatch:{fmt}")
+            payload = _decode_bulk_payload(raw, PZS1_HEADER_SIZE)
+            if len(payload) != payload_bytes:
+                raise ValueError("payload_length_mismatch")
+            if (zlib.crc32(payload) & 0xFFFFFFFF) != expected_crc:
+                raise ValueError("crc32_mismatch")
+            cur = _Pzs1Cursor(payload, 0)
+            directory = []
+            for _ in range(sec_count):
+                sid, sflags, soff, slen = struct.unpack(PZS1_SECTION_FMT, cur._take(PZS1_SECTION_SIZE))
+                directory.append((sid, sflags, soff, slen))
+            if sec_count > 0 and directory[0][0] == 0:
+                str_count = cur.read_u16()
+                cur.strings = [cur.read_string() or "" for _ in range(str_count)]
+            schema_ver = cur.read_u16()
+            if schema_ver != 1:
+                raise ValueError(f"unsupported_policy_schema:{schema_ver}")
+            json_text = cur.read_string() or "{}"
+            policy = _json.loads(json_text)
+            if not isinstance(policy, dict):
+                raise ValueError("policy_not_object")
+            if best is None or generation > best[0]:
+                best = (generation, policy, path)
+        except (OSError, ValueError, struct.error, _json.JSONDecodeError) as error:
+            errors.append(f"{path.name}: {error}")
+
+    if best is None:
+        return None, {"present": False, "directory": str(root), "errors": errors}
+    gen, policy, path = best
+    return policy, {"present": True, "path": str(path), "generation": gen, "errors": errors}
 
 def _runtime_files(root: Path) -> tuple[list[Path], dict[str, Any], list[dict[str, Any]]]:
     """Select the text files that the PZ runtime actually loads.

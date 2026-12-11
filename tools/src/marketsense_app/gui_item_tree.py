@@ -105,11 +105,48 @@ class ItemTreeMixin:
         self.item_tree.bind(
             "<ButtonRelease-1>", self._finish_item_column_drag, add="+"
         )
+        sim = self.ttk.LabelFrame(
+            frame, text="Live Instance Simulator (Condition / Uses / Food State)", padding=6
+        )
+        sim.pack(fill="x", pady=(6, 2))
+        self.sim_cond_var = self.tk.IntVar(value=100)
+        self.sim_uses_var = self.tk.IntVar(value=100)
+        self.sim_food_var = self.tk.StringVar(value="fresh")
+        self.sim_result_var = self.tk.StringVar(
+            value="Select an item above to simulate condition, uses, or food state."
+        )
+        self.ttk.Label(sim, text="Condition %").pack(side="left")
+        self.ttk.Scale(
+            sim, from_=5, to=100, orient="horizontal", length=110,
+            variable=self.sim_cond_var,
+            command=lambda _v: self._refresh_instance_sim(),
+        ).pack(side="left", padx=(4, 2))
+        self.ttk.Label(sim, textvariable=self.sim_cond_var, width=4).pack(side="left")
+        self.ttk.Label(sim, text="Uses %").pack(side="left", padx=(10, 0))
+        self.ttk.Scale(
+            sim, from_=5, to=100, orient="horizontal", length=110,
+            variable=self.sim_uses_var,
+            command=lambda _v: self._refresh_instance_sim(),
+        ).pack(side="left", padx=(4, 2))
+        self.ttk.Label(sim, textvariable=self.sim_uses_var, width=4).pack(side="left")
+        self.ttk.Label(sim, text="Food").pack(side="left", padx=(10, 4))
+        sim_food_combo = self.ttk.Combobox(
+            sim, textvariable=self.sim_food_var,
+            values=("fresh", "opened", "stale", "rotten"),
+            state="readonly", width=9,
+        )
+        sim_food_combo.pack(side="left")
+        sim_food_combo.bind("<<ComboboxSelected>>", lambda _e: self._refresh_instance_sim())
+        self.ttk.Button(
+            sim, text="Edit in Policy Studio", command=self._send_selected_item_to_policy_studio
+        ).pack(side="right", padx=(8, 0))
+        self.ttk.Label(sim, textvariable=self.sim_result_var).pack(side="left", padx=(12, 0))
+
         self.ttk.Label(
             frame, text="Selected item runtime evidence"
         ).pack(anchor="w", pady=(6, 2))
         self.item_detail = self.scrolledtext.ScrolledText(
-            frame, height=9, wrap="none", state="disabled"
+            frame, height=8, wrap="none", state="disabled"
         )
         self.item_detail.pack(fill="both", expand=False)
 
@@ -370,8 +407,22 @@ class ItemTreeMixin:
             item_metadata = (
                 f"{item_metadata} · " if item_metadata else ""
             ) + f"Tags={override_tags}"
+        delta_price = row.get("deltaPrice")
+        delta_pct = row.get("deltaPercent")
+        if row.get("policyBlocked"):
+            delta_label = "[BLOCKED]"
+        elif isinstance(delta_price, (int, float)) and delta_price != 0:
+            sign = "+" if delta_price > 0 else ""
+            pct_text = (
+                f" ({delta_pct:+.1f}%)"
+                if isinstance(delta_pct, (int, float)) else ""
+            )
+            delta_label = f"{sign}{int(delta_price)}{pct_text}"
+        else:
+            delta_label = "—"
         return (
             price,
+            delta_label,
             str((row.get("availability") or {}).get("status") or "uncertain"),
             status,
             self._item_rule_label(state),
@@ -385,6 +436,52 @@ class ItemTreeMixin:
             row.get("workshopMod", ""),
             row.get("description", ""),
         )
+
+    def _refresh_instance_sim(self) -> None:
+        if not hasattr(self, "sim_result_var"):
+            return
+        selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()
+        row = self.item_row_by_iid.get(selection[0]) if selection else None
+        if row is None:
+            self.sim_result_var.set(
+                "Select an item above to simulate condition, uses, or food state."
+            )
+            return
+        try:
+            from .bridge import find_lua
+            from .policy_bridge import simulate_instance
+            lua = find_lua(getattr(self.args, "lua", None))
+            cond = max(5, min(100, int(round(float(self.sim_cond_var.get())))))
+            uses = max(5, min(100, int(round(float(self.sim_uses_var.get())))))
+            self.sim_cond_var.set(cond)
+            self.sim_uses_var.set(uses)
+            food_state = str(self.sim_food_var.get() or "fresh")
+            sim = simulate_instance(
+                lua,
+                row,
+                policy=getattr(self, "active_policy", None),
+                condition_ratio=cond / 100.0,
+                uses_ratio=uses / 100.0,
+                food_state=food_state,
+                sandbox_options=dict(getattr(self, "sandbox_overrides", {}) or {}),
+            )
+            tag = " [BLOCKED]" if sim.get("blocked") else ""
+            self.sim_result_var.set(
+                f"Catalog: ${sim.get('catalogPrice', 0):,}  ->  "
+                f"Simulated: ${sim.get('instancePrice', 0):,}  "
+                f"(Wear Impact: {sim.get('conditionImpactPercent', 100)}%){tag}"
+            )
+        except Exception as error:
+            self.sim_result_var.set(f"Simulator error: {error}")
+
+    def _send_selected_item_to_policy_studio(self) -> None:
+        selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()
+        row = self.item_row_by_iid.get(selection[0]) if selection else None
+        if row is None:
+            self.messagebox.showinfo("Policy Studio", "Select an item row first.")
+            return
+        if hasattr(self, "focus_policy_item"):
+            self.focus_policy_item(str(row.get("fullType") or ""))
 
     def _item_tree_tags(self, row: dict[str, Any], row_number: int) -> tuple[str, ...]:
         state = self._item_rule_state(str(row.get("fullType") or ""))

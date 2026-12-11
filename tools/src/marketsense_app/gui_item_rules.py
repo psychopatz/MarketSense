@@ -110,6 +110,8 @@ class ItemRulesMixin:
         self.item_detail.delete("1.0", "end")
         self.item_detail.insert("end", detail)
         self.item_detail.configure(state="disabled")
+        if hasattr(self, "_refresh_instance_sim"):
+            self._refresh_instance_sim()
 
     def _show_item_context_menu(self, event: Any) -> str:
         """Open the MarketSense rule editor for a leaf item row."""

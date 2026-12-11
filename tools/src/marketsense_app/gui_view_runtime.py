@@ -199,3 +199,10 @@ def initialize_runtime(
         )
     except SandboxSettingsError as error:
         view.sandbox_settings_error = str(error)
+
+    from .policy_bridge import empty_policy, load_pending_policy
+    pending = load_pending_policy()
+    view.active_policy: dict[str, Any] = pending if isinstance(pending, dict) else empty_policy()
+    view.policy_diff_rows: list[dict[str, Any]] = []
+    view.policy_share_code: str = ""
+    view.policy_fingerprint: str = ""

@@ -762,6 +762,100 @@ Base.Shell|12|2|10
         assert comparison["status"] == "mismatch"
         assert comparison["fieldMismatches"] == {"basePrice": 1}
 
+    # Phase H1-H3: Shared Policy Bridge, MS1 share codes, presets, staging, repricing & instance simulator
+    from marketsense_app.policy_bridge import (
+        compare_policies,
+        decode_share_code,
+        delete_preset,
+        empty_policy,
+        encode_share_code,
+        list_presets,
+        load_pending_policy,
+        load_preset,
+        reprice_rows,
+        save_preset,
+        simulate_instance,
+        stage_pending_policy,
+    )
+
+    lua_bin = find_lua(None)
+    with TemporaryDirectory(prefix="marketsense-policy-parity-") as temp_dir:
+        ms_dir = Path(temp_dir)
+        sample_rows = [
+            {
+                "fullType": "Base.Apple", "moduleName": "Base", "typeName": "Apple",
+                "sourceModId": "Vanilla", "category": "Food", "subcategory": "Perishable",
+                "leaf": "Fruits", "primary": "FoodPerishableFruits",
+                "tags": ["FoodPerishableFruits", "Quality.Standard", "Origin.Vanilla", "Rarity.Common"],
+                "intrinsicScore": 21.2896, "baseStock": {"min": 4, "max": 18}, "foodState": "fresh",
+            },
+            {
+                "fullType": "Base.RareSword", "moduleName": "Base", "typeName": "RareSword",
+                "sourceModId": "Vanilla", "category": "Weapon", "subcategory": "Melee",
+                "leaf": "LongBlade", "primary": "WeaponLongBlade",
+                "tags": ["WeaponLongBlade", "Quality.Standard", "Origin.Vanilla", "Rarity.Rare"],
+                "intrinsicScore": 50.0, "baseStock": {"min": 1, "max": 2},
+            },
+            {
+                "fullType": "Base.TinnedBeans", "moduleName": "Base", "typeName": "TinnedBeans",
+                "sourceModId": "Vanilla", "category": "Food", "subcategory": "NonPerishable",
+                "leaf": "Canned", "primary": "FoodNonPerishableCanned",
+                "tags": ["FoodNonPerishableCanned", "Quality.Standard", "Origin.Vanilla", "Rarity.Common"],
+                "intrinsicScore": 10.6957, "baseStock": {"min": 3, "max": 14}, "foodState": "sealed",
+            },
+        ]
+        pol = empty_policy("Harness Parity Test")
+        pol["global"]["economyPreset"] = 3  # Harsh (150% price, 65% stock, 120% wear)
+        pol["global"]["priceVariationPercent"] = 0
+        pol["tags"]["Rarity.Rare"] = {"pricePercent": 200}
+        pol["items"]["Base.Apple"] = {"price": 500, "stockMin": 1, "stockMax": 2}
+        pol["rules"]["blacklist"] = ["Base.TinnedBeans"]
+
+        # 1. Preset Save / List / Load / Delete in shared LocalStore format
+        slug, saved_path, _clean = save_preset(lua_bin, "Harness Parity Test", pol, base_dir=ms_dir)
+        assert slug == "harness_parity_test" and saved_path.is_file()
+        assert len(list_presets(base_dir=ms_dir)) == 1
+        reloaded = load_preset(slug, base_dir=ms_dir, lua=lua_bin)
+        assert reloaded["items"]["Base.Apple"]["price"] == 500
+
+        # 2. MS1 Share Code round-trip & CRC32 tamper detection
+        code, fp = encode_share_code(lua_bin, reloaded)
+        assert code.startswith("MS1:") and len(fp) == 8
+        decoded, warnings = decode_share_code(lua_bin, code)
+        assert decoded["items"]["Base.Apple"]["price"] == 500 and not warnings
+        try:
+            decode_share_code(lua_bin, code.replace("500", "501", 1))
+            raise AssertionError("tampered MS1 code should fail")
+        except ValueError:
+            pass
+
+        # 3. Stage pending_policy.json for next PZ world
+        staged_path, _ = stage_pending_policy(lua_bin, decoded, base_dir=ms_dir)
+        assert staged_path.is_file()
+        assert load_pending_policy(base_dir=ms_dir)["items"]["Base.Apple"]["price"] == 500
+
+        # 4. Instant re-pricing via real MS_PolicyEngine + baseline delta & live blacklist
+        repriced = reprice_rows(lua_bin, sample_rows, policy=decoded, include_baseline=True)
+        by_ft = {r["fullType"]: r for r in repriced["rows"]}
+        assert by_ft["Base.Apple"]["price"] == 500
+        assert by_ft["Base.Apple"]["stock"] == {"min": 1, "max": 2}
+        assert by_ft["Base.Apple"]["deltaPrice"] == 500 - by_ft["Base.Apple"]["baselinePrice"]
+        assert by_ft["Base.RareSword"]["price"] > by_ft["Base.RareSword"]["baselinePrice"] * 2.5
+        assert by_ft["Base.TinnedBeans"]["policyBlocked"] is True
+
+        # 5. Live Instance Simulator (condition scaling under Harsh wear impact = 120%)
+        sim_full = simulate_instance(lua_bin, by_ft["Base.RareSword"], policy=decoded, condition_ratio=1.0)
+        sim_half = simulate_instance(lua_bin, by_ft["Base.RareSword"], policy=decoded, condition_ratio=0.5)
+        assert sim_half["instancePrice"] < sim_full["instancePrice"]
+        assert sim_half["conditionImpactPercent"] == 120
+
+        # 6. Policy A vs Policy B comparison
+        comp = compare_policies(lua_bin, sample_rows, empty_policy("Standard"), decoded)
+        assert comp["changedItems"] == 3 and comp["blockedB"] == 1
+
+        assert delete_preset(slug, base_dir=ms_dir) is True
+        assert list_presets(base_dir=ms_dir) == []
+
     print("marketsense_tool_smoke: ok")
     return 0
 
