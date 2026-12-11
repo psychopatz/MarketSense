@@ -18,9 +18,10 @@ from .runtime_comparison import compare_harness_to_runtime
 
 
 class AuditMixin:
-    def _build_review(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Classification review")
+    def _build_review(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
+        nb.add(frame, text="Classification review")
         self.ttk.Label(
             frame,
             text=(
@@ -38,9 +39,12 @@ class AuditMixin:
             ("source", 180), ("mod", 150), ("tags", 300),
         ])
 
-    def _build_runtime_verification(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Verify")
+    def _build_runtime_verification(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
+        nb.add(frame, text="Runtime Verify")
+        self.verify_tab_frame = frame
+        self.verify_parent_notebook = nb
         toolbar = self.ttk.Frame(frame)
         toolbar.pack(fill="x", pady=(0, 6))
         self.ttk.Label(toolbar, text="MarketSense runtime catalog (PZS1 / local/marketsense)").pack(side="left")
@@ -271,11 +275,32 @@ class AuditMixin:
         self.runtime_verify_detail.insert("end", format_save_diagnosis(diag))
         self.runtime_verify_detail.configure(state="disabled")
         if switch_tab and hasattr(self, "notebook"):
-            # Verify tab is index 4
-            for tab_id in self.notebook.tabs():
-                if self.notebook.tab(tab_id, "text") == "Verify":
-                    self.notebook.select(tab_id)
-                    break
+            if hasattr(self, "scanner_qa_frame") and hasattr(self, "qa_notebook") and hasattr(self, "verify_tab_frame"):
+                self.notebook.select(self.scanner_qa_frame)
+                self.qa_notebook.select(self.verify_tab_frame)
+            else:
+                for tab_id in self.notebook.tabs():
+                    if self.notebook.tab(tab_id, "text") in ("Verify", "Runtime Verify"):
+                        self.notebook.select(tab_id)
+                        break
+
+    def run_economy_audit_and_show(self) -> None:
+        if not self.master_rows:
+            self.messagebox.showinfo(
+                "Economy Audit",
+                "Load a save, PZ catalog.b.bin, or run a scan first.",
+            )
+            return
+        self._run_economy_audit()
+        if hasattr(self, "_render_overview_audit") and isinstance(self.runtime_verification, dict):
+            self._render_overview_audit(self.runtime_verification)
+            self.select_workspace_tab("Overview & Audit")
+            if hasattr(self, "overview_sub_notebook"):
+                self.overview_sub_notebook.select(1)
+            return
+        if hasattr(self, "scanner_qa_frame") and hasattr(self, "qa_notebook") and hasattr(self, "verify_tab_frame"):
+            self.notebook.select(self.scanner_qa_frame)
+            self.qa_notebook.select(self.verify_tab_frame)
 
     def _compare_two_saves(self) -> None:
         from .bridge import find_lua
@@ -372,6 +397,10 @@ class AuditMixin:
         self.runtime_verify_detail.insert("end", summary_text)
         self.runtime_verify_detail.configure(state="disabled")
 
+        if hasattr(self, "scanner_qa_frame") and hasattr(self, "qa_notebook") and hasattr(self, "verify_tab_frame"):
+            self.notebook.select(self.scanner_qa_frame)
+            self.qa_notebook.select(self.verify_tab_frame)
+
     def _show_runtime_difference(self) -> None:
         selection = self.runtime_verify_tree.selection()
         difference = (
@@ -419,9 +448,10 @@ class AuditMixin:
         )
         self._show_runtime_difference()
 
-    def _build_low_confidence(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Low confidence")
+    def _build_low_confidence(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
+        nb.add(frame, text="Low confidence")
         toolbar = self.ttk.Frame(frame)
         toolbar.pack(fill="x", pady=(0, 6))
         self.ttk.Label(toolbar, text="Confidence below").pack(side="left")
@@ -466,9 +496,10 @@ class AuditMixin:
             ("resolver", 160), ("mod", 160), ("reason", 380),
         ])
 
-    def _build_heuristic_gaps(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Heuristic gaps")
+    def _build_heuristic_gaps(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
+        nb.add(frame, text="Heuristic gaps")
         toolbar = self.ttk.Frame(frame)
         toolbar.pack(fill="x", pady=(0, 6))
         self.heuristic_search_var = self.tk.StringVar()

@@ -17,12 +17,19 @@ _AVAILABILITY_OVERVIEW_FILTERS = (
 
 class OverviewMixin:
     def _build_overview(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
+        outer = self.ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(outer, text="Overview & Audit")
+        self.overview_sub_notebook = self.ttk.Notebook(outer)
+        self.overview_sub_notebook.pack(fill="both", expand=True)
+
+        # Sub-tab 1: Macro Economy Charts & Category Delta Summary
+        frame = self.ttk.Frame(self.overview_sub_notebook, padding=6)
         frame.columnconfigure(0, weight=1)
         frame.columnconfigure(1, weight=1)
         frame.rowconfigure(1, weight=1)
         frame.rowconfigure(2, weight=1)
-        self.notebook.add(frame, text="Overview")
+        self.overview_sub_notebook.add(frame, text="Price Overview & Deltas")
+
         metrics = self.ttk.Frame(frame)
         metrics.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self.metric_vars = {}
@@ -44,17 +51,17 @@ class OverviewMixin:
                 font=("TkDefaultFont", 14, "bold"),
             ).pack()
         self.category_chart = self.tk.Canvas(
-            frame, height=250, background="white", highlightthickness=1
+            frame, height=230, background="white", highlightthickness=1
         )
         self.category_chart.grid(row=1, column=0, sticky="nsew", padx=(0, 4))
         self.price_chart = self.tk.Canvas(
-            frame, height=250, background="white", highlightthickness=1
+            frame, height=230, background="white", highlightthickness=1
         )
         self.price_chart.grid(row=1, column=1, sticky="nsew", padx=(4, 0))
         self.category_chart.bind("<Configure>", lambda _event: self._redraw())
         self.price_chart.bind("<Configure>", lambda _event: self._redraw())
         categories = self.ttk.LabelFrame(
-            frame, text="Category price summary", padding=4
+            frame, text="Category price summary (Baseline vs Active Policy)", padding=4
         )
         categories.grid(
             row=2, column=0, columnspan=2, sticky="nsew", pady=(8, 0)
@@ -65,11 +72,68 @@ class OverviewMixin:
             ("max", 80), ("unique", 75),
         ])
 
-    def _build_availability_overview(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
+        # Sub-tab 2: Economy Invariant & Anomaly Audit
+        audit_tab = self.ttk.Frame(self.overview_sub_notebook, padding=6)
+        self.overview_sub_notebook.add(audit_tab, text="Economy Invariant Audit")
+        audit_bar = self.ttk.Frame(audit_tab)
+        audit_bar.pack(fill="x", pady=(0, 6))
+        self.ttk.Button(
+            audit_bar, text="Run Economy Audit", command=self.run_economy_audit_and_show
+        ).pack(side="left")
+        self.overview_audit_status_var = self.tk.StringVar(
+            value="Click 'Run Economy Audit' to check monotonicity, wear scaling, B42 guards, and outliers."
+        )
+        self.ttk.Label(
+            audit_bar, textvariable=self.overview_audit_status_var
+        ).pack(side="left", padx=(10, 0))
+        self.overview_audit_tree = self._tree(audit_tab, [
+            ("status", 80), ("check", 240), ("kind", 110), ("detail", 560),
+        ])
+        self.overview_audit_text = self.scrolledtext.ScrolledText(
+            audit_tab, height=8, wrap="none", state="disabled"
+        )
+        self.overview_audit_text.pack(fill="both", expand=False, pady=(6, 0))
+
+    def _render_overview_audit(self, report: dict[str, Any]) -> None:
+        if not hasattr(self, "overview_audit_tree"):
+            return
+        from .economy_audit import format_economy_audit
+
+        self.overview_audit_tree.delete(*self.overview_audit_tree.get_children())
+        for inv in report.get("invariants") or []:
+            tag = "PASS" if inv.get("passed") else str(inv.get("severity") or "fail").upper()
+            self.overview_audit_tree.insert(
+                "", "end",
+                values=(tag, inv.get("name", ""), "invariant", inv.get("detail", "")),
+            )
+        for anom in report.get("anomalies") or []:
+            self.overview_audit_tree.insert(
+                "", "end",
+                values=(
+                    str(anom.get("severity") or "warn").upper(),
+                    anom.get("kind", ""),
+                    f"{anom.get('count', 0)} item(s)",
+                    anom.get("message", ""),
+                ),
+            )
+        self.overview_audit_status_var.set(
+            f"AUDIT {str(report.get('status', 'unknown')).upper()}: "
+            f"{report.get('invariantCount', 0)} invariants "
+            f"({report.get('failedInvariants', 0)} failed, "
+            f"{report.get('warningInvariants', 0)} warnings), "
+            f"{report.get('anomalyCount', 0)} anomaly group(s)."
+        )
+        self.overview_audit_text.configure(state="normal")
+        self.overview_audit_text.delete("1.0", "end")
+        self.overview_audit_text.insert("end", format_economy_audit(report))
+        self.overview_audit_text.configure(state="disabled")
+
+    def _build_availability_overview(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(2, weight=1)
-        self.notebook.add(frame, text="Availability overview")
+        nb.add(frame, text="Availability")
 
         toolbar = self.ttk.Frame(frame)
         toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 6))

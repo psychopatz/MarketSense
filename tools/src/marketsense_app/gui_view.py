@@ -1,12 +1,12 @@
-"""Compatibility facade for modular MarketSense GUI view construction."""
+"""Compatibility facade for modular MarketSense Workbench view construction."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from .gui_view_controls import build_scan_controls
 from .gui_view_runtime import initialize_runtime
 from .gui_view_tabs import bind_view_events, build_notebook
+from .gui_workspace_bar import build_workspace_bar
 
 
 def initialize_view(
@@ -20,7 +20,7 @@ def initialize_view(
     simpledialog: Any,
     args: Any,
 ) -> None:
-    """Compose runtime state, controls, tabs, and bindings in load order."""
+    """Compose runtime state, compact top source bar, 5-tab workbench, and bindings."""
     initialize_runtime(
         view,
         root,
@@ -32,6 +32,6 @@ def initialize_view(
         simpledialog,
         args,
     )
-    build_scan_controls(view, root)
+    build_workspace_bar(view, root)
     build_notebook(view, root, scrolledtext)
     bind_view_events(view, root)

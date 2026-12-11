@@ -86,6 +86,7 @@ def normalize_preferences(payload: dict[str, Any]) -> dict[str, Any]:
         "useCache": _safe_bool(payload.get("useCache"), True),
         "refreshCache": _safe_bool(payload.get("refreshCache"), False),
         "availability": _safe_string(payload.get("availability")),
+        "lastSource": _safe_string(payload.get("lastSource")),
         "itemColumns": _safe_column_preferences(payload.get("itemColumns")),
     }
     return normalized

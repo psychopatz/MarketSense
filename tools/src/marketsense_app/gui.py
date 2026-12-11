@@ -11,6 +11,7 @@ from .gui_audits import AuditMixin
 from .gui_items import ItemsMixin
 from .gui_overview import OverviewMixin
 from .gui_sandbox import SandboxMixin
+from .gui_saves_tab import SavesTabMixin
 from .gui_state import GuiState
 from .gui_view import initialize_view
 from .gui_widgets import WidgetMixin
@@ -18,6 +19,7 @@ from .gui_widgets import WidgetMixin
 
 class MarketSenseGui(
     WidgetMixin,
+    SavesTabMixin,
     OverviewMixin,
     ItemsMixin,
     AuditMixin,

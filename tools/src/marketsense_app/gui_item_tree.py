@@ -16,12 +16,14 @@ from .review import review_row, searchable_text
 class ItemTreeMixin:
     def _build_items(self) -> None:
         frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Items")
+        self.notebook.add(frame, text="Items & Simulator")
+
+        # Row 1: Search, Review filter & tree navigation
         toolbar = self.ttk.Frame(frame)
-        toolbar.pack(fill="x", pady=(0, 6))
+        toolbar.pack(fill="x", pady=(0, 4))
         self.item_search_var = self.tk.StringVar()
-        self.ttk.Label(toolbar, text="Find item or evidence").pack(side="left")
-        self.ttk.Entry(toolbar, textvariable=self.item_search_var, width=30).pack(
+        self.ttk.Label(toolbar, text="Find item").pack(side="left")
+        self.ttk.Entry(toolbar, textvariable=self.item_search_var, width=28).pack(
             side="left", padx=(6, 10)
         )
         self.item_search_var.trace_add(
@@ -34,7 +36,7 @@ class ItemTreeMixin:
             textvariable=self.item_review_var,
             values=("All", "Review", "OK", "Error"),
             state="readonly",
-            width=10,
+            width=9,
         )
         self.item_review_combo.pack(side="left", padx=(6, 10))
         self.item_review_combo.bind(
@@ -53,24 +55,57 @@ class ItemTreeMixin:
         self.ttk.Button(
             toolbar, text="Clear search", command=self._clear_item_filters
         ).pack(side="left", padx=(4, 0))
-        self.ttk.Label(
-            toolbar,
-            text="Red=blacklist · Green=whitelist · Amber=override",
-        ).pack(side="left", padx=(12, 0))
         self.item_count_var = self.tk.StringVar(value="0 shown")
         self.ttk.Label(toolbar, textvariable=self.item_count_var).pack(side="right")
-        self.ttk.Label(
-            frame,
-            text=(
-                "Hierarchy: main category → subcategory → primary tag → item. "
-                "Use Expand Food to inspect every food row; review flags are triage hints, "
-                "not confirmed false positives. The yield column shows bundle/recipe "
-                "resolution and name-based candidates are flagged for review. The "
-                "default list requires authoritative "
-                "loot/crafting/foraging/farming/fishing/animal evidence; change Availability "
-                "to inspect uncertain or excluded definitions."
+
+        # Row 2: View-only scope filters (Mod, Availability, Skip vanilla, Max)
+        view_bar = self.ttk.Frame(frame)
+        view_bar.pack(fill="x", pady=(0, 6))
+        self.ttk.Label(view_bar, text="Mod").pack(side="left")
+        self.mod_filter_combo = self.ttk.Combobox(
+            view_bar,
+            textvariable=self.mod_filter_var,
+            state="readonly",
+            width=26,
+        )
+        self.mod_filter_combo.pack(side="left", padx=(6, 10))
+        self.mod_filter_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self._on_mod_filter_selected(),
+        )
+        self.ttk.Label(view_bar, text="Availability").pack(side="left")
+        self.availability_combo = self.ttk.Combobox(
+            view_bar,
+            textvariable=self.availability_var,
+            values=(
+                "Obtainable only",
+                "All items",
+                "Uncertain only",
+                "Excluded only",
+                "Changed only",
+                "Blacklisted only",
+                "Whitelisted only",
+                "Overridden only",
             ),
-        ).pack(fill="x", pady=(0, 4))
+            state="readonly",
+            width=16,
+        )
+        self.availability_combo.pack(side="left", padx=(6, 10))
+        self.availability_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self._apply_view_filters(),
+        )
+        self.ttk.Checkbutton(
+            view_bar, text="Skip vanilla", variable=self.no_base_var
+        ).pack(side="left", padx=(0, 10))
+        self.ttk.Label(view_bar, text="Max shown").pack(side="left")
+        self.ttk.Entry(view_bar, textvariable=self.max_items_var, width=7).pack(
+            side="left", padx=(6, 12)
+        )
+        self.ttk.Label(
+            view_bar,
+            text="Right-click row for Active Policy rules · Red=blacklist · Green=whitelist · Amber=override",
+        ).pack(side="right")
         self.item_category_nodes: dict[str, str] = {}
         self.item_row_by_iid: dict[str, dict[str, Any]] = {}
         self.item_iid_by_full_type: dict[str, str] = {}

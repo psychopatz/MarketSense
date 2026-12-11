@@ -80,7 +80,7 @@ def initialize_runtime(
 
     initial_version = _resolve_initial_game_version(args, view.preferences)
     root.title(
-        f"MarketSense Inspector — Project Zomboid {initial_version}"
+        f"MarketSense Workbench — Project Zomboid {initial_version}"
     )
     root.geometry("1280x860")
     root.minsize(980, 680)
@@ -208,4 +208,7 @@ def initialize_runtime(
     view.policy_fingerprint: str = ""
     view.loaded_save_record: Any = None
     view.loaded_save_diagnosis: dict[str, Any] | None = None
-    view.loaded_save_var = view.tk.StringVar(value="Save context: None (global catalog)")
+    view._active_source_id: str = str(view.preferences.get("lastSource") or "")
+    view.loaded_save_var = view.tk.StringVar(
+        value="Context: Local PZ Catalog · Ready"
+    )

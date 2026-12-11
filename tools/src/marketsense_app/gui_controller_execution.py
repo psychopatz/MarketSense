@@ -117,10 +117,10 @@ class ExecutionControllerMixin:
 
     def _busy_buttons(self) -> tuple[Any, ...]:
         buttons = [self.scan_button, self.test_button, self.clear_button]
-        if hasattr(self, "pz_catalog_button"):
-            buttons.append(self.pz_catalog_button)
-        if hasattr(self, "load_save_button"):
-            buttons.append(self.load_save_button)
+        for attr in ("pz_catalog_button", "load_save_button", "reload_source_button"):
+            btn = getattr(self, attr, None)
+            if btn is not None:
+                buttons.append(btn)
         return tuple(buttons)
 
     def _start(self, operation: str, options: ScanOptions | None) -> None:
@@ -295,6 +295,13 @@ class ExecutionControllerMixin:
         self.policy_diff_rows = list(reprice_res.get("diffRows") or [])
         self.policy_share_code = str(reprice_res.get("shareCode") or "")
         self.policy_fingerprint = str(reprice_res.get("fingerprint") or "")
+        if getattr(self, "loaded_save_record", None) is None and hasattr(self, "loaded_save_var"):
+            pol_name = (self.active_policy.get("meta") or {}).get("name", "Default Economy")
+            src_kind = "Workshop Scan" if summary.get("source") != "pzs1-catalog" else "Local PZ Catalog"
+            self.loaded_save_var.set(
+                f"Context: {src_kind} · {len(rows):,} items · "
+                f"Policy: {pol_name} ({len(self.policy_diff_rows)} changes, fp={self.policy_fingerprint or '—'})"
+            )
         self._show_results(summary, rows)
         if hasattr(self, "_refresh_policy_studio_ui"):
             self._refresh_policy_studio_ui()
@@ -311,15 +318,29 @@ class ExecutionControllerMixin:
         self.loaded_save_record = record
         self.loaded_save_diagnosis = diagnosis
         self.sandbox_overrides = dict(save_sandbox)
+        if hasattr(self, "_sync_workspace_source_choices"):
+            self._sync_workspace_source_choices()
+        if hasattr(self, "_render_save_diagnosis_panel"):
+            self._render_save_diagnosis_panel(diagnosis)
         if hasattr(self, "loaded_save_var"):
             uuid_short = (record.world_uuid[:14] + "…") if record.world_uuid else "no-uuid"
             warn_cnt = len(diagnosis.get("warnings") or [])
+            pol_name = (
+                (record.policy.get("meta") or {}).get("name", "Custom")
+                if isinstance(record.policy, dict)
+                else "Sandbox Default"
+            )
             self.loaded_save_var.set(
-                f"Save: {record.save_id} ({uuid_short}, {warn_cnt} warning(s))"
+                f"Save: {record.save_id} ({record.kind}) · {uuid_short} · "
+                f"{len(record.mods)} mods · Policy: {pol_name} · {warn_cnt} warning(s)"
             )
         self._show_policy_results(summary, rows, reprice_res)
         if hasattr(self, "_show_save_diagnosis"):
             self._show_save_diagnosis(switch_tab=False)
+        target_tab = getattr(self, "_after_save_load_tab", None)
+        self._after_save_load_tab = None
+        if target_tab and hasattr(self, "select_workspace_tab"):
+            self.select_workspace_tab(target_tab)
         self.status_var.set(
             f"Loaded save '{record.save_id}' read-only "
             f"({len(record.mods)} mods, {len(record.sandbox_legacy)} legacy opts, "

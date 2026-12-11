@@ -512,10 +512,10 @@ def resolve_save(
 
 def diagnose_save(
     record: SaveRecord,
-    runtime_dir: Path | None = None,
+    runtime_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Produce a structured diagnostic report for a save's economy configuration."""
-    rt_dir = (runtime_dir or DEFAULT_RUNTIME_ITEMS_DIR).expanduser().resolve()
+    rt_dir = Path(runtime_dir or DEFAULT_RUNTIME_ITEMS_DIR).expanduser().resolve()
     catalog_mods: list[str] = []
     catalog_info: dict[str, Any] = {}
     try:

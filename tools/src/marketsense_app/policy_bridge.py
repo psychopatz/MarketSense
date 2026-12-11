@@ -555,14 +555,14 @@ def reprice_rows(
 
 def load_pz_catalog_as_rows(
     lua: str,
-    runtime_dir: Path | None = None,
+    runtime_dir: Path | str | None = None,
     *,
     policy: dict[str, Any] | None = None,
     sandbox_options: dict[str, Any] | None = None,
     confidence_threshold: float = 0.5,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
     """Load PZ's persisted PZS1 catalog.{a,b}.bin directly (< 0.5s) and apply active Policy."""
-    rt_dir = (runtime_dir or DEFAULT_RUNTIME_ITEMS_DIR).expanduser().resolve()
+    rt_dir = Path(runtime_dir or DEFAULT_RUNTIME_ITEMS_DIR).expanduser().resolve()
     rt_items, rt_meta = load_runtime_items(rt_dir)
     shard_meta = ((rt_meta.get("index") or {}).get("shard")) or {}
     active_mods = list(shard_meta.get("activeMods") or [])

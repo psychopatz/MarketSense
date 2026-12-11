@@ -17,9 +17,10 @@ from .gui_controller_support import ALL_MODS_LABEL
 class SettingsControllerMixin:
     """Own one GUI controller concern behind the stable composite mixin."""
 
-    def _build_mods(self) -> None:
-        frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(frame, text="Workshop mods")
+    def _build_mods(self, parent_notebook: Any = None) -> None:
+        nb = parent_notebook or self.notebook
+        frame = self.ttk.Frame(nb, padding=8)
+        nb.add(frame, text="Workshop mods")
         self.mod_tree = self._tree(frame, [
             ("id", 180), ("name", 260), ("workshop", 110),
             ("version", 110), ("items", 80), ("source", 90),
@@ -206,6 +207,7 @@ class SettingsControllerMixin:
             "useCache": self.use_cache_var.get(),
             "refreshCache": False,
             "availability": availability,
+            "lastSource": getattr(self, "_active_source_id", ""),
             "itemColumns": (
                 self._item_column_preferences()
                 if hasattr(self, "_item_column_preferences")
@@ -310,6 +312,7 @@ class SettingsControllerMixin:
             "_view_filter_after_id",
             "_sim_after_id",
             "_mod_storage_watch_id",
+            "_policy_auto_reprice_id",
         ):
             timer_id = getattr(self, attr, None)
             if timer_id is not None:
@@ -322,6 +325,41 @@ class SettingsControllerMixin:
         shutdown_policy_workers()
         self._persist_preferences()
         self.root.destroy()
+
+    def _restore_initial_workspace(self) -> None:
+        """Smart zero-blank startup: load last opened save, else local PZ catalog, else cache."""
+        if self.busy:
+            return
+        from .config import DEFAULT_RUNTIME_ITEMS_DIR
+        from .gui_workspace_bar import LOCAL_CATALOG_LABEL
+
+        last_src = str(getattr(self, "_active_source_id", "") or "").strip()
+        if last_src.startswith("save:") and hasattr(self, "discovered_saves"):
+            wanted_id = last_src[5:]
+            match = next(
+                (r for r in self.discovered_saves if r.save_id == wanted_id),
+                None,
+            )
+            if match is not None:
+                self.open_save_record(match)
+                return
+
+        rt_dir = (
+            Path(self.runtime_items_dir_var.get().strip()).expanduser()
+            if hasattr(self, "runtime_items_dir_var")
+            and self.runtime_items_dir_var.get().strip()
+            else DEFAULT_RUNTIME_ITEMS_DIR
+        )
+        if (rt_dir / "catalog.a.bin").is_file() or (rt_dir / "catalog.b.bin").is_file():
+            self._active_source_id = "pz-catalog"
+            if hasattr(self, "workspace_source_var"):
+                self._source_syncing = True
+                self.workspace_source_var.set(LOCAL_CATALOG_LABEL)
+                self._source_syncing = False
+            self.load_pz_catalog()
+            return
+
+        self._restore_cached_result()
 
     def _restore_cached_result(self) -> None:
         if self.busy or not self.use_cache_var.get():

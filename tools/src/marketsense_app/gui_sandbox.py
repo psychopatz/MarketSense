@@ -67,39 +67,26 @@ class SandboxMixin:
     def _build_sandbox(self) -> None:
         self._policy_syncing = False
         self.policy_tab_frame = self.ttk.Frame(self.notebook, padding=8)
-        self.notebook.add(self.policy_tab_frame, text="Policy & Presets Studio")
+        self.notebook.add(self.policy_tab_frame, text="Policy Studio")
 
-        # 1. Top Toolbar: Shared PZ Presets, World Shards, MS1 Share Codes, Stage & Apply
+        # 1. Clean Top Preset & Share Bar (zero right-edge clipping)
         bar = self.ttk.Frame(self.policy_tab_frame)
         bar.pack(fill="x", pady=(0, 6))
 
         self.ttk.Label(bar, text="Saved PZ Preset").pack(side="left")
         self.policy_preset_var = self.tk.StringVar(value="")
         self.policy_preset_combo = self.ttk.Combobox(
-            bar, textvariable=self.policy_preset_var, state="readonly", width=24
+            bar, textvariable=self.policy_preset_var, state="readonly", width=22
         )
         self.policy_preset_combo.pack(side="left", padx=(6, 4))
         self.ttk.Button(bar, text="Load", command=self._policy_load_selected_preset).pack(side="left", padx=2)
         self.ttk.Button(bar, text="Save…", command=self._policy_save_preset).pack(side="left", padx=2)
         self.ttk.Button(bar, text="Delete", command=self._policy_delete_preset).pack(side="left", padx=2)
-        self.ttk.Button(bar, text="World Save…", command=self._policy_load_world_shard).pack(side="left", padx=(8, 2))
-        self.ttk.Button(bar, text="Copy MS1", command=self._policy_copy_share_code).pack(side="left", padx=(8, 2))
+        self.ttk.Button(bar, text="Copy MS1", command=self._policy_copy_share_code).pack(side="left", padx=(10, 2))
         self.ttk.Button(bar, text="Import MS1…", command=self._policy_import_share_code).pack(side="left", padx=2)
-        self.ttk.Button(bar, text="Reset Defaults", command=self._policy_reset_defaults).pack(side="left", padx=(8, 2))
-        self.ttk.Button(bar, text="Write to Save…", command=self._policy_write_to_save).pack(side="right", padx=(4, 0))
-        self.ttk.Button(bar, text="Stage to PZ", command=self._policy_stage_to_pz).pack(side="right", padx=(4, 0))
-        self.ttk.Button(
-            bar, text="Apply Policy (Fast Reprice)", command=self.apply_policy_reprice
-        ).pack(side="right", padx=(4, 0))
+        self.ttk.Button(bar, text="Reset Defaults", command=self._policy_reset_defaults).pack(side="right")
 
-        self.policy_banner_var = self.tk.StringVar(
-            value="Shared with in-game Economy Studio (local/marketsense/presets & pending_policy.json)."
-        )
-        self.ttk.Label(
-            self.policy_tab_frame, textvariable=self.policy_banner_var
-        ).pack(anchor="w", pady=(0, 6))
-
-        # 2. Split body: Left = Cascading Global Sliders, Right = Granular Policy Sub-Tabs
+        # 2. Split body: Left = Cascading Global Sliders + Sample Preview, Right = Granular Sub-Tabs
         body = self.ttk.Panedwindow(self.policy_tab_frame, orient="horizontal")
         body.pack(fill="both", expand=True)
 
@@ -146,11 +133,25 @@ class SandboxMixin:
         seed_spin.bind("<Return>", lambda _e: self._on_seed_changed())
 
         meta_row = seed_row + 1
-        self.ttk.Label(left, text="Policy Name").grid(row=meta_row, column=0, sticky="w", pady=(10, 4))
+        self.ttk.Label(left, text="Policy Name").grid(row=meta_row, column=0, sticky="w", pady=(8, 4))
         self.policy_name_var = self.tk.StringVar(value="Default Economy")
         name_entry = self.ttk.Entry(left, textvariable=self.policy_name_var)
-        name_entry.grid(row=meta_row, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(10, 4))
+        name_entry.grid(row=meta_row, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(8, 4))
         name_entry.bind("<FocusOut>", lambda _e: self._on_policy_meta_changed())
+
+        preview_row = meta_row + 1
+        left.rowconfigure(preview_row, weight=1)
+        preview_box = self.ttk.LabelFrame(left, text="Live Sample Price Preview", padding=6)
+        preview_box.grid(row=preview_row, column=0, columnspan=3, sticky="nsew", pady=(10, 0))
+        self.policy_sample_preview_var = self.tk.StringVar(
+            value="Load a save or PZ catalog to see live sample prices."
+        )
+        self.ttk.Label(
+            preview_box,
+            textvariable=self.policy_sample_preview_var,
+            justify="left",
+            anchor="nw",
+        ).pack(fill="both", expand=True)
 
         # Right: Granular Rules Sub-Notebook
         right = self.ttk.Frame(body)
@@ -162,6 +163,33 @@ class SandboxMixin:
         self._build_policy_tags_mods_subtab()
         self._build_policy_items_rules_subtab()
         self._build_policy_diff_subtab()
+
+        # 3. Dedicated Bottom Action Footer (never clips!)
+        footer = self.ttk.Frame(self.policy_tab_frame)
+        footer.pack(fill="x", pady=(8, 0))
+
+        self.policy_auto_reprice_var = self.tk.BooleanVar(value=True)
+        self.ttk.Checkbutton(
+            footer, text="Auto-reprice", variable=self.policy_auto_reprice_var
+        ).pack(side="left", padx=(0, 10))
+
+        self.policy_banner_var = self.tk.StringVar(
+            value="Shared with in-game Economy Studio (local/marketsense/presets)."
+        )
+        self.ttk.Label(
+            footer, textvariable=self.policy_banner_var, anchor="w"
+        ).pack(side="left", fill="x", expand=True)
+
+        self.policy_write_save_btn = self.ttk.Button(
+            footer, text="Write to Save…", command=self._policy_write_to_save, state="disabled"
+        )
+        self.policy_write_save_btn.pack(side="right", padx=(6, 0))
+        self.ttk.Button(
+            footer, text="Stage for New World", command=self._policy_stage_to_pz
+        ).pack(side="right", padx=(6, 0))
+        self.ttk.Button(
+            footer, text="Apply Policy", command=self.apply_policy_reprice
+        ).pack(side="right", padx=(6, 0))
 
         self._refresh_policy_studio_ui()
 
@@ -349,6 +377,7 @@ class SandboxMixin:
         self._sync_sandbox_preset_from_policy()
         self._refresh_policy_studio_ui()
         self._refresh_policy_diff_from_lua()
+        self._schedule_auto_reprice()
 
     def _on_global_slider_changed(self, key: str) -> None:
         if self._policy_syncing:
@@ -364,6 +393,26 @@ class SandboxMixin:
         self._policy_syncing = True
         self.builtin_preset_var.set(_PRESET_CHOICES[g["economyPreset"] - 1])
         self._policy_syncing = False
+        self._schedule_auto_reprice()
+
+    def _schedule_auto_reprice(self) -> None:
+        if not getattr(self, "master_rows", None):
+            return
+        auto_var = getattr(self, "policy_auto_reprice_var", None)
+        if auto_var is None or not auto_var.get():
+            return
+        prev = getattr(self, "_policy_auto_reprice_id", None)
+        if prev is not None:
+            try:
+                self.root.after_cancel(prev)
+            except (RuntimeError, self.tk.TclError):
+                pass
+        self._policy_auto_reprice_id = self.root.after(350, self._run_scheduled_auto_reprice)
+
+    def _run_scheduled_auto_reprice(self) -> None:
+        self._policy_auto_reprice_id = None
+        if not self.busy and getattr(self, "master_rows", None):
+            self.apply_policy_reprice()
 
     def _on_seed_changed(self) -> None:
         if self._policy_syncing:
@@ -373,6 +422,7 @@ class SandboxMixin:
         except (ValueError, self.tk.TclError):
             return
         self.active_policy.setdefault("global", {})["priceVariationSeed"] = seed
+        self._schedule_auto_reprice()
 
     def _on_policy_meta_changed(self) -> None:
         self.active_policy.setdefault("meta", {})["name"] = self.policy_name_var.get().strip() or "Default Economy"
@@ -697,10 +747,57 @@ class SandboxMixin:
             )
             self.policy_diff_by_iid[iid] = row
         self.policy_banner_var.set(
-            f"Active Policy: {(self.active_policy.get('meta') or {}).get('name', 'Default Economy')} "
-            f"| {len(self.policy_diff_rows)} custom changes | fp={self.policy_fingerprint or '—'} "
-            "| Click 'Apply Policy (Fast Reprice)' to update all tabs."
+            f"{(self.active_policy.get('meta') or {}).get('name', 'Default Economy')} "
+            f"· {len(self.policy_diff_rows)} changes · fp={self.policy_fingerprint or '—'}"
         )
+
+    def _refresh_policy_sample_preview(self) -> None:
+        if not hasattr(self, "policy_sample_preview_var"):
+            return
+        rows = getattr(self, "master_rows", None) or []
+        if not rows:
+            self.policy_sample_preview_var.set(
+                "Load a save or PZ catalog to see live sample prices."
+            )
+            return
+        by_ft = {str(r.get("fullType") or ""): r for r in rows}
+        anchors = (
+            "Base.Apple",
+            "Base.TinnedBeans",
+            "Base.Bandage",
+            "Base.Axe",
+            "Base.WalkieTalkie1",
+            "Base.NailsBox",
+        )
+        lines: list[str] = []
+        for ft in anchors:
+            row = by_ft.get(ft)
+            if not row:
+                continue
+            base_p = int(row.get("baselinePrice") or row.get("price") or 0)
+            cur_p = int(row.get("price") or 0)
+            if row.get("policyBlocked"):
+                lines.append(f"{ft:<22} ${base_p:>4} -> [BLOCKED]")
+            else:
+                delta = cur_p - base_p
+                suffix = f" ({delta:+d})" if delta != 0 else ""
+                lines.append(f"{ft:<22} ${base_p:>4} -> ${cur_p:>4}{suffix}")
+        if not lines:
+            for row in rows[:5]:
+                ft = str(row.get("fullType") or "")
+                lines.append(f"{ft:<22} ${int(row.get('price') or 0):>4}")
+        self.policy_sample_preview_var.set("\n".join(lines))
+
+    def _update_write_to_save_button(self) -> None:
+        btn = getattr(self, "policy_write_save_btn", None)
+        if btn is None:
+            return
+        rec = getattr(self, "loaded_save_record", None)
+        if rec is not None and getattr(rec, "world_uuid", None):
+            short_name = rec.save_name[:18] + ("…" if len(rec.save_name) > 18 else "")
+            btn.configure(text=f"Write to {short_name}…", state="normal")
+        else:
+            btn.configure(text="Write to Save…", state="disabled")
 
     def _refresh_policy_catalog_choices(self) -> None:
         rows = getattr(self, "master_rows", None) or []
@@ -766,6 +863,8 @@ class SandboxMixin:
                 self.policy_preset_var.set(names[0])
             self._refresh_policy_catalog_choices()
             self._refresh_policy_diff_tree()
+            self._refresh_policy_sample_preview()
+            self._update_write_to_save_button()
         finally:
             self._policy_syncing = False
 
