@@ -3,26 +3,41 @@ T.addPackagePaths()
 
 _G.unpack = _G.unpack or table.unpack
 local written = {}
-_G.getFileReader = function(path)
-    local source = written[path]
-    if not source then return nil end
-    local lines = {}
-    for line in string.gmatch(string.gsub(source, "\r\n", "\n"), "[^\n]*") do
-        lines[#lines + 1] = line
+local function splitLines(source)
+    local normalized = string.gsub(tostring(source or ""), "\r\n", "\n")
+    local lines, pos, len = {}, 1, #normalized
+    while pos <= len do
+        local nl = string.find(normalized, "\n", pos, true)
+        if not nl then
+            lines[#lines + 1] = string.sub(normalized, pos, len)
+            break
+        end
+        lines[#lines + 1] = string.sub(normalized, pos, nl - 1)
+        pos = nl + 1
     end
-    local position = 0
-    return {
-        readLine = function()
-            position = position + 1
-            return lines[position]
-        end,
-        close = function() end,
-    }
+    return lines
 end
-_G.getFileWriter = function(path)
+_G.getModStorage = function()
     return {
-        write = function(_, content) written[path] = content end,
-        close = function() end,
+        reader = function(_, path)
+            local source = written[path]
+            if not source then return nil end
+            local lines = splitLines(source)
+            local position = 0
+            return {
+                readLine = function()
+                    position = position + 1
+                    return lines[position]
+                end,
+                close = function() end,
+            }
+        end,
+        writer = function(_, path)
+            return {
+                write = function(_, content) written[path] = content end,
+                close = function() end,
+            }
+        end,
     }
 end
 _G.getActivatedMods = function() return {} end
@@ -90,5 +105,40 @@ T.falsy(registry.state.rebuildPending,
     "completed scheduled rebuild clears the pending state")
 T.truthy(registry.state.catalog and registry.state.catalog.total >= 1,
     "completed scheduled rebuild publishes the generated catalog")
+
+-- Verify runtime SandboxVars hydration & OnMainMenuEnter session reset hooks
+local initModDataHandlers = {}
+local mainMenuHandlers = {}
+_G.Events.OnInitGlobalModData = {
+    Add = function(fn) initModDataHandlers[#initModDataHandlers + 1] = fn end,
+}
+_G.Events.OnMainMenuEnter = {
+    Add = function(fn) mainMenuHandlers[#mainMenuHandlers + 1] = fn end,
+}
+_G.Events.OnGameBoot = { Add = function() end }
+_G.Events.OnGameStart = { Add = function() end }
+_G.Events.OnServerStarted = { Add = function() end }
+_G.Events.OnResetLua = { Add = function() end }
+
+T.load("MarketSense/MS_RegistryHook.lua")
+T.equal(#initModDataHandlers, 1, "MS_RegistryHook registers OnInitGlobalModData sandbox refresh")
+T.equal(#mainMenuHandlers, 1, "MS_RegistryHook registers OnMainMenuEnter session reset")
+
+local basePrice = api.GetPrice("Base.SchedulerProbe")
+T.truthy(basePrice > 0, "baseline catalog price computed")
+
+_G.SandboxVars = {
+    MarketSense = {
+        PriceMultiplierPercent = 100,
+    },
+}
+initModDataHandlers[1]()
+local doubledPrice = api.GetPrice("Base.SchedulerProbe")
+T.truthy(doubledPrice > basePrice,
+    "OnInitGlobalModData hydrates SandboxVars.MarketSense and refreshes catalog prices")
+
+mainMenuHandlers[1]()
+T.equal(MarketSense.RuntimeCache.getStats().details, 0,
+    "OnMainMenuEnter clears MarketSense RuntimeCache")
 
 T.finish("marketsense_runtime_scheduler_smoke")

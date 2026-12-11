@@ -13,6 +13,10 @@
 
 require "MarketSense/MS_Core"
 
+local function _sortAsc(left, right)
+    return left < right
+end
+
 MarketSense = MarketSense or {}
 MarketSense.ItemAvailability = MarketSense.ItemAvailability or {}
 
@@ -615,7 +619,7 @@ local function stepRuntimeSources(job, maxItems, maxMs, startedAt)
 end
 
 RUNTIME_SOURCES = {
-    -- 42.20 keeps direct room/container entries in Distributions and the
+    -- PZ 42.23 keeps direct room/container entries in Distributions and the
     -- procedural tables below it.  Keep both: some valid items are only
     -- present in one of these layers.
     { name = "Distributions", channel = "loot" },
@@ -904,10 +908,10 @@ function Availability.get(fullType)
     else
         recordRarity, raritySource, rarityConfidence, rarityEvidence = lootRarity(nil)
     end
-    table.sort(channels)
-    table.sort(references)
-    table.sort(exclusions)
-    table.sort(engineSignals)
+    table.sort(channels, _sortAsc)
+    table.sort(references, _sortAsc)
+    table.sort(exclusions, _sortAsc)
+    table.sort(engineSignals, _sortAsc)
 
     local status = #exclusions > 0 and "excluded"
         or #channels > 0 and "obtainable" or "uncertain"

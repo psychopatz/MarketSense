@@ -439,7 +439,8 @@ local containerHeuristicText = Window.BuildPriceHeuristicSummary({
     },
 })
 T.equal(containerHeuristicText,
-    "Pricing: ready | subtype=ContainerBagBackpack | capacity=27 | reduction=65 | weight=1.0 | yield=not_detected",
+    "Pricing: ready | subtype=ContainerBagBackpack | capacity=27 | reduction=65 | weight="
+        .. tostring(1.0) .. " | yield=not_detected",
     "catalog displays container heuristic evidence")
 local electronicsHeuristicText = Window.BuildPriceHeuristicSummary({
     priceHeuristic = {

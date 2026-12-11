@@ -2,11 +2,15 @@ local T = require "tests/support/test"
 T.addPackagePaths()
 
 _G.unpack = _G.unpack or table.unpack
-_G.getFileReader = function() return nil end
-_G.getFileWriter = function()
+_G.getModStorage = function()
     return {
-        write = function() end,
-        close = function() end,
+        reader = function() return nil end,
+        writer = function()
+            return {
+                write = function() end,
+                close = function() end,
+            }
+        end,
     }
 end
 

@@ -150,13 +150,6 @@ function MarketSense.Config.applySandboxOptions()
             percent = math.max(-100, math.min(1000, percent))
             runtime.pricing.baseMultiplierPercent = percent
             runtime.pricing.baseMultiplier = 1.0 + (percent / 100.0)
-        elseif vars.PriceMultiplier ~= nil then
-            -- Compatibility for worlds created with the old 1.0 = neutral
-            -- decimal multiplier. New worlds use the integer-percent option.
-            runtime.pricing.baseMultiplier = tonumber(vars.PriceMultiplier) or 1.0
-            runtime.pricing.baseMultiplierPercent = math.floor(
-                ((runtime.pricing.baseMultiplier - 1.0) * 100.0) + 0.5
-            )
         end
         if vars.PriceGlobalValue ~= nil then
             runtime.pricing.globalValue = math.floor(tonumber(vars.PriceGlobalValue) or 0)
@@ -166,12 +159,6 @@ function MarketSense.Config.applySandboxOptions()
             percent = math.max(0, math.min(50, percent))
             runtime.pricing.contrastPercent = percent
             runtime.pricing.contrastStrength = percent / 100.0
-        elseif vars.PriceContrastStrength ~= nil then
-            runtime.pricing.contrastStrength = math.max(0,
-                math.min(0.50, tonumber(vars.PriceContrastStrength) or 0))
-            runtime.pricing.contrastPercent = math.floor(
-                (runtime.pricing.contrastStrength * 100.0) + 0.5
-            )
         end
         if vars.PriceVariationEnabled ~= nil then
             runtime.pricing.variationEnabled = vars.PriceVariationEnabled == true
@@ -183,12 +170,6 @@ function MarketSense.Config.applySandboxOptions()
             percent = math.max(0, math.min(50, percent))
             runtime.pricing.variationPercent = percent
             runtime.pricing.variationStrength = percent / 100.0
-        elseif vars.PriceVariationStrength ~= nil then
-            runtime.pricing.variationStrength = math.max(0,
-                math.min(0.50, tonumber(vars.PriceVariationStrength) or 0))
-            runtime.pricing.variationPercent = math.floor(
-                (runtime.pricing.variationStrength * 100.0) + 0.5
-            )
         end
         if vars.PriceVariationSalt ~= nil then
             runtime.pricing.variationSalt = math.floor(tonumber(vars.PriceVariationSalt) or 1)

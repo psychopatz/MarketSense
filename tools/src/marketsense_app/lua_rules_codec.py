@@ -89,7 +89,7 @@ local function encode(value, force_object)
     return "{" .. table.concat(result, ",") .. "}"
 end
 
-local value = dofile(arg[1])
+local value = dofile(assert(os.getenv("MARKETSENSE_RULE_PATH"), "missing MARKETSENSE_RULE_PATH"))
 if type(value) ~= "table" then
     error("runtime-rules data must return a table")
 end
@@ -104,16 +104,19 @@ def load_rules(path: Path | None = None, lua: str | None = None) -> dict[str, An
     if not target.is_file():
         return default_rules()
     interpreter = lua or find_lua(None)
+    env = dict(os.environ)
+    env["MARKETSENSE_RULE_PATH"] = str(target)
     try:
         process = subprocess.run(
-            # A standalone '-' tells Lua to use stdin as its script, leaving
-            # the real data path in arg[1] on Lua 5.1, 5.3, and LuaJIT alike.
-            [interpreter, "-e", _LUA_TO_JSON, "-", str(target)],
+            # Pass path via environment variable so Lua 5.1, 5.3, 5.4, and LuaJIT
+            # all execute -e identically (Lua 5.1 runs -e before populating arg).
+            [interpreter, "-e", _LUA_TO_JSON],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             check=False,
             timeout=30,
+            env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RuntimeRuleError(f"Could not run Lua while reading {target}: {error}") from error

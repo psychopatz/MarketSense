@@ -32,6 +32,31 @@ local drawMarketItemRow = Presentation.drawMarketItemRow
 local DETAIL_HEIGHT = 210
 local DETAIL_GAP = 10
 
+local function compareCatalogRows(left, right)
+    local leftPath = left.categoryPath or {}
+    local rightPath = right.categoryPath or {}
+    for index = 1, math.max(#leftPath, #rightPath) do
+        local leftPart = tostring(leftPath[index] or "")
+        local rightPart = tostring(rightPath[index] or "")
+        if index == 1 then
+            local leftOrder = CATEGORY_ORDER[leftPart] or 999
+            local rightOrder = CATEGORY_ORDER[rightPart] or 999
+            if leftOrder ~= rightOrder then
+                return leftOrder < rightOrder
+            end
+        end
+        if lower(leftPart) ~= lower(rightPart) then
+            return lower(leftPart) < lower(rightPart)
+        end
+    end
+    local leftName = lower(left.displayName or left.fullType)
+    local rightName = lower(right.displayName or right.fullType)
+    if leftName == rightName then
+        return tostring(left.fullType) < tostring(right.fullType)
+    end
+    return leftName < rightName
+end
+
 MarketSenseItemCatalogDebugWindow = PsychopatzWindow:derive(
     "MarketSenseItemCatalogDebugWindow"
 )
@@ -215,30 +240,7 @@ function MarketSenseItemCatalogDebugWindow:refreshCatalog()
     -- the source is kept in display order.  This matters while typing into
     -- the search box: filtering remains O(n), but does not sort thousands of
     -- rows on every keystroke.
-    table.sort(self.allItems, function(left, right)
-        local leftPath = left.categoryPath or {}
-        local rightPath = right.categoryPath or {}
-        for index = 1, math.max(#leftPath, #rightPath) do
-            local leftPart = tostring(leftPath[index] or "")
-            local rightPart = tostring(rightPath[index] or "")
-            if index == 1 then
-                local leftOrder = CATEGORY_ORDER[leftPart] or 999
-                local rightOrder = CATEGORY_ORDER[rightPart] or 999
-                if leftOrder ~= rightOrder then
-                    return leftOrder < rightOrder
-                end
-            end
-            if lower(leftPart) ~= lower(rightPart) then
-                return lower(leftPart) < lower(rightPart)
-            end
-        end
-        local leftName = lower(left.displayName or left.fullType)
-        local rightName = lower(right.displayName or right.fullType)
-        if leftName == rightName then
-            return tostring(left.fullType) < tostring(right.fullType)
-        end
-        return leftName < rightName
-    end)
+    table.sort(self.allItems, compareCatalogRows)
     self:rebuildFilterOptions()
     self:refreshVisibleItems()
     local state = MarketSense and MarketSense.ItemsRegistry

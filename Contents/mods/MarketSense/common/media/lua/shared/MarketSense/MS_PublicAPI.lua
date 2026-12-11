@@ -183,12 +183,49 @@ local requestQueue = MarketSense._priceRequestQueue or {
 }
 MarketSense._priceRequestQueue = requestQueue
 
+local QUEUE_TICK_ID = "marketsense.price_request_queue"
+
 local function stopRequestQueue()
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Unsubscribe) == "function" then
+        tickBus.Unsubscribe(QUEUE_TICK_ID)
+    end
     if requestQueue.handler and Events and Events.OnTick
         and type(Events.OnTick.Remove) == "function" then
         Events.OnTick.Remove(requestQueue.handler)
     end
     requestQueue.handler = nil
+    requestQueue.tickBusActive = false
+end
+
+function API.RefreshSandboxPolicy()
+    if MarketSense.Config and type(MarketSense.Config.applySandboxOptions) == "function" then
+        MarketSense.Config.applySandboxOptions()
+    end
+    Cache.clear()
+    if MarketSense.ItemsRegistry and type(MarketSense.ItemsRegistry.refreshCatalogPrices) == "function" then
+        MarketSense.ItemsRegistry.refreshCatalogPrices()
+    end
+    return true
+end
+
+function API.ResetSessionState()
+    stopRequestQueue()
+    requestQueue.requests = {}
+    if MarketSense.ItemsRegistry and type(MarketSense.ItemsRegistry.cancelPendingRebuild) == "function" then
+        MarketSense.ItemsRegistry.cancelPendingRebuild()
+    end
+    Cache.clear()
+    if MarketSense.YieldResolver and type(MarketSense.YieldResolver.clear) == "function" then
+        MarketSense.YieldResolver.clear()
+    end
+    if MarketSense.ItemCatalogDebugWindow and MarketSense.ItemCatalogDebugWindow.instance then
+        pcall(function()
+            MarketSense.ItemCatalogDebugWindow.instance:close()
+        end)
+        MarketSense.ItemCatalogDebugWindow.instance = nil
+    end
+    return true
 end
 
 local function processRequestQueue()
@@ -251,7 +288,13 @@ function API.RequestPriceDetails(fullTypes, callback, withAudit)
     }
     requestQueue.requests[#requestQueue.requests + 1] = request
 
-    if not requestQueue.handler and Events and Events.OnTick
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Subscribe) == "function" then
+        if not requestQueue.tickBusActive then
+            requestQueue.tickBusActive = true
+            tickBus.Subscribe(QUEUE_TICK_ID, processRequestQueue, { priority = 185 })
+        end
+    elseif not requestQueue.handler and Events and Events.OnTick
         and type(Events.OnTick.Add) == "function" then
         requestQueue.handler = processRequestQueue
         Events.OnTick.Add(requestQueue.handler)

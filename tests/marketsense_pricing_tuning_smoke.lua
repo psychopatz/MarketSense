@@ -258,15 +258,15 @@ T.equal(Runtime.pricing.categoryBands.Food.max, 600,
 _G.SandboxVars = nil
 Config.applySandboxOptions()
 _G.SandboxVars = { MarketSense = {
-    PriceMultiplier = 2,
-    PriceContrastStrength = 0.25,
+    PriceMultiplierPercent = 100,
+    PriceContrastPercent = 25,
     PriceVariationEnabled = false,
 }}
 Config.applySandboxOptions()
 T.equal(Runtime.pricing.baseMultiplier, 2,
-    "existing sandbox multiplier remains compatible")
+    "integer-percent sandbox multiplier applies cleanly")
 T.equal(Runtime.pricing.contrastStrength, 0.25,
-    "existing sandbox contrast option remains compatible")
+    "integer-percent sandbox contrast option applies cleanly")
 local doubledPrice = Pricing.applyBalances(readyContext(), baseDetails)
 T.equal(doubledPrice, basePrice * 2, "sandbox multiplier is applied exactly once")
 _G.SandboxVars = nil

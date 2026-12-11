@@ -79,14 +79,18 @@ local indexLines = {}
 for line in string.gmatch(string.gsub(serializedIndex, "\r\n", "\n"), "[^\n]+") do
     indexLines[#indexLines + 1] = line
 end
-_G.getFileReader = function()
-    local position = 0
+_G.getModStorage = function()
     return {
-        readLine = function()
-            position = position + 1
-            return indexLines[position]
+        reader = function()
+            local position = 0
+            return {
+                readLine = function()
+                    position = position + 1
+                    return indexLines[position]
+                end,
+                close = function() end,
+            }
         end,
-        close = function() end,
     }
 end
 local parsedIndex = assert(ioLayer.parseLuaTableFile("MS_Items/MS_ItemsIndex.txt"))
@@ -97,7 +101,7 @@ T.equal(parsedIndex.pricingConfigHash, shared.buildPricingConfigHash(),
     "pricing configuration is persisted in the runtime index")
 T.equal(parsedIndex.intrinsicConfigHash, shared.buildIntrinsicConfigHash(),
     "intrinsic configuration is persisted in the runtime index")
-_G.getFileReader = nil
+_G.getModStorage = nil
 
 local leanLines = {
     "# schema=MS_ITEMS_V2",
@@ -111,14 +115,18 @@ local leanLines = {
     "Base.CachedDish|42|1|4|Pot%7CLarge|retained|1.5|1|Base.Pot|pot|replace_on_use|vessel_v1|0|sealed",
     "",
 }
-_G.getFileReader = function()
-    local position = 0
+_G.getModStorage = function()
     return {
-        readLine = function()
-            position = position + 1
-            return leanLines[position]
+        reader = function()
+            local position = 0
+            return {
+                readLine = function()
+                    position = position + 1
+                    return leanLines[position]
+                end,
+                close = function() end,
+            }
         end,
-        close = function() end,
     }
 end
 local parsedLean = assert(ioLayer.parseLeanFile("Food/Dish/Prepared.txt"))
@@ -128,7 +136,7 @@ T.equal(cachedRow[5].vesselName, "Pot|Large", "lean cache decodes vessel identit
 T.equal(cachedRow[5].vesselState, "retained", "lean cache stores vessel state")
 T.equal(cachedRow[5].capacity, 1.5, "lean cache stores vessel capacity")
 T.equal(cachedRow[7], "sealed", "lean cache stores food state policy input")
-_G.getFileReader = nil
+_G.getModStorage = nil
 
 _G.getGameTime = function()
     return {

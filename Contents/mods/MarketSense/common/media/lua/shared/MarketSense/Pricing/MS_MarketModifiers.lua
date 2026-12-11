@@ -4,6 +4,10 @@ require "MarketSense/MS_HeuristicsDB"
 require "MarketSense/signatures/tags/MS_TagMapper"
 require "MarketSense/Pricing/MS_PricingUtils"
 
+local function _sortAsc(left, right)
+    return left < right
+end
+
 MarketSense = MarketSense or {}
 MarketSense.MarketModifiers = MarketSense.MarketModifiers or {}
 
@@ -211,7 +215,7 @@ local function uniqueTags(details)
     end
     for _, tag in ipairs(details and details.tags or {}) do append(tag) end
     for _, tag in ipairs(details and details.expandedTags or {}) do append(tag) end
-    table.sort(values)
+    table.sort(values, _sortAsc)
     return values
 end
 

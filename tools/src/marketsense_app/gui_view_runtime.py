@@ -55,7 +55,7 @@ def initialize_runtime(
 
     root.title(
         f"MarketSense Inspector — Project Zomboid "
-        f"{getattr(args, 'game_version', '42.20')}"
+        f"{getattr(args, 'game_version', '42.23')}"
     )
     root.geometry("1280x860")
     root.minsize(980, 680)
@@ -103,7 +103,7 @@ def initialize_runtime(
     view.version_var = view.tk.StringVar(
         value=str(
             view.preferences.get("gameVersion")
-            or getattr(args, "game_version", "42.20")
+            or getattr(args, "game_version", "42.23")
         )
     )
     view.game_root_var = view.tk.StringVar(

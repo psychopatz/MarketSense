@@ -24,6 +24,7 @@ Registry.ensureLoaded = Runtime.ensureLoaded
 Registry.regenerate = Runtime.rebuildCache
 Registry.refreshCatalogPrices = Runtime.refreshCatalogPrices
 Registry.scheduleRebuild = Runtime.scheduleRebuild
+Registry.cancelPendingRebuild = Runtime.cancelPendingRebuild
 
 local Query = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Query"
 Registry.queryItems = Query.query

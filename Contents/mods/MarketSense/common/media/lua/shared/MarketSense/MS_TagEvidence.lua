@@ -1,6 +1,6 @@
 -- Shared item-script tag matching.
 --
--- PZ 42.20 commonly exposes tags as Base:<tag>, while workshop authors may
+-- PZ 42.23 commonly exposes tags as Base:<tag>, while workshop authors may
 -- use their own namespace.  PropertyReader keeps both the raw tag list and a
 -- punctuation-stripped lookup table, so signatures must compare the suffix
 -- rather than assuming the Base namespace.

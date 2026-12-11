@@ -2,6 +2,14 @@ local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
 local Availability = require "MarketSense/MS_ItemAvailability"
 
+local function _sortAsc(left, right)
+    return left < right
+end
+
+local function _sortGroupItem(left, right)
+    return tostring(left.item) < tostring(right.item)
+end
+
 local Build = {}
 local Registry = Shared.Registry
 local Core = Shared.Core
@@ -609,13 +617,11 @@ function Build.writeGroupedFiles(grouped, activeState, sourceManifestHash)
         for groupKey in pairs(payload.groups or {}) do
             keys[#keys + 1] = groupKey
         end
-        table.sort(keys)
+        table.sort(keys, _sortAsc)
 
         for _, groupKey in ipairs(keys) do
             local group = payload.groups[groupKey]
-            table.sort(group.items, function(left, right)
-                return tostring(left.item) < tostring(right.item)
-            end)
+            table.sort(group.items, _sortGroupItem)
 
             content[#content + 1] = "@origin=" .. tostring(group.origin or "Vanilla")
             content[#content + 1] = "@tags=" .. Shared.join(group.tags or {}, "|")

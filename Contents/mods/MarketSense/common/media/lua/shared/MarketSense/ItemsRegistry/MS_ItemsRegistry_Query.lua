@@ -1,5 +1,9 @@
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 
+local function _sortAsc(left, right)
+    return left < right
+end
+
 local Query = {}
 local Registry = Shared.Registry
 local Core = Shared.Core
@@ -103,19 +107,19 @@ local function buildIndex()
         end
     end
 
-    table.sort(index.all)
-    table.sort(index.obtainable)
-    table.sort(index.modded)
-    table.sort(index.obtainableModded)
-    for _, rows in pairs(index.byCategory) do table.sort(rows) end
+    table.sort(index.all, _sortAsc)
+    table.sort(index.obtainable, _sortAsc)
+    table.sort(index.modded, _sortAsc)
+    table.sort(index.obtainableModded, _sortAsc)
+    for _, rows in pairs(index.byCategory) do table.sort(rows, _sortAsc) end
     for _, rows in pairs(index.obtainableByCategory) do
-        table.sort(rows)
+        table.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.moddedByCategory) do
-        table.sort(rows)
+        table.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.obtainableModdedByCategory) do
-        table.sort(rows)
+        table.sort(rows, _sortAsc)
     end
     return index
 end

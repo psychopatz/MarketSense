@@ -6,6 +6,61 @@ local Core = Shared.Core
 local TagUtils = Shared.TagUtils
 local Config = Shared.Config
 
+local STORAGE_MOD_ID = "MarketSense"
+
+local function getStorageHandle()
+    if type(getModStorage) ~= "function" then
+        return nil
+    end
+    local ok, handle = pcall(getModStorage, STORAGE_MOD_ID)
+    if not ok or not handle then
+        return nil
+    end
+    return handle
+end
+
+local function openReader(path)
+    local storage = getStorageHandle()
+    if not storage or type(storage.reader) ~= "function" then
+        return nil
+    end
+    local ok, reader = pcall(storage.reader, storage, path)
+    if not ok then
+        return nil
+    end
+    return reader
+end
+
+local function openWriter(path)
+    local storage = getStorageHandle()
+    if not storage or type(storage.writer) ~= "function" then
+        return nil
+    end
+    local ok, writer = pcall(storage.writer, storage, path)
+    if not ok then
+        return nil
+    end
+    return writer
+end
+
+local function compareFileEntries(left, right)
+    local leftOrder = Shared.CATEGORY_ORDER[left.root or left.category] or 999
+    local rightOrder = Shared.CATEGORY_ORDER[right.root or right.category] or 999
+    if leftOrder ~= rightOrder then
+        return leftOrder < rightOrder
+    end
+    if (left.root or left.category) ~= (right.root or right.category) then
+        return tostring(left.root or left.category) < tostring(right.root or right.category)
+    end
+    if left.subcategory ~= right.subcategory then
+        return tostring(left.subcategory) < tostring(right.subcategory)
+    end
+    if tostring(left.leaf or "") ~= tostring(right.leaf or "") then
+        return tostring(left.leaf or "") < tostring(right.leaf or "")
+    end
+    return tostring(left.path) < tostring(right.path)
+end
+
 local function skipWhitespace(text, position)
     while position <= #text do
         local character = string.sub(text, position, position)
@@ -94,12 +149,11 @@ local function readFileEntry(line)
     return entry
 end
 
--- The runtime cache is written under Zomboid/Lua, where PZ deliberately does
--- not expose load/loadstring.  Keep the existing .txt manifest shape for
--- tooling compatibility, but parse only the fields emitted by serializeIndex
--- instead of executing arbitrary file contents.
+-- The runtime cache is written under Zomboid/mod_storage/marketsense, where PZ
+-- deliberately does not expose load/loadstring. Parse only the fields emitted
+-- by serializeIndex instead of executing arbitrary file contents.
 function IO.parseLuaTableFile(path)
-    local reader = getFileReader(path, false)
+    local reader = openReader(path)
     if not reader then
         return nil
     end
@@ -209,7 +263,7 @@ function IO.serializeIndex(indexData)
 end
 
 function IO.writeFile(path, content)
-    local writer = getFileWriter(path, true, false)
+    local writer = openWriter(path)
     if not writer then
         Shared.log("Warn", "Failed to open cache file for writing: " .. tostring(path) .. " (expected under " .. Registry.OUTPUT_HINT .. ")")
         return false
@@ -298,27 +352,11 @@ function IO.loadIndex()
 end
 
 function IO.sortFileEntries(files)
-    table.sort(files, function(left, right)
-        local leftOrder = Shared.CATEGORY_ORDER[left.root or left.category] or 999
-        local rightOrder = Shared.CATEGORY_ORDER[right.root or right.category] or 999
-        if leftOrder ~= rightOrder then
-            return leftOrder < rightOrder
-        end
-        if (left.root or left.category) ~= (right.root or right.category) then
-            return tostring(left.root or left.category) < tostring(right.root or right.category)
-        end
-        if left.subcategory ~= right.subcategory then
-            return tostring(left.subcategory) < tostring(right.subcategory)
-        end
-        if tostring(left.leaf or "") ~= tostring(right.leaf or "") then
-            return tostring(left.leaf or "") < tostring(right.leaf or "")
-        end
-        return tostring(left.path) < tostring(right.path)
-    end)
+    table.sort(files, compareFileEntries)
 end
 
 function IO.parseLeanFile(path)
-    local reader = getFileReader(Registry.ROOT_FOLDER .. "/" .. path, false)
+    local reader = openReader(Registry.ROOT_FOLDER .. "/" .. path)
     if not reader then
         return nil
     end

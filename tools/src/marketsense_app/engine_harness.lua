@@ -130,7 +130,8 @@ end
 local function run()
     if ran then return end
     ran = true
-    local output = getFileWriter and getFileWriter(outputName, true, false) or nil
+    local storage = type(getModStorage) == "function" and getModStorage("MarketSenseHarness") or nil
+    local output = storage and type(storage.writer) == "function" and storage:writer(outputName) or nil
     local function emit(line)
         if output then output:writeln(line) end
     end

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "gameVersion": "42.20",
+  "gameVersion": "42.23",
   "purpose": "Recommended MarketSense sandbox values used by the offline harness. Live sandbox-options.txt remains authoritative for Project Zomboid; entries missing there are shown as Python-only recommendations and are not silently treated as live declarations.",
   "recommendations": [
 

@@ -76,13 +76,13 @@ def _write_harness_mod(mod_root: Path, item_types: tuple[str, ...], instance: bo
     cases = [{"fullType": item_type} for item_type in item_types]
     source = source.replace("__MARKETSENSE_CASES__", lua_value(cases), 1)
     source = source.replace("__MARKETSENSE_INSTANCE__", "true" if instance else "false", 1)
-    version_root = mod_root / "42.20"
+    version_root = mod_root / "42.23"
     version_root.mkdir(parents=True, exist_ok=True)
     (version_root / "mod.info").write_text(
         "name=MarketSense Harness\n"
         "id=MarketSenseHarness\n"
         "description=Ephemeral MarketSense engine test runner.\n"
-        "versionMin=42.20\n"
+        "versionMin=42.23\n"
         "require=MarketSense\n",
         encoding="utf-8",
     )
@@ -192,13 +192,13 @@ def run_engine(options: EngineOptions) -> EngineResult:
         harness_lua = (
             mods_root
             / "MarketSenseHarness"
-            / "42.20"
+            / "42.23"
             / "media"
             / "lua"
             / "server"
             / "MarketSenseHarness.lua"
         )
-        result_file = cache_root / "Lua" / "MarketSenseHarnessOutput.json"
+        result_file = cache_root / "mod_storage" / "marketsenseharness" / "MarketSenseHarnessOutput.json"
 
         java_args = [
             str(java),

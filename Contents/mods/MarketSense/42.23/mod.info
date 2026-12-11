@@ -6,5 +6,5 @@ poster=poster.png
 icon=icon.png
 category=features
 version=1.0.0
-versionMin=42.20
+versionMin=42.23
 require=PsychopatzCore

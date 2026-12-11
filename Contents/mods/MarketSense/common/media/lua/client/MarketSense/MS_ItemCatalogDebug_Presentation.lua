@@ -373,6 +373,19 @@ local function originValue(row)
     return value ~= "" and value or nil
 end
 
+local function compareFilterOptions(left, right)
+    if left.kind ~= right.kind then
+        return (FILTER_KIND_ORDER[left.kind] or 999)
+            < (FILTER_KIND_ORDER[right.kind] or 999)
+    end
+    if left.kind == "category" and right.kind == "category" then
+        local leftOrder = CATEGORY_ORDER[left.value] or 999
+        local rightOrder = CATEGORY_ORDER[right.value] or 999
+        if leftOrder ~= rightOrder then return leftOrder < rightOrder end
+    end
+    return lower(left.label) < lower(right.label)
+end
+
 local function buildFilterOptions(items)
     local optionsByKey = {}
 
@@ -418,18 +431,7 @@ local function buildFilterOptions(items)
         options[#options + 1] = option
     end
 
-    table.sort(options, function(left, right)
-        if left.kind ~= right.kind then
-            return (FILTER_KIND_ORDER[left.kind] or 999)
-                < (FILTER_KIND_ORDER[right.kind] or 999)
-        end
-        if left.kind == "category" and right.kind == "category" then
-            local leftOrder = CATEGORY_ORDER[left.value] or 999
-            local rightOrder = CATEGORY_ORDER[right.value] or 999
-            if leftOrder ~= rightOrder then return leftOrder < rightOrder end
-        end
-        return lower(left.label) < lower(right.label)
-    end)
+    table.sort(options, compareFilterOptions)
     return options
 end
 

@@ -3,14 +3,18 @@ T.addPackagePaths()
 
 _G.unpack = _G.unpack or table.unpack
 
--- The real runtime cache uses PZ's file bridge. Keep the standalone API
+-- The real runtime cache uses PZ 42.23+ ModStorage. Keep the standalone API
 -- fixture explicit about the empty-cache contract instead of relying on a
 -- production-only global.
-_G.getFileReader = function() return nil end
-_G.getFileWriter = function()
+_G.getModStorage = function()
     return {
-        write = function() end,
-        close = function() end,
+        reader = function() return nil end,
+        writer = function()
+            return {
+                write = function() end,
+                close = function() end,
+            }
+        end,
     }
 end
 

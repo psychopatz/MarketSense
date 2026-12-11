@@ -119,7 +119,7 @@ def main() -> int:
     assert not (liquid_pricing_root / "MS_FluidPricing.lua").exists()
     assert not (liquid_pricing_root / "MS_LiquidPricing_Data.lua").exists()
     sandbox_options = (
-        ROOT / "Contents" / "mods" / "MarketSense" / "42.20" / "media"
+        ROOT / "Contents" / "mods" / "MarketSense" / "42.23" / "media"
         / "sandbox-options.txt"
     ).read_text(encoding="utf-8")
     assert "PriceResourceFuelValue" not in sandbox_options

@@ -21,8 +21,8 @@ Registry.GENERATOR_VERSION = 4
 Registry.PRICING_HEURISTIC_VERSION = 31
 Registry.SIGNATURE_VERSION = "market-sense-v25-battery-root"
 Registry.ROOT_FOLDER = "MS_Items"
--- PZ's getFileWriter only permits data extensions such as .txt/.json. The
--- index is a safe, line-parsed manifest persisted as .txt.
+-- PZ 42.23+ ModStorage restricts executable extensions; persist the line-parsed
+-- manifest as .txt under mod_storage/marketsense/MS_Items/.
 Registry.INDEX_PATH = Registry.ROOT_FOLDER .. "/MS_ItemsIndex.txt"
 Registry.REQUEST_PATH = Registry.ROOT_FOLDER .. "/MS_RebuildRequest.json"
 -- The grouped TXT files are the runtime catalog.  The prebuild audit was a
@@ -31,7 +31,7 @@ Registry.REQUEST_PATH = Registry.ROOT_FOLDER .. "/MS_RebuildRequest.json"
 -- every generation.
 Registry.WRITE_PREBUILD_AUDIT = false
 Registry.AUDIT_PATH = Registry.ROOT_FOLDER .. "/MS_PrebuildAudit.json"
-Registry.OUTPUT_HINT = "Zomboid/Lua/MS_Items/"
+Registry.OUTPUT_HINT = "Zomboid/mod_storage/marketsense/MS_Items/"
 
 Registry.state = Registry.state or {
     loaded = false,
@@ -92,6 +92,14 @@ local INTRINSIC_POLICY_KEYS = {
     marketModifiers = true,
 }
 
+local function _sortAsc(left, right)
+    return left < right
+end
+
+local function _sortKeyStr(left, right)
+    return tostring(left) < tostring(right)
+end
+
 local function appendConfigSignature(parts, prefix, value, seen, excluded)
     local valueType = type(value)
     if valueType == "function" or valueType == "userdata" or valueType == "thread" then
@@ -106,9 +114,7 @@ local function appendConfigSignature(parts, prefix, value, seen, excluded)
 
     local keys = {}
     for key in pairs(value) do keys[#keys + 1] = key end
-    table.sort(keys, function(left, right)
-        return tostring(left) < tostring(right)
-    end)
+    table.sort(keys, _sortKeyStr)
     for _, key in ipairs(keys) do
         local keyText = tostring(key)
         if keyText ~= "MasterList" and keyText ~= "ItemRegistryRevision"
@@ -122,7 +128,7 @@ end
 function Shared.buildPricingConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {})
-    table.sort(parts)
+    table.sort(parts, _sortAsc)
     return Text.stableHash(parts)
 end
 
@@ -132,7 +138,7 @@ end
 function Shared.buildIntrinsicConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {}, INTRINSIC_POLICY_KEYS)
-    table.sort(parts)
+    table.sort(parts, _sortAsc)
     return Text.stableHash(parts)
 end
 

@@ -145,7 +145,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--game-version",
         default=DEFAULT_GAME_VERSION,
-        help="Game version ceiling (default: 42.20); each mod uses its highest compatible folder.",
+        help="Game version ceiling (default: 42.23); each mod uses its highest compatible folder.",
     )
     parser.add_argument(
         "--no-base-game",

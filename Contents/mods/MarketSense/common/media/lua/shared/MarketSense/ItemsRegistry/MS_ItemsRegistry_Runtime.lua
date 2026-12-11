@@ -266,7 +266,13 @@ function Runtime.rebuildCache(reason)
     return result
 end
 
+local REBUILD_TICK_ID = "marketsense.items_registry.rebuild"
+
 local function removeRebuildHandler()
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Unsubscribe) == "function" then
+        tickBus.Unsubscribe(REBUILD_TICK_ID)
+    end
     local handler = Registry.state.rebuildHandler
     if handler and Events and Events.OnTick and type(Events.OnTick.Remove) == "function" then
         Events.OnTick.Remove(handler)
@@ -390,6 +396,15 @@ function Runtime.scheduleRebuild(reason)
     Registry.state.deferredRebuild = true
     Registry.state.rebuildReason = tostring(reason or "deferred")
     if Registry.state.rebuildScheduled then return true end
+
+    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+    if tickBus and type(tickBus.Subscribe) == "function" then
+        Registry.state.rebuildHandler = nil
+        Registry.state.rebuildScheduled = true
+        tickBus.Subscribe(REBUILD_TICK_ID, runScheduledRebuild, { priority = 180 })
+        return true
+    end
+
     if not Events or not Events.OnTick or type(Events.OnTick.Add) ~= "function" then
         return false
     end
