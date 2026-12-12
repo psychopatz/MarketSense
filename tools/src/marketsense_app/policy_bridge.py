@@ -515,6 +515,7 @@ def reprice_rows(
     sandbox_options: dict[str, Any] | None = None,
     include_baseline: bool = True,
     active_mods: list[str] | None = None,
+    world_gen_seed: str | None = None,
 ) -> dict[str, Any]:
     """Instantly re-price existing scan/catalog rows through the warm Lua worker."""
     compact = [_compact_row_for_reprice(r) for r in rows if r.get("fullType")]
@@ -528,6 +529,7 @@ def reprice_rows(
             "sandbox": sandbox_options or {},
             "includeBaseline": include_baseline,
             "activeMods": list(active_mods or []),
+            "worldGenSeed": str(world_gen_seed or ""),
         }
     )
     results_map: dict[str, dict[str, Any]] = res.get("results") or {}
@@ -566,6 +568,7 @@ def load_pz_catalog_as_rows(
     policy: dict[str, Any] | None = None,
     sandbox_options: dict[str, Any] | None = None,
     confidence_threshold: float = 0.5,
+    world_gen_seed: str | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
     """Load PZ's persisted PZS1 catalog.{a,b}.bin directly (< 0.5s) and apply active Policy."""
     rt_dir = Path(runtime_dir or DEFAULT_RUNTIME_ITEMS_DIR).expanduser().resolve()
@@ -638,6 +641,7 @@ def load_pz_catalog_as_rows(
         sandbox_options=sandbox_options,
         include_baseline=True,
         active_mods=active_mods,
+        world_gen_seed=world_gen_seed,
     )
     rows = reprice_res["rows"]
     from .models import WorkshopMod
@@ -690,6 +694,7 @@ def simulate_instance(
     fluid_ratio: float = 1.0,
     food_state: str = "fresh",
     sandbox_options: dict[str, Any] | None = None,
+    world_gen_seed: str | None = None,
 ) -> dict[str, Any]:
     worker = get_policy_worker(lua)
     payload: dict[str, Any] = {
@@ -701,6 +706,7 @@ def simulate_instance(
         "usesRatio": uses_ratio,
         "fluidRatio": fluid_ratio,
         "foodState": food_state,
+        "worldGenSeed": str(world_gen_seed or ""),
     }
     if not worker.is_seeded():
         payload["item"] = _compact_row_for_reprice(row)
@@ -712,10 +718,13 @@ def compare_policies(
     rows: list[dict[str, Any]],
     policy_a: dict[str, Any],
     policy_b: dict[str, Any],
+    *,
+    world_gen_seed_a: str | None = None,
+    world_gen_seed_b: str | None = None,
 ) -> dict[str, Any]:
     """Compare two policies across all rows, returning per-category & top-mover deltas."""
-    res_a = reprice_rows(lua, rows, policy=policy_a, include_baseline=False)
-    res_b = reprice_rows(lua, rows, policy=policy_b, include_baseline=False)
+    res_a = reprice_rows(lua, rows, policy=policy_a, include_baseline=False, world_gen_seed=world_gen_seed_a)
+    res_b = reprice_rows(lua, rows, policy=policy_b, include_baseline=False, world_gen_seed=world_gen_seed_b)
     map_a = res_a["results"]
     map_b = res_b["results"]
 

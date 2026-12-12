@@ -572,6 +572,8 @@ class ItemTreeMixin:
             self.sim_uses_var.set(uses)
             self.sim_fluid_var.set(fluid)
             food_state = str(self.sim_food_var.get() or "fresh")
+            loaded_rec = getattr(self, "loaded_save_record", None)
+            active_seed = str(getattr(loaded_rec, "world_seed", "") or "") if loaded_rec is not None else ""
             sim = simulate_instance(
                 lua,
                 row,
@@ -581,6 +583,7 @@ class ItemTreeMixin:
                 fluid_ratio=fluid / 100.0,
                 food_state=food_state,
                 sandbox_options=dict(getattr(self, "sandbox_overrides", {}) or {}),
+                world_gen_seed=active_seed,
             )
             tag = " [BLOCKED]" if sim.get("blocked") else ""
             fluid_note = (

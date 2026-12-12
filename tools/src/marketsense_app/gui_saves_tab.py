@@ -277,6 +277,11 @@ class SavesTabMixin:
             "", "end",
             values=("POLICY" if pol_name else "DEFAULT", "World Policy Shard", pol_name or "None (uses SandboxVars)"),
         )
+        if diag.get("worldSeed"):
+            self.save_diag_tree.insert(
+                "", "end",
+                values=("SEED", "World Seed (map_worldgen)", str(diag["worldSeed"])),
+            )
         for w in diag.get("warnings") or []:
             self.save_diag_tree.insert("", "end", values=("WARN", "Diagnostic", w))
         for k, v in sorted((diag.get("sandboxLegacy") or {}).items()):

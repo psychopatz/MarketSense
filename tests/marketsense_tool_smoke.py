@@ -906,6 +906,13 @@ Base.Shell|12|2|10
         (save_a_dir / "global_mod_data.bin").write_bytes(
             b"\x00\x01PsychopatzCore.WorldAnchor\x00worldUuid\x00" + uuid_a.encode("ascii") + b"\x00"
         )
+        seed_bytes = b"UnitTestSeed2026"
+        (save_a_dir / "map_worldgen.bin").write_bytes(
+            b"WGEN" + _struct.pack(">iH", 253, len(seed_bytes)) + seed_bytes
+        )
+
+        from marketsense_app.save_discovery import parse_map_worldgen_bin
+        assert parse_map_worldgen_bin(save_a_dir / "map_worldgen.bin") == "UnitTestSeed2026"
 
         parsed_opts, parsed_preset, sand_warns = parse_map_sand_bin(save_a_dir / "map_sand.bin")
         assert not sand_warns and parsed_preset == "HarshSavePreset"
@@ -927,12 +934,26 @@ Base.Shell|12|2|10
         assert len(found_saves) == 1
         rec_a = resolve_save("TestSaveA", saves_dir=saves_root, server_dir=ms_dir / "Server", worlds_root=worlds_root)
         assert rec_a.world_uuid == uuid_a
+        assert rec_a.world_seed == "UnitTestSeed2026"
         assert rec_a.sandbox_active == {"EconomyPreset": 3}
         assert "GlobalPricePercent" in rec_a.sandbox_legacy
         assert rec_a.policy is not None and rec_a.policy["items"]["Base.Apple"]["price"] == 500
         diag_a = diagnose_save(rec_a, runtime_dir=ms_dir)
+        assert diag_a["worldSeed"] == "UnitTestSeed2026"
         assert "Save Diagnosis: Sandbox/TestSaveA" in format_save_diagnosis(diag_a)
+        assert "UnitTestSeed2026" in format_save_diagnosis(diag_a)
         assert any("legacy/retired" in w for w in diag_a["warnings"])
+
+        # Verify world_gen_seed alters variation deterministically in PolicyWorker
+        var_pol = empty_policy("Seeded Variation")
+        var_pol["global"]["priceVariationPercent"] = 20
+        r_seed_a = reprice_rows(lua_bin, sample_rows, policy=var_pol, include_baseline=False, world_gen_seed="SeedAlpha")
+        r_seed_b = reprice_rows(lua_bin, sample_rows, policy=var_pol, include_baseline=False, world_gen_seed="SeedBeta")
+        r_seed_a2 = reprice_rows(lua_bin, sample_rows, policy=var_pol, include_baseline=False, world_gen_seed="SeedAlpha")
+        prices_a = [r["price"] for r in r_seed_a["rows"]]
+        prices_b = [r["price"] for r in r_seed_b["rows"]]
+        prices_a2 = [r["price"] for r in r_seed_a2["rows"]]
+        assert prices_a == prices_a2 and prices_a != prices_b, (prices_a, prices_b)
 
         # 9. Owned local ~/Zomboid/Workshop/<Repo>/Contents/mods/<Mod> discovery, load-order preservation & fluid simulation
         from marketsense_app.workshop_paths import candidate_mod_roots

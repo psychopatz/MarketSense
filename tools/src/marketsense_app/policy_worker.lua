@@ -149,11 +149,23 @@ local function seedCatalog(itemsList, key)
     return count
 end
 
-local function policyApplyKey(policy, sandbox)
+local function applyWorldGenSeed(seed)
+    if type(seed) == "string" and seed ~= "" then
+        _G.WorldGenParams = {
+            INSTANCE = {
+                getSeedString = function() return seed end,
+            },
+        }
+    else
+        _G.WorldGenParams = nil
+    end
+end
+
+local function policyApplyKey(policy, sandbox, worldGenSeed)
     local clean = PolicySchema.Sanitize(policy or {})
     local fp = PolicySchema.Fingerprint(clean)
     local sbPreset = type(sandbox) == "table" and tostring(sandbox.EconomyPreset or "") or ""
-    return fp .. "|" .. sbPreset .. "|" .. tostring(seededKey or "")
+    return fp .. "|" .. sbPreset .. "|" .. tostring(worldGenSeed or "") .. "|" .. tostring(seededKey or "")
 end
 
 local function handleRequest(request)
@@ -224,9 +236,11 @@ local function handleRequest(request)
         if type(request.items) == "table" and #request.items > 0 then
             seedCatalog(request.items, request.catalogKey)
         end
+        local worldSeed = type(request.worldGenSeed) == "string" and request.worldGenSeed or ""
+        applyWorldGenSeed(worldSeed)
         _G.SandboxVars = { MarketSense = type(request.sandbox) == "table" and request.sandbox or {} }
         local okApply, cleanPolicy, warnings = PolicyEngine.ApplyPolicy(request.policy or {})
-        lastAppliedKey = policyApplyKey(cleanPolicy, _G.SandboxVars.MarketSense)
+        lastAppliedKey = policyApplyKey(cleanPolicy, _G.SandboxVars.MarketSense, worldSeed)
 
         local includeBaseline = request.includeBaseline ~= false
         local results = {}
@@ -282,8 +296,10 @@ local function handleRequest(request)
         end
 
         local sandboxTbl = type(request.sandbox) == "table" and request.sandbox or {}
-        local wantedKey = policyApplyKey(request.policy, sandboxTbl)
+        local worldSeed = type(request.worldGenSeed) == "string" and request.worldGenSeed or ""
+        local wantedKey = policyApplyKey(request.policy, sandboxTbl, worldSeed)
         if wantedKey ~= lastAppliedKey then
+            applyWorldGenSeed(worldSeed)
             _G.SandboxVars = { MarketSense = sandboxTbl }
             PolicyEngine.ApplyPolicy(request.policy or {})
             lastAppliedKey = wantedKey

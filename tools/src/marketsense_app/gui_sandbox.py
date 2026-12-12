@@ -123,14 +123,11 @@ class SandboxMixin:
             spin.bind("<Return>", lambda _e, k=key: self._on_global_slider_changed(k))
 
         seed_row = len(_GLOBAL_SLIDER_SPECS) + 1
-        self.ttk.Label(left, text="Variation Seed (1–9999)").grid(row=seed_row, column=0, sticky="w", pady=4)
-        self.policy_seed_var = self.tk.IntVar(value=1)
-        seed_spin = self.ttk.Spinbox(
-            left, from_=1, to=9999, textvariable=self.policy_seed_var, width=8,
-            command=lambda: self._on_seed_changed(),
-        )
-        seed_spin.grid(row=seed_row, column=1, sticky="w", padx=(6, 0), pady=4)
-        seed_spin.bind("<Return>", lambda _e: self._on_seed_changed())
+        self.ttk.Label(left, text="World Seed").grid(row=seed_row, column=0, sticky="w", pady=4)
+        self.policy_world_seed_var = self.tk.StringVar(value="Auto (uses active world seed)")
+        self.ttk.Label(
+            left, textvariable=self.policy_world_seed_var, anchor="w"
+        ).grid(row=seed_row, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=4)
 
         meta_row = seed_row + 1
         self.ttk.Label(left, text="Policy Name").grid(row=meta_row, column=0, sticky="w", pady=(8, 4))
@@ -413,16 +410,6 @@ class SandboxMixin:
         self._policy_auto_reprice_id = None
         if not self.busy and getattr(self, "master_rows", None):
             self.apply_policy_reprice()
-
-    def _on_seed_changed(self) -> None:
-        if self._policy_syncing:
-            return
-        try:
-            seed = max(1, min(9999, int(self.policy_seed_var.get())))
-        except (ValueError, self.tk.TclError):
-            return
-        self.active_policy.setdefault("global", {})["priceVariationSeed"] = seed
-        self._schedule_auto_reprice()
 
     def _on_policy_meta_changed(self) -> None:
         self.active_policy.setdefault("meta", {})["name"] = self.policy_name_var.get().strip() or "Default Economy"
@@ -853,7 +840,12 @@ class SandboxMixin:
             for key, _lbl, _lo, _hi, default in _GLOBAL_SLIDER_SPECS:
                 val = int(g.get(key) if g.get(key) is not None else prof.get(key, default))
                 self.policy_global_vars[key].set(val)
-            self.policy_seed_var.set(int(g.get("priceVariationSeed") or 1))
+            rec = getattr(self, "loaded_save_record", None)
+            world_seed = str(getattr(rec, "world_seed", "") or "").strip() if rec is not None else ""
+            if hasattr(self, "policy_world_seed_var"):
+                self.policy_world_seed_var.set(
+                    f"{world_seed} (active save)" if world_seed else "Auto (uses active world seed)"
+                )
             self.policy_name_var.set(str((self.active_policy.get("meta") or {}).get("name") or "Default Economy"))
 
             presets = list_presets()

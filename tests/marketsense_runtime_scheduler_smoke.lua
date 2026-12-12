@@ -147,18 +147,34 @@ T.truthy(registry.state.rebuildPending == true,
 T.truthy(api.GetCatalogBuildProgress().pending == true,
     "GetCatalogBuildProgress reports pending before completion")
 
+-- Main Menu OnFETick MUST wait for loot distribution tables before building
+-- (otherwise MS_ItemAvailability drops ~2,400 loot-only items).
+_G.ProceduralDistributions = nil
+_G.SuburbsDistributions = nil
+_G.Distributions = nil
+for _ = 1, 6 do feHandlers[1]() end
+T.falsy(registry.state.rebuildInProgress,
+    "OnFETick waits for loot distribution tables before starting rebuild")
+T.truthy(registry.state.rebuildPending == true,
+    "rebuild remains pending while loot tables are unloaded")
+
+-- Once loot distributions populate, OnFETick completes auto-population cleanly.
+_G.ProceduralDistributions = { list = { CrateTools = { items = { "Base.SchedulerProbe", 5 } } } }
 for _ = 1, 24 do feHandlers[1]() end
-T.falsy(registry.state.rebuildPending, "OnFETick completes auto-population on Main Menu")
+T.falsy(registry.state.rebuildPending, "OnFETick completes auto-population once loot tables are ready")
 T.truthy(registry.state.catalog and registry.state.catalog.total >= 1,
     "OnFETick auto-populated catalog without clicking Generate")
 T.equal(api.GetCatalogBuildProgress().percent, 100,
     "GetCatalogBuildProgress reports 100% after auto-populate")
 
--- Verify ExportLiveParitySnapshot writes structured JSON to LocalStore
+-- Verify ExportLiveParitySnapshot writes structured JSON to LocalStore (including worldGenSeed)
+_G.WorldGenParams = { INSTANCE = { getSeedString = function() return "TestWorldSeedXYZ" end } }
 local expOk, expHint, expSnap = api.ExportLiveParitySnapshot()
 T.truthy(expOk == true, "ExportLiveParitySnapshot succeeds via LocalStore")
 T.truthy(type(expSnap) == "table" and expSnap.schema == "MarketSense.LiveParitySnapshot",
     "ExportLiveParitySnapshot emits MarketSense.LiveParitySnapshot schema")
+T.equal(expSnap.worldGenSeed, "TestWorldSeedXYZ",
+    "ExportLiveParitySnapshot captures active WorldGenParams seed")
 T.truthy((expSnap.itemCount or 0) >= 1 and type(expSnap.items[1]) == "table",
     "ExportLiveParitySnapshot includes catalog items")
 T.truthy(type(expSnap.items[1].finalPrice) == "number",

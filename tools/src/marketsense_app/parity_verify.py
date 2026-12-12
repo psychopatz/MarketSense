@@ -326,6 +326,7 @@ def verify_live_parity(
         sandbox_options=sandbox_vars,
         include_baseline=False,
         active_mods=active_mods,
+        world_gen_seed=str(snapshot.get("worldGenSeed") or ""),
     )
     return compare_snapshot_to_rows(snapshot, repriced["rows"])
 

@@ -414,11 +414,41 @@ function Runtime.getBuildProgress()
     }
 end
 
-local function liveDataReady()
+local function hasNonEmptyTable(tbl)
+    if type(tbl) ~= "table" then return false end
+    for _ in pairs(tbl) do
+        return true
+    end
+    return false
+end
+
+local function lootDistributionsReady()
+    local proc = _G.ProceduralDistributions
+    if type(proc) == "table" and hasNonEmptyTable(proc.list) then
+        return true
+    end
+    if hasNonEmptyTable(_G.SuburbsDistributions) then
+        return true
+    end
+    if hasNonEmptyTable(_G.Distributions) then
+        return true
+    end
+    return false
+end
+
+local function liveDataReady(isFrontEnd)
     local itemCount = Build.getLiveItemCount and Build.getLiveItemCount() or 0
     if itemCount <= 0 then
         Registry.state.readyProbeCount = 0
         Registry.state.lastReadyItemCount = nil
+        return false
+    end
+
+    -- Never build on the Main Menu (OnFETick) before PZ loads server loot
+    -- distribution tables (ProceduralDistributions / SuburbsDistributions);
+    -- otherwise MS_ItemAvailability misses ~2,400 loot-only items.
+    if isFrontEnd == true and not lootDistributionsReady() then
+        Registry.state.readyProbeCount = 0
         return false
     end
 
@@ -454,7 +484,7 @@ local function runScheduledRebuild(isFrontEnd)
     end
 
     if not Registry.state.rebuildInProgress then
-        if not liveDataReady() then return end
+        if not liveDataReady(isFrontEnd) then return end
 
         prepareRebuild()
         local allItems = Build.getLiveItems and Build.getLiveItems() or nil

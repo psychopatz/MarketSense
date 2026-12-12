@@ -577,6 +577,7 @@ def main(argv: list[str] | None = None) -> int:
                 policy=active_policy,
                 sandbox_options=sandbox_options,
                 confidence_threshold=args.confidence_threshold,
+                world_gen_seed=save_record.world_seed if save_record is not None else None,
             )
             if save_diagnosis is not None:
                 summary["saveDiagnosis"] = save_diagnosis

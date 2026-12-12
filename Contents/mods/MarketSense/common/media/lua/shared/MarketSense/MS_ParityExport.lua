@@ -37,6 +37,25 @@ local function copyTags(tags)
     return out
 end
 
+local function currentWorldGenSeed()
+    if WorldGenParams and WorldGenParams.INSTANCE then
+        local params = WorldGenParams.INSTANCE
+        if type(params.getSeedString) == "function" then
+            local seedString = params:getSeedString()
+            if seedString ~= nil and tostring(seedString) ~= "" then
+                return tostring(seedString)
+            end
+        end
+        if type(params.getSeed) == "function" then
+            local seed = params:getSeed()
+            if seed ~= nil then
+                return tostring(seed)
+            end
+        end
+    end
+    return ""
+end
+
 local function snapshotSandboxVars()
     local raw = SandboxVars and SandboxVars.MarketSense or nil
     if type(raw) ~= "table" then return {} end
@@ -126,6 +145,7 @@ function Export.BuildSnapshot()
         pricingHeuristicVersion = tonumber(lastCat.pricingHeuristicVersion) or tonumber(registry.PRICING_HEURISTIC_VERSION) or 0,
         expectedPricingHeuristicVersion = tonumber(registry.PRICING_HEURISTIC_VERSION) or 0,
         catalogStale = stale,
+        worldGenSeed = currentWorldGenSeed(),
         sandboxVars = snapshotSandboxVars(),
         policyFingerprint = tostring(policyFp or ""),
         policy = PolicySchema.Sanitize(activePolicy),

@@ -115,31 +115,24 @@ function PresetsTab.Create(parent, owner)
         self.valueEntries[spec.key] = entry
     end
 
-    self.seedEntry = UI.CreateTextEntry(panel, {
-        width = 88, height = 24, numbersOnly = true, text = "1",
-        onTextChange = function()
-            if self._syncing then return end
-            local model = self.owner.model
-            if not model or not model.canEdit then return end
-            local val = tonumber(self.seedEntry:getText())
-            if val ~= nil then
-                model:setGlobal("priceVariationSeed", val)
-                self.owner:onDraftMutated()
+local function currentWorldSeedLabel()
+    if WorldGenParams and WorldGenParams.INSTANCE then
+        local params = WorldGenParams.INSTANCE
+        if type(params.getSeedString) == "function" then
+            local seedString = params:getSeedString()
+            if seedString ~= nil and tostring(seedString) ~= "" then
+                return tostring(seedString) .. " (active world)"
             end
-        end,
-    })
-    self.rollSeedBtn = UI.CreateButton(panel, {
-        id = "roll_seed", title = "Roll Seed", variant = "quiet",
-        onclick = function()
-            local model = self.owner.model
-            if not model or not model.canEdit then return end
-            local cur = tonumber(model:getEffectiveGlobal("priceVariationSeed", 1)) or 1
-            local nextSeed = ((cur * 1103515245 + 12345) % 9998) + 1
-            model:setGlobal("priceVariationSeed", nextSeed)
-            self:syncControlsFromModel()
-            self.owner:onDraftMutated()
-        end,
-    })
+        end
+        if type(params.getSeed) == "function" then
+            local seed = params:getSeed()
+            if seed ~= nil then
+                return tostring(seed) .. " (active world)"
+            end
+        end
+    end
+    return "Auto (uses active world seed)"
+end
 
     self.presetNameEntry = UI.CreateTextEntry(panel, {
         width = 220, height = 26, text = "My Challenge Economy",
@@ -233,7 +226,8 @@ function PresetsTab.Create(parent, owner)
             self:drawText(spec.suffix, pad + leftW - 14, y + 3, muted.r, muted.g, muted.b, muted.a, UIFont.Small)
             y = y + 38
         end
-        self:drawText("Variation Seed (1-9999)", pad, y + 3, text.r, text.g, text.b, text.a, UIFont.Small)
+        self:drawText("World Seed", pad, y + 3, text.r, text.g, text.b, text.a, UIFont.Small)
+        self:drawText(currentWorldSeedLabel(), pad + 166, y + 3, muted.r, muted.g, muted.b, muted.a, UIFont.Small)
 
         local rightX = pad * 2 + leftW
         local rightW = self:getWidth() - rightX - pad
@@ -272,8 +266,6 @@ function PresetsTab:layout(x, y, w, h)
         Layout.SetBounds(self.valueEntries[key], pad + leftW - numBoxW - suffixW, fy, numBoxW, 24)
         fy = fy + 38
     end
-    Layout.SetBounds(self.seedEntry, pad + labelColW, fy, 92, 24)
-    Layout.SetBounds(self.rollSeedBtn, pad + labelColW + 100, fy, 88, 24)
 
     Layout.SetBounds(self.presetNameEntry, rightX, 36, math.max(120, rightW - 116), 26)
     Layout.SetBounds(self.savePresetBtn, rightX + rightW - 108, 36, 108, 26)
@@ -306,9 +298,6 @@ function PresetsTab:syncControlsFromModel()
         self.valueEntries[spec.key]:setText(tostring(val))
         self.valueEntries[spec.key]:setEditable(editable)
     end
-    self.seedEntry:setText(tostring(model:getEffectiveGlobal("priceVariationSeed", 1)))
-    self.seedEntry:setEditable(editable)
-    self.rollSeedBtn:setEnable(editable)
     self._syncing = false
 end
 

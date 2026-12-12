@@ -239,6 +239,7 @@ class ExecutionControllerMixin:
                     rt_dir_text,
                     policy=save_policy,
                     sandbox_options=save_sandbox,
+                    world_gen_seed=rec.world_seed,
                 )
                 summary["saveDiagnosis"] = diag
                 self.root.after(
@@ -268,6 +269,7 @@ class ExecutionControllerMixin:
                     sandbox_options=save_sandbox,
                     include_baseline=True,
                     active_mods=list(rec.mods),
+                    world_gen_seed=rec.world_seed,
                 )
                 summary["saveDiagnosis"] = diag
                 self.root.after(
@@ -280,12 +282,15 @@ class ExecutionControllerMixin:
                 self._worker_progress(
                     f"policy: repricing {len(self.master_rows):,} items via MS_PolicyEngine"
                 )
+                loaded_rec = getattr(self, "loaded_save_record", None)
+                active_seed = str(getattr(loaded_rec, "world_seed", "") or "") if loaded_rec is not None else ""
                 reprice_res = reprice_rows(
                     lua,
                     self.master_rows,
                     policy=active_policy,
                     sandbox_options=dict(getattr(self, "sandbox_overrides", {}) or {}),
                     include_baseline=True,
+                    world_gen_seed=active_seed,
                 )
                 rows = reprice_res["rows"]
                 summary = dict(self.master_summary or {})

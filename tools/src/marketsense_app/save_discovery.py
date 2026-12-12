@@ -56,6 +56,7 @@ class SaveRecord:
     world_uuid: str | None = None
     world_storage_dir: Path | None = None
     world_preset: str = ""
+    world_seed: str = ""
     mods: list[str] = field(default_factory=list)
     sandbox_raw: dict[str, Any] = field(default_factory=dict)
     sandbox_active: dict[str, Any] = field(default_factory=dict)
@@ -93,6 +94,22 @@ def _parse_scalar_string(raw: str) -> bool | int | float | str:
         return int(text)
     except ValueError:
         return text
+
+
+def parse_map_worldgen_bin(path: Path) -> str:
+    """Decode Project Zomboid's binary map_worldgen.bin (`WGEN` header) seed string."""
+    if not path.is_file():
+        return ""
+    try:
+        data = path.read_bytes()
+        if len(data) < 10 or data[:4] != b"WGEN":
+            return ""
+        slen = struct.unpack_from(">H", data, 8)[0]
+        if 10 + slen > len(data):
+            return ""
+        return data[10 : 10 + slen].decode("utf-8", errors="replace").strip()
+    except OSError:
+        return ""
 
 
 def parse_map_sand_bin(path: Path) -> tuple[dict[str, Any], str, list[str]]:
@@ -360,6 +377,7 @@ def discover_saves(
                     tag_bits.append(f"{len(sandbox_legacy)} legacy opts")
                 suffix = f" [{', '.join(tag_bits)}]" if tag_bits else ""
 
+                world_seed = parse_map_worldgen_bin(save_dir / "map_worldgen.bin")
                 records.append(SaveRecord(
                     save_id=f"{mode_name}/{save_name}",
                     label=f"{mode_name}/{save_name}{suffix}",
@@ -372,6 +390,7 @@ def discover_saves(
                     world_uuid=world_uuid,
                     world_storage_dir=world_dir,
                     world_preset=world_preset,
+                    world_seed=world_seed,
                     mods=mods,
                     sandbox_raw=sandbox_raw,
                     sandbox_active=sandbox_active,
@@ -468,6 +487,7 @@ def resolve_save(
             if world_dir and (world_dir / "marketsense").is_dir()
             else (None, {"present": False})
         )
+        world_seed = parse_map_worldgen_bin(as_path / "map_worldgen.bin")
         active, legacy = _classify_sandbox_keys(sandbox_raw, declared_keys)
         return SaveRecord(
             save_id=f"{mode}/{as_path.name}",
@@ -479,6 +499,7 @@ def resolve_save(
             world_uuid=world_uuid,
             world_storage_dir=world_dir,
             world_preset=world_preset,
+            world_seed=world_seed,
             mods=mods,
             sandbox_raw=sandbox_raw,
             sandbox_active=active,
@@ -573,6 +594,7 @@ def diagnose_save(
         "worldUuid": record.world_uuid,
         "worldStorageDir": str(record.world_storage_dir) if record.world_storage_dir else None,
         "worldPreset": record.world_preset,
+        "worldSeed": record.world_seed,
         "mods": record.mods,
         "sandboxActive": record.sandbox_active,
         "sandboxLegacy": record.sandbox_legacy,
@@ -594,6 +616,7 @@ def format_save_diagnosis(diag: dict[str, Any]) -> str:
         f"Save Diagnosis: {diag['saveId']} ({diag['kind']})",
         f"  World UUID:     {diag.get('worldUuid') or 'none'}",
         f"  World Preset:   {diag.get('worldPreset') or '—'}",
+        f"  World Seed:     {diag.get('worldSeed') or 'auto / unavailable'}",
         f"  Active Mods:    {len(diag.get('mods') or [])} ({', '.join((diag.get('mods') or [])[:10]) or 'none'})",
         f"  Sandbox Active: {json.dumps(diag.get('sandboxActive') or {}, sort_keys=True)}",
         f"  Sandbox Legacy: {len(diag.get('sandboxLegacy') or {})} retired key(s)",
@@ -630,7 +653,14 @@ def compare_saves(
         pol_b = json.loads(json.dumps(pol_b))
         pol_b.setdefault("global", {})["economyPreset"] = int(save_b.sandbox_active["EconomyPreset"])
 
-    price_diff = compare_policies(lua, rows, pol_a, pol_b)
+    price_diff = compare_policies(
+        lua,
+        rows,
+        pol_a,
+        pol_b,
+        world_gen_seed_a=save_a.world_seed,
+        world_gen_seed_b=save_b.world_seed,
+    )
 
     mods_a = set(save_a.mods)
     mods_b = set(save_b.mods)
