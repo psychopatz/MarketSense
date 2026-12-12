@@ -34,27 +34,31 @@ class ItemTreeMixin:
         self.item_review_combo = self.ttk.Combobox(
             toolbar,
             textvariable=self.item_review_var,
-            values=("All", "Review", "OK", "Error"),
+            values=("All", "Unreviewed", "Flagged", "Approved", "Review", "OK", "Error"),
             state="readonly",
-            width=9,
+            width=11,
         )
-        self.item_review_combo.pack(side="left", padx=(6, 10))
+        self.item_review_combo.pack(side="left", padx=(6, 8))
         self.item_review_combo.bind(
             "<<ComboboxSelected>>",
             lambda _event: self._refresh_item_tree(),
         )
+        self.hide_approved_var = self.tk.BooleanVar(value=False)
+        self.ttk.Checkbutton(
+            toolbar,
+            text="Hide approved",
+            variable=self.hide_approved_var,
+            command=self._refresh_item_tree,
+        ).pack(side="left", padx=(0, 8))
         self.ttk.Button(
-            toolbar, text="Collapse all", command=self._collapse_item_categories
-        ).pack(side="left", padx=(4, 0))
+            toolbar, text="Collapse", command=self._collapse_item_categories
+        ).pack(side="left", padx=(2, 0))
         self.ttk.Button(
-            toolbar, text="Expand Food", command=self._expand_food_category
-        ).pack(side="left", padx=(4, 0))
+            toolbar, text="Expand", command=self._expand_item_categories
+        ).pack(side="left", padx=(2, 0))
         self.ttk.Button(
-            toolbar, text="Expand all", command=self._expand_item_categories
-        ).pack(side="left", padx=(4, 0))
-        self.ttk.Button(
-            toolbar, text="Clear search", command=self._clear_item_filters
-        ).pack(side="left", padx=(4, 0))
+            toolbar, text="Clear", command=self._clear_item_filters
+        ).pack(side="left", padx=(2, 0))
         self.item_count_var = self.tk.StringVar(value="0 shown")
         self.ttk.Label(toolbar, textvariable=self.item_count_var).pack(side="right")
 
@@ -127,10 +131,17 @@ class ItemTreeMixin:
         self.item_tree.tag_configure("item-blacklisted", foreground="#b42318")
         self.item_tree.tag_configure("item-whitelisted", foreground="#087f5b")
         self.item_tree.tag_configure("item-overridden", foreground="#8a5a00")
+        self.item_tree.tag_configure("item-approved", foreground="#1b5e20")
+        self.item_tree.tag_configure("item-flagged", foreground="#9c27b0")
         self.item_tree.bind(
             "<<TreeviewSelect>>", lambda _event: self._show_item_details()
         )
         self.item_tree.bind("<Button-3>", self._show_item_context_menu)
+        self.item_tree.bind("<Key-a>", lambda _e: self._triage_selected("approved", advance=True))
+        self.item_tree.bind("<Key-m>", lambda _e: self._triage_selected("mistagged", advance=False))
+        self.item_tree.bind("<Key-h>", lambda _e: self._triage_selected("overpriced", advance=False))
+        self.item_tree.bind("<Key-l>", lambda _e: self._triage_selected("underpriced", advance=False))
+        self.item_tree.bind("<Key-n>", lambda _e: self._select_next_unreviewed_item())
         self.item_tree.bind(
             "<ButtonPress-1>", self._begin_item_column_drag, add="+"
         )
@@ -181,21 +192,67 @@ class ItemTreeMixin:
         sim_food_combo.pack(side="left")
         sim_food_combo.bind("<<ComboboxSelected>>", lambda _e: self._schedule_instance_sim())
         self.ttk.Button(
-            sim, text="Edit in Policy Studio", command=self._send_selected_item_to_policy_studio
-        ).pack(side="right", padx=(8, 0))
-        self.ttk.Label(sim, textvariable=self.sim_result_var).pack(side="left", padx=(10, 0))
+            sim, text="Policy Studio", command=self._send_selected_item_to_policy_studio
+        ).pack(side="right", padx=(6, 0))
+        self.ttk.Label(sim, textvariable=self.sim_result_var).pack(side="left", padx=(8, 0))
 
+        # 1-by-1 Dataset Review Ledger triage bar (fits cleanly inside 960px min width)
+        triage = self.ttk.Frame(frame)
+        triage.pack(fill="x", pady=(4, 4))
+        self.ttk.Label(triage, text="Triage:").pack(side="left", padx=(0, 4))
+        self.ttk.Button(
+            triage, text="✓ Approve", command=lambda: self._triage_selected("approved", advance=True)
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="⚑ Mistagged", command=lambda: self._triage_selected("mistagged", advance=False)
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="↑ High", command=lambda: self._triage_selected("overpriced", advance=False)
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="↓ Low", command=lambda: self._triage_selected("underpriced", advance=False)
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="Note…", command=self._edit_selected_triage_note
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="Clear", command=self._clear_selected_triage
+        ).pack(side="left", padx=2)
+        self.ttk.Button(
+            triage, text="Next Unreviewed", command=self._select_next_unreviewed_item
+        ).pack(side="left", padx=(6, 2))
+        self.ttk.Button(
+            triage, text="Export Flagged…", command=self._export_flagged_triage_report
+        ).pack(side="left", padx=2)
+        self.triage_progress_var = self.tk.StringVar(value="Reviewed: 0/0")
         self.ttk.Label(
-            frame, text="Selected item runtime evidence"
-        ).pack(anchor="w", pady=(6, 2))
-        self.item_detail = self.scrolledtext.ScrolledText(
-            frame, height=8, wrap="none", state="disabled"
+            triage, textvariable=self.triage_progress_var
+        ).pack(side="right")
+
+        # 2-Tab Bottom Inspector: Human-readable Price-Math Breakdown + Raw Runtime JSON
+        self.item_inspector_notebook = self.ttk.Notebook(frame)
+        self.item_inspector_notebook.pack(fill="both", expand=False, pady=(2, 0))
+
+        breakdown_tab = self.ttk.Frame(self.item_inspector_notebook, padding=2)
+        self.item_inspector_notebook.add(breakdown_tab, text="Price-Math Breakdown")
+        self.item_breakdown = self.scrolledtext.ScrolledText(
+            breakdown_tab, height=8, wrap="word", state="disabled"
         )
-        self.item_detail.pack(fill="both", expand=False)
+        self.item_breakdown.pack(fill="both", expand=True)
+
+        raw_tab = self.ttk.Frame(self.item_inspector_notebook, padding=2)
+        self.item_inspector_notebook.add(raw_tab, text="Raw Runtime Evidence (JSON)")
+        self.item_detail = self.scrolledtext.ScrolledText(
+            raw_tab, height=8, wrap="none", state="disabled"
+        )
+        self.item_detail.pack(fill="both", expand=True)
 
     def _clear_item_filters(self) -> None:
         self.item_search_var.set("")
         self.item_review_var.set("All")
+        if hasattr(self, "hide_approved_var"):
+            self.hide_approved_var.set(False)
+        self._refresh_item_tree()
 
     def _collapse_item_categories(self) -> None:
         for item_id in self.item_category_nodes.values():
@@ -463,9 +520,13 @@ class ItemTreeMixin:
             delta_label = f"{sign}{int(delta_price)}{pct_text}"
         else:
             delta_label = "—"
+        from .review_ledger import verdict_badge
+        ledger_entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
+        triage_label = verdict_badge(ledger_entries.get(item_id))
         return (
             price,
             delta_label,
+            triage_label,
             str((row.get("availability") or {}).get("status") or "uncertain"),
             status,
             self._item_rule_label(state),
@@ -546,7 +607,8 @@ class ItemTreeMixin:
             self.focus_policy_item(str(row.get("fullType") or ""))
 
     def _item_tree_tags(self, row: dict[str, Any], row_number: int) -> tuple[str, ...]:
-        state = self._item_rule_state(str(row.get("fullType") or ""))
+        item_id = str(row.get("fullType") or "")
+        state = self._item_rule_state(item_id)
         tags = ["item-even" if row_number % 2 == 0 else "item-odd"]
         if state.get("membership") == "blacklist":
             tags.append("item-blacklisted")
@@ -554,7 +616,148 @@ class ItemTreeMixin:
             tags.append("item-whitelisted")
         elif self._has_item_override(state):
             tags.append("item-overridden")
+        else:
+            ledger_entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
+            entry = ledger_entries.get(item_id)
+            if isinstance(entry, dict):
+                if entry.get("verdict") == "approved":
+                    tags.append("item-approved")
+                elif entry.get("verdict"):
+                    tags.append("item-flagged")
         return tuple(tags)
+
+    def _update_triage_progress_label(self) -> None:
+        if not hasattr(self, "triage_progress_var"):
+            return
+        from .review_ledger import review_progress
+        prog = review_progress(self.rows, getattr(self, "review_ledger", {}) or {})
+        self.triage_progress_var.set(
+            f"Reviewed {prog['reviewed']:,}/{prog['total']:,} "
+            f"({prog['percentReviewed']:.0f}% · {prog['approved']:,} ✓ · {prog['flagged']:,} ⚑)"
+        )
+
+    def _triage_selected(self, verdict: str, *, advance: bool = False) -> None:
+        selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()
+        row = self.item_row_by_iid.get(selection[0]) if selection else None
+        if row is None:
+            self.status_var.set("Select a leaf item row to record a triage verdict.")
+            return
+        from .review_ledger import save_review_ledger, set_review_verdict
+        ledger = getattr(self, "review_ledger", None)
+        if not isinstance(ledger, dict):
+            ledger = {"entries": {}}
+            self.review_ledger = ledger
+        ft = str(row.get("fullType") or "")
+        set_review_verdict(ledger, row, verdict)
+        save_review_ledger(ledger, getattr(self, "review_ledger_path", None))
+        self._update_triage_progress_label()
+
+        hide_approved = bool(getattr(self, "hide_approved_var", None) and self.hide_approved_var.get())
+        rf = self.item_review_var.get().casefold()
+        if (hide_approved and verdict == "approved") or rf in {"unreviewed", "flagged", "approved"}:
+            self._refresh_item_tree()
+            if advance:
+                self._select_next_unreviewed_item()
+        else:
+            self._refresh_item_tree_row(ft)
+            if advance:
+                self._select_next_unreviewed_item(after_full_type=ft)
+        self.status_var.set(f"Marked {ft} as {verdict} in dataset review ledger.")
+
+    def _edit_selected_triage_note(self) -> None:
+        selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()
+        row = self.item_row_by_iid.get(selection[0]) if selection else None
+        if row is None:
+            self.messagebox.showinfo("Review Note", "Select an item row first.")
+            return
+        from .review_ledger import save_review_ledger, set_review_verdict
+        ft = str(row.get("fullType") or "")
+        entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
+        existing = entries.get(ft) if isinstance(entries.get(ft), dict) else {}
+        note = self.simpledialog.askstring(
+            "Dataset Review Note",
+            f"Note for {ft} (rule/tag/price observation):",
+            initialvalue=str(existing.get("note") or ""),
+            parent=self.root,
+        )
+        if note is None:
+            return
+        verdict = str(existing.get("verdict") or "needs_rule")
+        set_review_verdict(self.review_ledger, row, verdict, note=note)
+        save_review_ledger(self.review_ledger, getattr(self, "review_ledger_path", None))
+        self._refresh_item_tree_row(ft)
+        self._update_triage_progress_label()
+        self.status_var.set(f"Saved review note for {ft}.")
+
+    def _clear_selected_triage(self) -> None:
+        selection = self.item_tree.selection() if hasattr(self, "item_tree") else ()
+        row = self.item_row_by_iid.get(selection[0]) if selection else None
+        if row is None:
+            return
+        from .review_ledger import clear_review_verdict, save_review_ledger
+        ft = str(row.get("fullType") or "")
+        if clear_review_verdict(self.review_ledger, ft):
+            save_review_ledger(self.review_ledger, getattr(self, "review_ledger_path", None))
+            self._refresh_item_tree_row(ft)
+            self._update_triage_progress_label()
+            self.status_var.set(f"Cleared review verdict for {ft}.")
+
+    def _select_next_unreviewed_item(self, *, after_full_type: str | None = None) -> None:
+        if not hasattr(self, "item_tree") or not self.item_iid_by_full_type:
+            return
+        entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
+        ordered_fts = list(self.item_iid_by_full_type.keys())
+        start_idx = 0
+        if after_full_type and after_full_type in self.item_iid_by_full_type:
+            start_idx = ordered_fts.index(after_full_type) + 1
+        elif self.item_tree.selection():
+            cur_row = self.item_row_by_iid.get(self.item_tree.selection()[0])
+            cur_ft = str(cur_row.get("fullType") or "") if cur_row else ""
+            if cur_ft in self.item_iid_by_full_type:
+                start_idx = ordered_fts.index(cur_ft) + 1
+
+        candidates = ordered_fts[start_idx:] + ordered_fts[:start_idx]
+        target_ft = next((ft for ft in candidates if ft not in entries), None)
+        if target_ft is None:
+            self.status_var.set("All visible items in this view have been reviewed!")
+            return
+        iid = self.item_iid_by_full_type[target_ft]
+        parent = self.item_tree.parent(iid)
+        while parent:
+            self.item_tree.item(parent, open=True)
+            parent = self.item_tree.parent(parent)
+        self.item_tree.selection_set(iid)
+        self.item_tree.focus(iid)
+        self.item_tree.see(iid)
+        self._show_item_details()
+
+    def _export_flagged_triage_report(self) -> None:
+        from pathlib import Path
+        from .review_ledger import build_flagged_triage_report
+        report = build_flagged_triage_report(
+            self.master_rows or self.rows,
+            getattr(self, "review_ledger", {}) or {},
+        )
+        if report["totalFlagged"] == 0:
+            self.messagebox.showinfo(
+                "Export Flagged Triage",
+                "No items are flagged yet. Mark items as Mistagged / High / Low / Note first.",
+            )
+            return
+        path = self.filedialog.asksaveasfilename(
+            title="Export Grouped Flagged Dataset Triage Report",
+            defaultextension=".json",
+            initialfile="marketsense-flagged-triage.json",
+            filetypes=[("JSON", "*.json"), ("All files", "*.*")],
+        )
+        if not path:
+            return
+        target = Path(path).expanduser().resolve()
+        target.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.status_var.set(
+            f"Exported {report['totalFlagged']} flagged items across "
+            f"{report['groupCount']} rule cluster(s) to {target}."
+        )
 
     def _refresh_item_tree(self) -> None:
         if not hasattr(self, "item_tree"):
@@ -566,6 +769,10 @@ class ItemTreeMixin:
         self.item_row_number_by_full_type.clear()
         query = self.item_search_var.get().strip().casefold()
         review_filter = self.item_review_var.get().casefold()
+        hide_approved = bool(
+            getattr(self, "hide_approved_var", None) and self.hide_approved_var.get()
+        )
+        ledger_entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
         grouped: dict[
             str, dict[str, dict[str, list[tuple[dict[str, Any], str, str]]]]
         ] = {}
@@ -578,13 +785,39 @@ class ItemTreeMixin:
             reverse=True,
         ):
             status, reason = review_row(row)
-            if review_filter != "all" and status.casefold() != review_filter:
+            ft_key = str(row.get("fullType") or "")
+            ledger_entry = ledger_entries.get(ft_key)
+            ledger_verdict = (
+                str(ledger_entry.get("verdict") or "")
+                if isinstance(ledger_entry, dict) else ""
+            )
+            if hide_approved and ledger_verdict == "approved":
+                continue
+            if review_filter == "unreviewed":
+                if ledger_verdict:
+                    continue
+            elif review_filter == "flagged":
+                if not ledger_verdict or ledger_verdict == "approved":
+                    continue
+            elif review_filter == "approved":
+                if ledger_verdict != "approved":
+                    continue
+            elif review_filter != "all" and status.casefold() != review_filter:
                 continue
             if query:
                 rule_label = self._item_rule_label(
-                    self._item_rule_state(str(row.get("fullType") or ""))
+                    self._item_rule_state(ft_key)
                 ).casefold()
-                if query not in searchable_text(row) and query not in rule_label:
+                note_text = (
+                    str(ledger_entry.get("note") or "").casefold()
+                    if isinstance(ledger_entry, dict) else ""
+                )
+                if (
+                    query not in searchable_text(row)
+                    and query not in rule_label
+                    and query not in ledger_verdict
+                    and query not in note_text
+                ):
                     continue
             hierarchy = (
                 row.get("hierarchy")
@@ -625,8 +858,8 @@ class ItemTreeMixin:
                 text=f"{category} ({category_count:,})",
                 open=False,
                 values=(
-                    "", "", "", f"{category_count:,} items",
-                    "", "", "", "", "", "", "", "", "",
+                    "", "", "", "", f"{category_count:,} items",
+                    "", "", "", "", "", "", "", "", "", "",
                 ),
             )
             self.item_category_nodes[category] = category_id
@@ -640,8 +873,8 @@ class ItemTreeMixin:
                     text=f"{subcategory} ({subcategory_count:,})",
                     open=False,
                     values=(
-                        "", "", "", f"{subcategory_count:,} items",
-                        "", "", "", "", "", "", "", "", "",
+                        "", "", "", "", f"{subcategory_count:,} items",
+                        "", "", "", "", "", "", "", "", "", "",
                     ),
                 )
                 for primary, primary_rows in sorted(primaries.items()):
@@ -661,8 +894,8 @@ class ItemTreeMixin:
                         text=f"{primary_label} ({primary_count:,})",
                         open=False,
                         values=(
-                            "", "", "", f"{primary_count:,} items",
-                            "", "", "", "", "", "", "", "", "",
+                            "", "", "", "", f"{primary_count:,} items",
+                            "", "", "", "", "", "", "", "", "", "",
                         ),
                     )
                     for row, status, reason in primary_rows:
@@ -688,3 +921,4 @@ class ItemTreeMixin:
             f"{shown:,} items in {len(grouped):,} categories / "
             f"{len(self.rows):,} listed"
         )
+        self._update_triage_progress_label()

@@ -205,11 +205,15 @@ def initialize_runtime(
         view.sandbox_settings_error = str(error)
 
     from .policy_bridge import empty_policy, load_pending_policy
+    from .review_ledger import load_review_ledger
+    from .config import DEFAULT_REVIEW_LEDGER_PATH
     pending = load_pending_policy()
     view.active_policy: dict[str, Any] = pending if isinstance(pending, dict) else empty_policy()
     view.policy_diff_rows: list[dict[str, Any]] = []
     view.policy_share_code: str = ""
     view.policy_fingerprint: str = ""
+    view.review_ledger_path = DEFAULT_REVIEW_LEDGER_PATH
+    view.review_ledger: dict[str, Any] = load_review_ledger(view.review_ledger_path)
     view.loaded_save_record: Any = None
     view.loaded_save_diagnosis: dict[str, Any] | None = None
     view._active_source_id: str = str(view.preferences.get("lastSource") or "")

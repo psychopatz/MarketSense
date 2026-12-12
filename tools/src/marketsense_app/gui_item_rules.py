@@ -109,21 +109,32 @@ class ItemRulesMixin:
         selection = self.item_tree.selection()
         row = self.item_row_by_iid.get(selection[0]) if selection else None
         if row is None:
+            breakdown = (
+                "Select an item row (the deepest level) to inspect its price-math "
+                "breakdown, taxonomy, and active policy offsets.\n\n"
+                "Hotkeys when item list is focused:  [a] Approve & Next  ·  "
+                "[m] Mistagged  ·  [h] Overpriced  ·  [l] Underpriced  ·  [n] Next Unreviewed"
+            )
             detail = (
                 "Select an item row (the deepest level) to inspect its runtime "
                 "evidence."
             )
         else:
+            from .review_ledger import format_price_math_breakdown
+
             status, reason = review_row(row)
             detail_data = dict(row)
             detail_data["review"] = {"status": status, "reason": reason}
             item_id = str(row.get("fullType") or "")
             state = self._item_rule_state(item_id)
             override = state.get("override") or {}
+            ledger_entries = (getattr(self, "review_ledger", None) or {}).get("entries") or {}
+            ledger_entry = ledger_entries.get(item_id)
             detail_data["runtimeRules"] = {
                 "membership": state.get("membership"),
                 "override": override,
             }
+            detail_data["reviewLedger"] = ledger_entry or {}
             detail_data["guiDisplay"] = {
                 "price": override.get("price", row.get("price", "")),
                 "tags": override.get("tags", row.get("tags", [])),
@@ -131,7 +142,18 @@ class ItemRulesMixin:
                     "stock", row.get("stock") if isinstance(row.get("stock"), dict) else {}
                 ),
             }
+            breakdown = format_price_math_breakdown(
+                row,
+                active_policy=getattr(self, "active_policy", None),
+                rule_state=state,
+                ledger_entry=ledger_entry,
+            )
             detail = json.dumps(detail_data, indent=2, sort_keys=True)
+        if hasattr(self, "item_breakdown"):
+            self.item_breakdown.configure(state="normal")
+            self.item_breakdown.delete("1.0", "end")
+            self.item_breakdown.insert("end", breakdown)
+            self.item_breakdown.configure(state="disabled")
         self.item_detail.configure(state="normal")
         self.item_detail.delete("1.0", "end")
         self.item_detail.insert("end", detail)

@@ -282,6 +282,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "(matching exact activeMods, sandboxVars, and active Policy across 5 dimensions)."
         ),
     )
+    parser.add_argument(
+        "--review-progress",
+        action="store_true",
+        help="Show per-category 1-by-1 dataset review ledger progress against the PZ catalog.",
+    )
+    parser.add_argument(
+        "--export-triage",
+        nargs="?",
+        const="-",
+        default=None,
+        help="Export grouped flagged items from the dataset review ledger as JSON (stdout or file path).",
+    )
     return parser.parse_args(argv)
 
 
@@ -434,6 +446,47 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, RuntimeError) as error:
             print(f"Live parity verification failed: {error}", file=sys.stderr)
             return 2
+
+    if args.review_progress or args.export_triage is not None:
+        from .review_ledger import (
+            build_flagged_triage_report,
+            format_review_progress_text,
+            load_review_ledger,
+            review_progress,
+        )
+
+        try:
+            catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
+            _summary, rows, _ = load_pz_catalog_as_rows(
+                lua,
+                catalog_dir,
+                policy=active_policy,
+                sandbox_options=sandbox_options,
+                confidence_threshold=args.confidence_threshold,
+            )
+            ledger = load_review_ledger()
+            if args.export_triage is not None:
+                report = build_flagged_triage_report(rows, ledger)
+                encoded = json.dumps(report, indent=2, sort_keys=True)
+                if args.export_triage == "-":
+                    print(encoded)
+                else:
+                    out_p = Path(args.export_triage).expanduser().resolve()
+                    out_p.write_text(encoded + "\n", encoding="utf-8")
+                    print(
+                        f"Wrote {report['totalFlagged']} flagged items ({report['groupCount']} groups) to {out_p}",
+                        file=sys.stderr,
+                    )
+            if args.review_progress:
+                prog = review_progress(rows, ledger)
+                if args.format == "json":
+                    print(json.dumps(prog, indent=2, sort_keys=True))
+                else:
+                    print(format_review_progress_text(prog))
+            return 0
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Dataset review ledger failed: {error}", file=sys.stderr)
+            return 1
 
     if args.list_saves:
         saves = discover_saves(game_version=args.game_version)

@@ -1028,6 +1028,51 @@ Base.Shell|12|2|10
         cluster_names = {c["cluster"] for c in drifted["clusters"]}
         assert "price-only-drift" in cluster_names and "rarity-tag-drift" in cluster_names
 
+        # 11. Persistent 1-by-1 Dataset Review Ledger & Readable Price-Math Breakdown
+        from marketsense_app.review_ledger import (
+            build_flagged_triage_report,
+            clear_review_verdict,
+            format_price_math_breakdown,
+            format_review_progress_text,
+            load_review_ledger,
+            review_progress,
+            save_review_ledger,
+            set_review_verdict,
+        )
+
+        ledger_path = ms_dir / "dataset-review-ledger.json"
+        ledger = load_review_ledger(ledger_path)
+        assert ledger["entries"] == {}
+        set_review_verdict(ledger, by_ft["Base.Apple"], "approved", note="Good fruit price")
+        set_review_verdict(ledger, by_ft["Base.RareSword"], "overpriced", note="Rare mult stacks too high")
+        save_review_ledger(ledger, ledger_path)
+
+        reloaded_ledger = load_review_ledger(ledger_path)
+        assert reloaded_ledger["entries"]["Base.Apple"]["verdict"] == "approved"
+        assert reloaded_ledger["entries"]["Base.RareSword"]["verdict"] == "overpriced"
+
+        prog = review_progress(list(by_ft.values()), reloaded_ledger)
+        assert prog["approved"] == 1 and prog["flagged"] == 1 and prog["remaining"] == 1
+        assert "Dataset Review Progress" in format_review_progress_text(prog)
+
+        triage_rep = build_flagged_triage_report(list(by_ft.values()), reloaded_ledger)
+        assert triage_rep["totalFlagged"] == 1 and triage_rep["groupCount"] == 1
+        assert triage_rep["groups"][0]["verdict"] == "overpriced"
+
+        sample_with_audit = dict(by_ft["Base.Apple"])
+        sample_with_audit["priceAudit"] = [
+            {"step": "food_v2", "value": 21.29, "reason": "nutrition baseline"},
+            {"step": "band_scale", "multiplier": 1.0, "value": 251, "reason": "Food $50-$500"},
+        ]
+        breakdown_text = format_price_math_breakdown(
+            sample_with_audit,
+            active_policy=decoded,
+            ledger_entry=reloaded_ledger["entries"]["Base.Apple"],
+        )
+        assert "PRICE MATH PIPELINE" in breakdown_text
+        assert "food_v2" in breakdown_text and "FINAL PRICE" in breakdown_text
+        assert clear_review_verdict(reloaded_ledger, "Base.Apple") is True
+
         assert delete_preset(slug, base_dir=ms_dir) is True
         assert list_presets(base_dir=ms_dir) == []
 
