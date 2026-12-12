@@ -61,6 +61,9 @@ class AuditMixin:
             toolbar, text="Compare", command=self._compare_runtime_items
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
+            toolbar, text="Live Parity…", command=self._verify_live_parity_gui
+        ).pack(side="left", padx=(0, 4))
+        self.ttk.Button(
             toolbar, text="Audit Economy", command=self._run_economy_audit
         ).pack(side="left", padx=(0, 4))
         self.ttk.Button(
@@ -174,6 +177,81 @@ class AuditMixin:
             message += f"; unavailable harness fields: {unavailable}"
         self.runtime_verify_status_var.set(message)
         self._show_runtime_difference()
+
+    def _verify_live_parity_gui(self) -> None:
+        from .bridge import find_lua
+        from .parity_verify import (
+            DEFAULT_PARITY_SNAPSHOT_PATH,
+            format_parity_report,
+            verify_live_parity,
+        )
+
+        rt_dir = Path(self.runtime_items_dir_var.get().strip() or str(DEFAULT_RUNTIME_ITEMS_DIR)).expanduser()
+        default_snap = rt_dir / "live_parity_snapshot.json"
+        if not default_snap.is_file():
+            picked = self.filedialog.askopenfilename(
+                title="Select live_parity_snapshot.json exported from Project Zomboid",
+                initialdir=str(rt_dir if rt_dir.is_dir() else DEFAULT_PARITY_SNAPSHOT_PATH.parent),
+                filetypes=[("JSON", "*.json"), ("All files", "*.*")],
+            )
+            if not picked:
+                return
+            snap_path = Path(picked)
+        else:
+            snap_path = default_snap
+
+        self.runtime_verify_status_var.set(f"Verifying 5-dimension live parity against {snap_path.name}…")
+        self.root.update_idletasks()
+        try:
+            lua = find_lua(getattr(self.args, "lua", None))
+            roots = tuple(self._workshop_roots()) if hasattr(self, "_workshop_roots") else None
+            report = verify_live_parity(
+                lua,
+                snap_path,
+                workshop_roots=roots,
+                use_cache=bool(self.use_cache_var.get()) if hasattr(self, "use_cache_var") else True,
+            )
+        except Exception as error:
+            self.messagebox.showerror("Live Parity Verification", str(error))
+            return
+
+        self.runtime_verification = report
+        self.runtime_verify_tree.delete(*self.runtime_verify_tree.get_children())
+        self.runtime_verify_difference_by_iid.clear()
+        for cluster in report.get("clusters") or []:
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=(
+                    f"CLUSTER ({cluster['count']})",
+                    cluster["cluster"],
+                    "root-cause group",
+                    ", ".join(cluster.get("sample") or []),
+                ),
+            )
+            self.runtime_verify_difference_by_iid[iid] = cluster
+        for diff in (report.get("differences") or [])[:400]:
+            iid = self.runtime_verify_tree.insert(
+                "", "end",
+                values=(
+                    diff.get("status", "mismatch"),
+                    diff.get("fullType", ""),
+                    ", ".join(diff.get("fields") or []),
+                    diff.get("cluster", ""),
+                ),
+            )
+            self.runtime_verify_difference_by_iid[iid] = diff
+
+        self.runtime_verify_status_var.set(
+            f"LIVE PARITY {str(report.get('status', 'unknown')).upper()} "
+            f"({report.get('parityPercent', 0):.2f}%): "
+            f"{report.get('matches', 0):,}/{report.get('compared', 0):,} exact matches, "
+            f"{report.get('differenceCount', 0):,} differences across "
+            f"{len(report.get('clusters') or [])} cluster(s)."
+        )
+        self.runtime_verify_detail.configure(state="normal")
+        self.runtime_verify_detail.delete("1.0", "end")
+        self.runtime_verify_detail.insert("end", format_parity_report(report))
+        self.runtime_verify_detail.configure(state="disabled")
 
     def _run_economy_audit(self) -> None:
         if not self.master_rows:

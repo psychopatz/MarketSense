@@ -627,4 +627,12 @@ function API.IsRuntimeDebugEnabled()
     return API.IsItemRuntimeDebugEnabled and API.IsItemRuntimeDebugEnabled() or false
 end
 
+function API.ExportLiveParitySnapshot()
+    local okMod, exporter = pcall(require, "MarketSense/MS_ParityExport")
+    if not okMod or type(exporter) ~= "table" or type(exporter.WriteSnapshot) ~= "function" then
+        return false, "parity_export_unavailable"
+    end
+    return exporter.WriteSnapshot()
+end
+
 return API

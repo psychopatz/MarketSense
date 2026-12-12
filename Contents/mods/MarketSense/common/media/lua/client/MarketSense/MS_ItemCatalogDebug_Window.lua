@@ -109,6 +109,13 @@ function MarketSenseItemCatalogDebugWindow:createChildren()
         onclick = MarketSenseItemCatalogDebugWindow.onGenerateRuntimeItems,
         variant = "success",
     })
+    self.exportParityButton = UI.CreateButton(self, {
+        id = "export_parity",
+        title = tr("UI_MarketSenseCatalog_ExportParity", "Export Parity Snapshot"),
+        target = self,
+        onclick = MarketSenseItemCatalogDebugWindow.onExportParitySnapshot,
+        variant = "quiet",
+    })
 
     self.itemList = UI.CreateCategorizedList(self, {
         itemHeight = 44,
@@ -195,7 +202,7 @@ function MarketSenseItemCatalogDebugWindow:onResponsiveLayout()
     self.filterCombo.psychopatzPreferredWidth = filterWidth
     local controls = {
         self.collapseAllButton, self.expandButton, self.refreshButton,
-        self.generateButton,
+        self.generateButton, self.exportParityButton,
     }
     local controlsX
     if compact then
@@ -434,6 +441,28 @@ function MarketSenseItemCatalogDebugWindow:onGenerateRuntimeItems()
     end
 end
 
+function MarketSenseItemCatalogDebugWindow:onExportParitySnapshot()
+    if not MarketSense or type(MarketSense.ExportLiveParitySnapshot) ~= "function" then
+        self.runtimeGenerationStatus = "Parity snapshot export is unavailable."
+        return
+    end
+    local ok, pathOrErr, snapshot = MarketSense.ExportLiveParitySnapshot()
+    if not ok then
+        self.runtimeGenerationStatus = "Parity export failed: " .. tostring(pathOrErr)
+        return
+    end
+    local staleNote = (snapshot and snapshot.catalogStale)
+        and " [WARNING: catalog is still stale — click Generate MarketSense catalog first!]"
+        or ""
+    self.runtimeGenerationStatus = string.format(
+        "Exported live parity snapshot (%d items, policy=%s) -> %s%s",
+        tonumber(snapshot and snapshot.itemCount) or 0,
+        tostring(snapshot and snapshot.policyFingerprint or "—"),
+        tostring(pathOrErr),
+        staleNote
+    )
+end
+
 function MarketSenseItemCatalogDebugWindow:inspectItem(row)
     self.runtimeGenerationStatus = nil
     self.selectedItem = row
@@ -461,7 +490,22 @@ function MarketSenseItemCatalogDebugWindow:render()
         bottom = DETAIL_HEIGHT + DETAIL_GAP,
     })
     local count = #(self.visibleItems or {})
-    local suffix = string.format("%d / %d", count, #(self.allItems or {}))
+    local progress = MarketSense and type(MarketSense.GetCatalogBuildProgress) == "function"
+        and MarketSense.GetCatalogBuildProgress() or nil
+    local suffix
+    if progress and (progress.active or progress.pending) then
+        if progress.active and (progress.total or 0) > 0 then
+            suffix = string.format("Rebuilding (%s %d%%)  |  %d / %d",
+                tostring(progress.phase or "items"),
+                tonumber(progress.percent) or 0,
+                count, #(self.allItems or {}))
+        else
+            suffix = string.format("Rebuild pending...  |  %d / %d",
+                count, #(self.allItems or {}))
+        end
+    else
+        suffix = string.format("%d / %d", count, #(self.allItems or {}))
+    end
     UI.DrawSectionTitle(self,
         tr("UI_MarketSenseCatalog_Heading", "AVAILABLE MARKET ITEMS"),
         rect.x, rect.y - Layout.Pixels(22, self.uiScale), rect.width, suffix)

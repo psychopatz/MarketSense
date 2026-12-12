@@ -469,6 +469,9 @@ local function runScheduledRebuild(isFrontEnd)
         job.previousCatalog = IO.loadCatalog()
         Registry.state.rebuildJob = job
         Registry.state.rebuildInProgress = true
+        Shared.log("Info", "Started deferred MarketSense PZS1 rebuild ("
+            .. tostring(job.reason) .. ", " .. tostring(job.total or 0)
+            .. " live script items, mode=" .. (isFrontEnd and "OnFETick" or "OnTick") .. ").")
     end
 
     local job = Registry.state.rebuildJob

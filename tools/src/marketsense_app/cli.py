@@ -20,6 +20,11 @@ from .economy_audit import audit_economy, format_economy_audit
 from .evaluation import ScanOptions, evaluate
 from .engine_runner import EngineOptions, run_engine
 from .item_scope import load_item_types, normalize_item_types
+from .parity_verify import (
+    DEFAULT_PARITY_SNAPSHOT_PATH,
+    format_parity_report,
+    verify_live_parity,
+)
 from .policy_bridge import (
     compare_policies,
     decode_share_code,
@@ -267,6 +272,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="Compare two saves' sandbox options, active mods, world policies, and resulting category prices.",
     )
+    parser.add_argument(
+        "--verify-live-parity",
+        nargs="?",
+        const=str(DEFAULT_PARITY_SNAPSHOT_PATH),
+        default=None,
+        help=(
+            "Compare a live in-game live_parity_snapshot.json against the offline harness "
+            "(matching exact activeMods, sandboxVars, and active Policy across 5 dimensions)."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -396,6 +411,29 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, RuntimeError) as error:
         print(f"Invalid policy input: {error}", file=sys.stderr)
         return 2
+
+    if args.verify_live_parity is not None:
+        try:
+            roots = tuple(
+                root.expanduser().resolve()
+                for root in (args.workshop_root or default_roots())
+                if root.expanduser().is_dir()
+            )
+            report = verify_live_parity(
+                lua,
+                args.verify_live_parity,
+                workshop_roots=roots,
+                game_root=args.game_root,
+                use_cache=not args.no_cache and not args.refresh_cache,
+            )
+            if args.format == "json":
+                print(json.dumps(report, indent=2, sort_keys=True))
+            else:
+                print(format_parity_report(report))
+            return 0 if report.get("status") == "match" else 1
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Live parity verification failed: {error}", file=sys.stderr)
+            return 2
 
     if args.list_saves:
         saves = discover_saves(game_version=args.game_version)

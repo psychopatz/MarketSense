@@ -128,6 +128,9 @@
     "PC_Transport": [
       "tests/marketsense_policy_engine_smoke.lua"
     ],
+    "PsychopatzLocalStore": [
+      "tests/marketsense_runtime_scheduler_smoke.lua"
+    ],
     "PsychopatzStoreManager": [
       "tests/marketsense_economy_studio_smoke.lua",
       "tests/marketsense_policy_engine_smoke.lua"

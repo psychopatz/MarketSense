@@ -975,6 +975,59 @@ Base.Shell|12|2|10
         assert sim_wet["hasFluid"] is True and sim_wet["conditionMax"] == 15
         assert sim_dry["instancePrice"] < sim_wet["instancePrice"] and sim_dry["instancePrice"] >= 1
 
+        # 10. 5-Dimension Live-vs-Harness Parity Verifier & Root-Cause Clustering
+        from marketsense_app.parity_verify import (
+            compare_snapshot_to_rows,
+            format_parity_report,
+            load_live_parity_snapshot,
+        )
+
+        snap_file = ms_dir / "live_parity_snapshot.json"
+        snap_payload = {
+            "schema": "MarketSense.LiveParitySnapshot",
+            "schemaVersion": 1,
+            "gameVersion": "42.23.0-RC4",
+            "activeMods": ["MarketSense", "PsychopatzCore"],
+            "signatureVersion": "market-sense-v26-b42-23-parity",
+            "expectedSignatureVersion": "market-sense-v26-b42-23-parity",
+            "catalogStale": False,
+            "policyFingerprint": "abcd1234",
+            "itemCount": 2,
+            "items": [
+                {
+                    "fullType": "Base.Apple",
+                    "tags": ["FoodPerishableFruits", "Quality.Standard", "Origin.Vanilla", "Rarity.Common"],
+                    "primary": "FoodPerishableFruits",
+                    "category": "Food", "subcategory": "Perishable", "leaf": "Fruits",
+                    "intrinsicScore": 21.2896, "finalPrice": 500,
+                    "finalStock": {"min": 1, "max": 2}, "availabilityStatus": "obtainable",
+                    "policyBlocked": False,
+                },
+                {
+                    "fullType": "Base.RareSword",
+                    "tags": ["WeaponLongBlade", "Quality.Standard", "Origin.Vanilla", "Rarity.Rare"],
+                    "primary": "WeaponLongBlade",
+                    "category": "Weapon", "subcategory": "Melee", "leaf": "LongBlade",
+                    "intrinsicScore": 50.0, "finalPrice": by_ft["Base.RareSword"]["price"],
+                    "finalStock": by_ft["Base.RareSword"]["stock"], "availabilityStatus": "obtainable",
+                    "policyBlocked": False,
+                },
+            ],
+        }
+        snap_file.write_text(json.dumps(snap_payload), encoding="utf-8")
+        loaded_snap = load_live_parity_snapshot(snap_file)
+        perfect = compare_snapshot_to_rows(loaded_snap, [by_ft["Base.Apple"], by_ft["Base.RareSword"]])
+        assert perfect["status"] == "match" and perfect["parityPercent"] == 100.0
+        assert "100.00%" in format_parity_report(perfect)
+
+        # Inject a price drift + rarity drift and confirm root-cause clustering
+        drifted_apple = dict(by_ft["Base.Apple"], price=501)
+        drifted_sword = dict(by_ft["Base.RareSword"], tags=["WeaponLongBlade", "Quality.Standard", "Origin.Vanilla", "Rarity.Common"])
+        drifted = compare_snapshot_to_rows(loaded_snap, [drifted_apple, drifted_sword])
+        assert drifted["status"] == "mismatch" and drifted["differenceCount"] == 2
+        cluster_names = {c["cluster"] for c in drifted["clusters"]}
+        assert "price-only-drift" in cluster_names and "rarity-tag-drift" in cluster_names
+
         assert delete_preset(slug, base_dir=ms_dir) is True
         assert list_presets(base_dir=ms_dir) == []
 

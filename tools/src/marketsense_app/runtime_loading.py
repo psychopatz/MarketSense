@@ -19,14 +19,25 @@ PZS1_SECTION_FMT = ">HHII"
 PZS1_SECTION_SIZE = struct.calcsize(PZS1_SECTION_FMT)
 
 
-def _decode_modified_utf8_bytes(encoded: bytes) -> bytes:
+def _decode_modified_utf8_bytes(encoded: bytes) -> tuple[bytes, bytes]:
+    """Decode Java DataOutputStream.writeUTF Modified UTF-8 payload chunks.
+
+    Returns `(payload_bytes, crc_input_bytes)`. Older Kahlua2 shards emitted
+    U+FFFD (`0xEF 0xBF 0xBD`) in place of raw `0xFE` (`254`) for strings > 252
+    bytes; `PsychopatzBinaryHash.crc32UpdateBytes` hashes codepoints > 255 as
+    little-endian low byte then high byte (`0xFD, 0xFF`). Mapping `0xFFFD` ->
+    `0xFE` in `payload_bytes` while preserving `b"\\xfd\\xff"` in `crc_input_bytes`
+    validates exact CRC32 integrity on both clean and legacy shards.
+    """
     out = bytearray()
+    crc_buf = bytearray()
     i = 0
     n = len(encoded)
     while i < n:
         b1 = encoded[i]
         if 0x01 <= b1 <= 0x7F:
             out.append(b1)
+            crc_buf.append(b1)
             i += 1
         elif 0xC0 <= b1 <= 0xDF:
             if i + 1 >= n:
@@ -38,18 +49,38 @@ def _decode_modified_utf8_bytes(encoded: bytes) -> bytes:
             if val > 0xFF:
                 raise ValueError(f"modified_utf8_out_of_byte_range:{val}")
             out.append(val)
+            crc_buf.append(val)
             i += 2
+        elif 0xE0 <= b1 <= 0xEF:
+            if i + 2 >= n:
+                raise ValueError("truncated_modified_utf8_3byte")
+            b2 = encoded[i + 1]
+            b3 = encoded[i + 2]
+            if (b2 & 0xC0) != 0x80 or (b3 & 0xC0) != 0x80:
+                raise ValueError("invalid_modified_utf8_3byte_continuation")
+            val = ((b1 & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)
+            if val == 0xFFFD:
+                out.append(0xFE)
+                crc_buf.append(0xFD)
+                crc_buf.append(0xFF)
+            elif val <= 0xFF:
+                out.append(val)
+                crc_buf.append(val)
+            else:
+                raise ValueError(f"modified_utf8_out_of_byte_range:{val}")
+            i += 3
         else:
             raise ValueError(f"invalid_modified_utf8_lead:0x{b1:02x}")
-    return bytes(out)
+    return bytes(out), bytes(crc_buf)
 
 
-def _decode_bulk_payload(raw: bytes, offset: int) -> bytes:
+def _decode_bulk_payload(raw: bytes, offset: int, *, return_crc_bytes: bool = False) -> Any:
     if offset + 2 > len(raw):
         raise ValueError("truncated_chunk_count")
     (chunk_count,) = struct.unpack_from(">H", raw, offset)
     pos = offset + 2
     chunks: list[bytes] = []
+    crc_chunks: list[bytes] = []
     for _ in range(chunk_count):
         if pos + 2 > len(raw):
             raise ValueError("truncated_chunk_length")
@@ -57,9 +88,14 @@ def _decode_bulk_payload(raw: bytes, offset: int) -> bytes:
         pos += 2
         if pos + utf_len > len(raw):
             raise ValueError("truncated_chunk_body")
-        chunks.append(_decode_modified_utf8_bytes(raw[pos : pos + utf_len]))
+        decoded_chunk, crc_chunk = _decode_modified_utf8_bytes(raw[pos : pos + utf_len])
+        chunks.append(decoded_chunk)
+        crc_chunks.append(crc_chunk)
         pos += utf_len
-    return b"".join(chunks)
+    payload = b"".join(chunks)
+    if return_crc_bytes:
+        return payload, b"".join(crc_chunks)
+    return payload
 
 
 class _Pzs1Cursor:
@@ -301,10 +337,12 @@ def decode_pzs1_world_policy(policy_dir: Path) -> tuple[dict[str, Any] | None, d
                 raise ValueError(f"bad_magic:0x{magic:08x}")
             if fmt != PZS1_FORMAT_VERSION:
                 raise ValueError(f"format_version_mismatch:{fmt}")
-            payload = _decode_bulk_payload(raw, PZS1_HEADER_SIZE)
+            payload, crc_input = _decode_bulk_payload(
+                raw, PZS1_HEADER_SIZE, return_crc_bytes=True
+            )
             if len(payload) != payload_bytes:
                 raise ValueError("payload_length_mismatch")
-            if (zlib.crc32(payload) & 0xFFFFFFFF) != expected_crc:
+            if (zlib.crc32(crc_input) & 0xFFFFFFFF) != expected_crc:
                 raise ValueError("crc32_mismatch")
             cur = _Pzs1Cursor(payload, 0)
             directory = []

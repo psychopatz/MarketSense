@@ -41,8 +41,11 @@ Registry.state = Registry.state or {
     appliedPricingRevision = nil,
 }
 
--- These limits deliberately keep registry work out of the boot critical path.
--- The rebuild is spread across ticks once PZ's live item data is stable.
+-- These limits keep registry work smooth and non-blocking: Main Menu OnFETick
+-- finishes signature-bump rebuilds rapidly while in-game OnTick keeps a tight
+-- cooperative frame budget.
+Registry.FE_REBUILD_ITEMS_PER_TICK = 128
+Registry.FE_REBUILD_BUDGET_MS = 16
 Registry.REBUILD_ITEMS_PER_TICK = 24
 Registry.REBUILD_READY_STABLE_TICKS = 2
 Registry.REBUILD_BUDGET_MS = 3

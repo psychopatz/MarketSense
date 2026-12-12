@@ -154,4 +154,18 @@ T.truthy(registry.state.catalog and registry.state.catalog.total >= 1,
 T.equal(api.GetCatalogBuildProgress().percent, 100,
     "GetCatalogBuildProgress reports 100% after auto-populate")
 
+-- Verify ExportLiveParitySnapshot writes structured JSON to LocalStore
+local expOk, expHint, expSnap = api.ExportLiveParitySnapshot()
+T.truthy(expOk == true, "ExportLiveParitySnapshot succeeds via LocalStore")
+T.truthy(type(expSnap) == "table" and expSnap.schema == "MarketSense.LiveParitySnapshot",
+    "ExportLiveParitySnapshot emits MarketSense.LiveParitySnapshot schema")
+T.truthy((expSnap.itemCount or 0) >= 1 and type(expSnap.items[1]) == "table",
+    "ExportLiveParitySnapshot includes catalog items")
+T.truthy(type(expSnap.items[1].finalPrice) == "number",
+    "ExportLiveParitySnapshot includes finalPrice")
+local LocalStore = require "PsychopatzCore/Storage/PsychopatzLocalStore"
+local loadedSnap = LocalStore.loadJson("marketsense", "live_parity_snapshot.json")
+T.truthy(type(loadedSnap) == "table" and loadedSnap.itemCount == expSnap.itemCount,
+    "live_parity_snapshot.json persists cleanly through PsychopatzLocalStore")
+
 T.finish("marketsense_runtime_scheduler_smoke")
