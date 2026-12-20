@@ -84,12 +84,36 @@ local function getCachedPriceDetails(fullType, withAudit, source)
         return cached
     end
 
-    -- Normal definition pricing is a cheap finalization over the persisted
-    -- intrinsic registry row. Audit/debug requests intentionally retain the
-    -- live evaluator so they can show complete evidence and current facts.
+    -- Normal definition pricing uses the already-finalized live catalog row
+    -- (kept current by Registry.refreshCatalogPrices) without deep-copying or
+    -- running PropertyReader/AutoTag/YieldResolver. Audit/debug requests retain
+    -- the live evaluator so they expose complete evidence.
     if source == nil and withAudit ~= true then
         local snapshot = getLiveCatalogEntry(fullType)
-        if type(snapshot) == "table" and snapshot.intrinsicScore ~= nil
+        if type(snapshot) == "table" and tonumber(snapshot.price) ~= nil and tonumber(snapshot.price) > 0 then
+            local details = {
+                fullType = snapshot.fullType or fullType,
+                item = snapshot.fullType or fullType,
+                moduleName = snapshot.moduleName,
+                typeName = snapshot.typeName,
+                sourceModId = snapshot.sourceModId,
+                sourceModName = snapshot.sourceModName,
+                category = snapshot.category or "Misc",
+                primary = snapshot.primary or "Misc",
+                subcategory = snapshot.subcategory or "General",
+                leaf = snapshot.leaf or snapshot.primary or "Misc",
+                primaryPrefix = snapshot.primaryPrefix,
+                tags = snapshot.tags or {},
+                expandedTags = snapshot.expandedTags or snapshot.tags or {},
+                intrinsicScore = snapshot.intrinsicScore,
+                basePrice = snapshot.basePrice or snapshot.intrinsicScore,
+                rawScore = snapshot.rawScore or snapshot.intrinsicScore,
+                price = tonumber(snapshot.price),
+                stock = snapshot.stock or snapshot.stockRange or { min = 0, max = 0 },
+                source = snapshot.pricingSource or snapshot.source or "intrinsic-cache",
+            }
+            return Cache.setDetails(fullType, details, true)
+        elseif type(snapshot) == "table" and snapshot.intrinsicScore ~= nil
             and type(Pricing.finalizeIntrinsicSnapshot) == "function"
         then
             local details = Pricing.finalizeIntrinsicSnapshot(snapshot, false)
@@ -126,18 +150,52 @@ local function safeMethod(obj, name)
     return val
 end
 
+local function cachedVesselValue(entry)
+    local vp = MarketSense and MarketSense.VesselPricing or nil
+    if type(entry) ~= "table" or type(entry.vesselPricing) ~= "table" then
+        return 0
+    end
+    if vp and type(vp.calculateCached) == "function" then
+        local resolved = vp.calculateCached(entry, entry)
+        if type(resolved) == "table" and tonumber(resolved.value) then
+            return math.max(0, tonumber(resolved.value) or 0)
+        end
+    end
+    return 0
+end
+
+local EXPECTED_FLUID_CACHE = {}
+
+local function expectedCatalogFluidType(fullType)
+    local cached = EXPECTED_FLUID_CACHE[fullType]
+    if cached ~= nil then return cached ~= false and cached or nil end
+    local resolved = false
+    if ComponentType ~= nil and ComponentType.FluidContainer ~= nil
+        and MarketSense.Core and type(MarketSense.Core.findScriptItem) == "function"
+    then
+        local scriptItem = MarketSense.Core.findScriptItem(fullType)
+        local comp = scriptItem and MarketSense.Core.safeCall(
+            scriptItem, "getComponentScriptFor", nil, ComponentType.FluidContainer
+        ) or nil
+        if comp and MarketSense.Core.safeBoolean(comp, "isInitialFluidsIsRandom", false) ~= true then
+            local initialFluids = MarketSense.Core.safeCall(comp, "getInitialFluids", nil)
+            if initialFluids and type(initialFluids.size) == "function" and initialFluids:size() == 1 then
+                local firstScript = initialFluids:get(0)
+                local firstFluid = firstScript and MarketSense.Core.safeCall(firstScript, "getFluid", nil) or nil
+                local fStr = firstFluid and (
+                    MarketSense.Core.safeString(firstFluid, "getFluidTypeString", "")
+                ) or ""
+                if fStr ~= "" then resolved = fStr end
+            end
+        end
+    end
+    EXPECTED_FLUID_CACHE[fullType] = resolved
+    return resolved ~= false and resolved or nil
+end
+
 local function tryFastInstancePrice(fullType, inventoryItem)
     local entry = getLiveCatalogEntry(fullType)
     if type(entry) ~= "table" or tonumber(entry.price) == nil then
-        return nil
-    end
-    -- Fluid containers / liquids / complex food vessels keep full live inspection.
-    if entry.isActualLiquid == true
-        or entry.category == "Liquid"
-        or entry.category == "Beverage"
-        or entry.vesselPricing ~= nil
-        or safeMethod(inventoryItem, "getFluidContainer") ~= nil
-    then
         return nil
     end
 
@@ -146,6 +204,61 @@ local function tryFastInstancePrice(fullType, inventoryItem)
 
     local cfg = MarketSense.ItemRuntimeConfig
     local impact = tonumber(cfg and cfg.pricing and cfg.pricing.conditionImpactMultiplier) or 1.0
+    local minPrice = tonumber(cfg and cfg.pricing and cfg.pricing.minPrice) or 1
+    local vesselFloor = cachedVesselValue(entry)
+
+    local fluidContainer = safeMethod(inventoryItem, "getFluidContainer")
+    if fluidContainer ~= nil then
+        local isEmpty = safeMethod(fluidContainer, "isEmpty") == true
+        local amount = tonumber(safeMethod(fluidContainer, "getAmount"))
+        local capacity = tonumber(safeMethod(fluidContainer, "getCapacity"))
+        local isLiquidCatalog = entry.isActualLiquid == true
+            or entry.category == "Liquid"
+            or entry.category == "Beverage"
+        if isLiquidCatalog then
+            local hasFluid = not isEmpty and (amount == nil or amount > 0.0001)
+            if hasFluid then
+                if safeMethod(fluidContainer, "isMixture") == true then
+                    return nil
+                end
+                local expectedFluid = expectedCatalogFluidType(fullType)
+                if expectedFluid ~= nil then
+                    local liveFluid = safeMethod(fluidContainer, "getPrimaryFluid")
+                    local liveType = liveFluid and safeMethod(liveFluid, "getFluidTypeString") or nil
+                    if type(liveType) == "string" and liveType ~= "" and liveType ~= expectedFluid then
+                        -- Refilled with a different fluid than the catalog default;
+                        -- fall back to live fluid pricing.
+                        return nil
+                    end
+                end
+            end
+            local fillRatio = 1.0
+            if not hasFluid then
+                fillRatio = 0.0
+            elseif capacity and capacity > 0 and amount ~= nil then
+                fillRatio = math.max(0.0, math.min(1.0, amount / capacity))
+            end
+            local contentBase = math.max(0, basePrice - vesselFloor)
+            local contentFactor = fillRatio
+            if safeMethod(fluidContainer, "isTainted") == true
+                or safeMethod(inventoryItem, "isPoison") == true
+            then
+                contentFactor = contentFactor * 0.15
+            end
+            local working = vesselFloor + (contentBase * contentFactor)
+            return math.max(minPrice, math.floor(working + 0.5))
+        elseif not isEmpty and amount ~= nil and amount > 0.0001 then
+            -- An empty-container catalog item now holds a live fluid; let the
+            -- full evaluator price its current fluid contents.
+            return nil
+        end
+    elseif entry.isActualLiquid == true
+        or entry.category == "Liquid"
+        or entry.category == "Beverage"
+    then
+        -- Non-FluidContainer beverage/liquid (e.g. drainable): scale by uses below.
+    end
+
     local factor = 1.0
 
     -- Condition scaling (weapons, tools, clothing, etc.)
@@ -172,8 +285,13 @@ local function tryFastInstancePrice(fullType, inventoryItem)
     end
 
     factor = math.max(0.05, math.min(1.5, factor))
-    local minPrice = tonumber(cfg and cfg.pricing and cfg.pricing.minPrice) or 1
-    return math.max(minPrice, math.floor((basePrice * factor) + 0.5))
+    local scaled
+    if vesselFloor > 0 and basePrice > vesselFloor then
+        scaled = vesselFloor + ((basePrice - vesselFloor) * factor)
+    else
+        scaled = basePrice * factor
+    end
+    return math.max(minPrice, math.floor(scaled + 0.5))
 end
 
 -- Evaluate a concrete InventoryItem without contaminating the definition
@@ -183,10 +301,28 @@ function API.GetPriceDetailsForInstance(fullType, inventoryItem, withAudit)
     if type(fullType) ~= "string" or fullType == "" or inventoryItem == nil then
         return nil
     end
+    if withAudit ~= true then
+        local fastPrice = tryFastInstancePrice(fullType, inventoryItem)
+        if fastPrice ~= nil then
+            if Cache.recordInstanceRequest then
+                Cache.recordInstanceRequest()
+            end
+            return {
+                fullType = fullType,
+                price = fastPrice,
+                source = "fast-instance",
+            }
+        end
+    end
     if Cache.recordInstanceRequest then
         Cache.recordInstanceRequest()
     end
-    return Pricing.calculateDetails(fullType, withAudit == true, inventoryItem)
+    return Pricing.calculateDetails(
+        fullType,
+        withAudit == true,
+        inventoryItem,
+        withAudit ~= true and { allowColdIndex = false } or nil
+    )
 end
 
 function API.GetPriceForInstance(fullType, inventoryItem)

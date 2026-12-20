@@ -77,7 +77,9 @@ local function buildDetails(fullTypeOrContext, inventoryItem, internal)
     end
     yieldPath[ctx.fullType] = true
     details._yieldPath = yieldPath
-    details.yieldResolution = YieldResolver.resolve(ctx)
+    local allowColdIndex = not (internal and internal.allowColdIndex == false)
+    details._allowColdIndex = allowColdIndex
+    details.yieldResolution = YieldResolver.resolve(ctx, { allowColdIndex = allowColdIndex })
 
     return ctx, details
 end

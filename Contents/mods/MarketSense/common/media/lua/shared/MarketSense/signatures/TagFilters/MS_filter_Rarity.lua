@@ -74,6 +74,13 @@ end
 
 local function lootEvidence(ctx)
     if not Availability or type(Availability.get) ~= "function" then return nil end
+    -- Never trigger a synchronous full-world Availability.rebuild() (scanning
+    -- all 4,400+ items, recipes, and 11 loot distribution tables) on a live
+    -- gameplay tick when MarketSense booted from its persisted PZS1 catalog.
+    -- Catalog generation and tests explicitly build Availability beforehand.
+    if type(Availability.state) == "table" and Availability.state.built ~= true then
+        return nil
+    end
     return Availability.get(ctx and ctx.fullType)
 end
 

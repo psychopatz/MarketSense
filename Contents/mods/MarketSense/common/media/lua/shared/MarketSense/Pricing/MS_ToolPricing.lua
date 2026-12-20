@@ -168,13 +168,21 @@ local function buildHeuristic(ctx, details, c, demand, score)
     return heuristic
 end
 
-function ToolPricing.recipeEvidence(ctx)
+function ToolPricing.recipeEvidence(ctx, details)
     local c = settings()
-    local demand = Demand and Demand.resolve and Demand.resolve(ctx or {}) or {
-        status = "not_detected", recipeDemandScore = 0, criticality = "none",
-        recipeCount = 0, reusableRecipeCount = 0, reusableInputCount = 0,
-        consumedRecipeCount = 0, consumedInputCount = 0, recipes = {},
-    }
+    local allowColdIndex = not (type(details) == "table" and details._allowColdIndex == false)
+    local demand
+    if Demand and type(Demand.resolve) == "function"
+        and (allowColdIndex or (Demand.state and Demand.state.built == true))
+    then
+        demand = Demand.resolve(ctx or {})
+    else
+        demand = {
+            status = "not_detected", recipeDemandScore = 0, criticality = "none",
+            recipeCount = 0, reusableRecipeCount = 0, reusableInputCount = 0,
+            consumedRecipeCount = 0, consumedInputCount = 0, recipes = {},
+        }
+    end
     local contribution = math.max(0, number(demand.recipeDemandScore, 0))
         * number(c.recipeDemandWeight, DEFAULTS.recipeDemandWeight)
     return demand, contribution
@@ -184,7 +192,7 @@ function ToolPricing.calculate(ctx, details)
     ctx = ctx or {}
     details = details or {}
     local c = settings()
-    local demand, recipeContribution = ToolPricing.recipeEvidence(ctx)
+    local demand, recipeContribution = ToolPricing.recipeEvidence(ctx, details)
     local subtype = details.primary or "Tool"
     local transformScore, transform = TransformPricing.evaluate(ctx, details, {
         multiplier = c.yieldMultiplier,

@@ -23,6 +23,7 @@ Resolver.state = Resolver.state or {
     version = Resolver.VERSION,
     built = false,
     bySource = {},
+    negativeCache = {},
     recipeCount = 0,
     sourceCount = 0,
     external = nil,
@@ -34,6 +35,7 @@ if Resolver.state.version ~= Resolver.VERSION then
     Resolver.state.version = Resolver.VERSION
     Resolver.state.built = false
     Resolver.state.bySource = {}
+    Resolver.state.negativeCache = {}
     Resolver.state.recipeCount = 0
     Resolver.state.sourceCount = 0
     Resolver.state.external = nil
@@ -296,6 +298,138 @@ local function buildRecordForSource(recipe, sourceFullType)
     return buildRecipeRecord(recipe, sourceFullType, inputScript, outputs)
 end
 
+local function precomputeOutputSpec(outputScript)
+    local possible = listValues(callValue(outputScript, "getPossibleResultItems"))
+    local possibleTypes = {}
+    for i = 1, #possible do
+        addUnique(possibleTypes, fullTypeOf(possible[i]))
+    end
+
+    local mapper = callValue(outputScript, "getOutputMapper")
+    local mappedBySourceLower = nil
+    local hadPatterns = false
+    if mapper ~= nil then
+        for i = 1, #possible do
+            local resItem = possible[i]
+            local pattern = callValue(mapper, "getPatternForResult", resItem)
+            local patternItems = listValues(pattern)
+            if #patternItems > 0 then
+                hadPatterns = true
+                mappedBySourceLower = mappedBySourceLower or {}
+                local resType = fullTypeOf(resItem)
+                if resType ~= "" then
+                    for j = 1, #patternItems do
+                        local srcKey = lower(fullTypeOf(patternItems[j]))
+                        if srcKey ~= "" then
+                            local list = mappedBySourceLower[srcKey]
+                            if not list then
+                                list = {}
+                                mappedBySourceLower[srcKey] = list
+                            end
+                            addUnique(list, resType)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local amount = tonumber(callValue(outputScript, "getAmount")) or 0
+    local maxAmount = tonumber(callValue(outputScript, "getMaxAmount")) or amount
+    local chance = tonumber(callValue(outputScript, "getChance"))
+    if chance == nil then chance = 1.0 end
+    local outFlags = scriptFlags(outputScript)
+    local inheritFoodAge = hasFlag(outFlags, "InheritFoodAge")
+
+    local staticOutput = nil
+    if not hadPatterns then
+        staticOutput = {
+            quantity = amount,
+            maxQuantity = maxAmount,
+            chance = chance,
+            outputFlags = outFlags,
+            inheritFoodAge = inheritFoodAge,
+        }
+        if #possibleTypes == 1 then
+            staticOutput.fullType = possibleTypes[1]
+            staticOutput.resolution = maxAmount ~= amount and "unresolved"
+                or chance < 1.0 and "probabilistic" or "exact"
+        else
+            staticOutput.possibleOutputs = possibleTypes
+            staticOutput.resolution = #possibleTypes > 1 and "ambiguous" or "unresolved"
+        end
+    end
+
+    return {
+        amount = amount,
+        maxAmount = maxAmount,
+        chance = chance,
+        outputFlags = outFlags,
+        inheritFoodAge = inheritFoodAge,
+        possibleTypes = possibleTypes,
+        hadPatterns = hadPatterns,
+        mappedBySourceLower = mappedBySourceLower,
+        staticOutput = staticOutput,
+    }
+end
+
+local function buildIndexedOutputsForSource(outputSpecs, sourceFullType, inputFlags, inputInheritFoodAge)
+    local outputs = {}
+    local srcLower = nil
+    for i = 1, #outputSpecs do
+        local spec = outputSpecs[i]
+        local out
+        if not spec.hadPatterns then
+            local s = spec.staticOutput
+            if s.fullType ~= nil or s.resolution ~= "unresolved" then
+                out = {
+                    fullType = s.fullType,
+                    possibleOutputs = s.possibleOutputs,
+                    quantity = s.quantity,
+                    maxQuantity = s.maxQuantity,
+                    chance = s.chance,
+                    outputFlags = s.outputFlags,
+                    inputFlags = inputFlags,
+                    resolution = s.resolution,
+                    inheritFoodAge = s.inheritFoodAge or inputInheritFoodAge,
+                }
+            end
+        else
+            if srcLower == nil then srcLower = lower(sourceFullType) end
+            local mapped = spec.mappedBySourceLower and spec.mappedBySourceLower[srcLower] or nil
+            local mappedCount = mapped and #mapped or 0
+            local resolution
+            local resolvedType = nil
+            local possibleOutputs = nil
+            if mappedCount == 1 then
+                resolvedType = mapped[1]
+                resolution = spec.maxAmount ~= spec.amount and "unresolved"
+                    or spec.chance < 1.0 and "probabilistic" or "exact"
+            else
+                possibleOutputs = spec.possibleTypes
+                resolution = mappedCount > 1 and "ambiguous" or "unresolved"
+            end
+            if resolvedType ~= nil or resolution ~= "unresolved" then
+                out = {
+                    fullType = resolvedType,
+                    possibleOutputs = possibleOutputs,
+                    quantity = spec.amount,
+                    maxQuantity = spec.maxAmount,
+                    chance = spec.chance,
+                    outputFlags = spec.outputFlags,
+                    inputFlags = inputFlags,
+                    resolution = resolution,
+                    inheritFoodAge = spec.inheritFoodAge or inputInheritFoodAge,
+                }
+            end
+        end
+        if out ~= nil then
+            outputs[#outputs + 1] = out
+        end
+    end
+    return outputs
+end
+
 local function buildRuntimeIndex()
     local index = {}
     local manager = recipeManager()
@@ -309,13 +443,72 @@ local function buildRuntimeIndex()
         local inputs = listValues(callValue(recipe, "getInputs"))
         if #inputs ~= MAX_RECIPE_INPUTS then return end
 
-        local inputItems = listValues(callValue(inputs[1], "getPossibleInputItems"))
-        for _, inputItem in ipairs(inputItems) do
-            local sourceFullType = fullTypeOf(inputItem)
+        local inputScript = inputs[1]
+        local inputItems = listValues(callValue(inputScript, "getPossibleInputItems"))
+        if #inputItems == 0 then return end
+
+        local rName = recipeName(recipe)
+        local candidateMethod = recipeLooksLikeYield(rName) and "recipe_name" or "recipe_graph"
+        local inputFlags = scriptFlags(inputScript)
+        local inputInheritFoodAge = hasFlag(inputFlags, "InheritFoodAge")
+        local inputLine = trim(callValue(inputScript, "getOriginalLine"))
+        local perItemAmounts = string.find(inputLine, ":", 1, true) ~= nil
+        local baseInputAmount = tonumber(callValue(inputScript, "getAmount"))
+        local baseInputMaxAmount = tonumber(callValue(inputScript, "getMaxAmount"))
+
+        local outputScripts = listValues(callValue(recipe, "getOutputs"))
+        local outputSpecs = {}
+        for i = 1, #outputScripts do
+            outputSpecs[i] = precomputeOutputSpec(outputScripts[i])
+        end
+
+        for i = 1, #inputItems do
+            local sourceFullType = fullTypeOf(inputItems[i])
             if sourceFullType ~= "" then
-                local record = buildRecordForSource(recipe, sourceFullType)
-                index[sourceFullType] = index[sourceFullType] or {}
-                index[sourceFullType][#index[sourceFullType] + 1] = record
+                local inputAmount = perItemAmounts
+                    and tonumber(callValue(inputScript, "getAmount", sourceFullType))
+                    or nil
+                if inputAmount == nil then inputAmount = baseInputAmount or 1.0 end
+                local inputMaxAmount = perItemAmounts
+                    and tonumber(callValue(inputScript, "getMaxAmount", sourceFullType))
+                    or nil
+                if inputMaxAmount == nil then inputMaxAmount = baseInputMaxAmount or inputAmount end
+
+                local outputs = buildIndexedOutputsForSource(
+                    outputSpecs, sourceFullType, inputFlags, inputInheritFoodAge
+                )
+                local resolution = #outputs == 0 and "unresolved" or "exact"
+                for j = 1, #outputs do
+                    local o = outputs[j]
+                    local oRes = o.resolution or (o.fullType and "exact" or "unresolved")
+                    if oRes ~= "exact" then
+                        resolution = mergeResolution(resolution, oRes)
+                    elseif tonumber(o.maxQuantity) ~= nil
+                        and tonumber(o.quantity) ~= tonumber(o.maxQuantity)
+                    then
+                        resolution = "unresolved"
+                    elseif tonumber(o.quantity) == nil or tonumber(o.quantity) <= 0 then
+                        resolution = "unresolved"
+                    end
+                end
+                local record = {
+                    recipe = rName,
+                    source = "runtime_craft_recipe",
+                    sourceFullType = sourceFullType,
+                    inputAmount = inputAmount,
+                    inputMaxAmount = inputMaxAmount,
+                    inputVariable = inputMaxAmount ~= inputAmount,
+                    inputCount = 1,
+                    outputs = outputs,
+                    candidateMethod = candidateMethod,
+                    resolution = resolution,
+                }
+                local bucket = index[sourceFullType]
+                if not bucket then
+                    bucket = {}
+                    index[sourceFullType] = bucket
+                end
+                bucket[#bucket + 1] = record
                 sourceCount = sourceCount + 1
             end
         end
@@ -362,9 +555,13 @@ local function discoverSourceRecords(fullType, ctx)
     end
 
     -- A recipe may be a generic carton/box opener without an item-side
-    -- DoubleClickRecipe property (EggCarton is the vanilla example).  Retry
-    -- only for packaging-shaped sources so normal food lookups do not scan
-    -- the complete recipe list repeatedly after an early empty build.
+    -- DoubleClickRecipe property (EggCarton is the vanilla example). Only fall
+    -- back to a full recipe scan if the initial global index was empty
+    -- (recipeCount == 0); otherwise buildRuntimeIndex already indexed every
+    -- single-input recipe.
+    if (tonumber(Resolver.state.recipeCount) or 0) > 0 then
+        return records
+    end
     local recipes = callValue(manager, "getAllCraftRecipes")
     eachValue(recipes, function(recipe)
         local record = buildRecordForSource(recipe, fullType)
@@ -405,6 +602,7 @@ end
 function Resolver.setRecipeIndex(index)
     Resolver.state.external = type(index) == "table" and index or {}
     Resolver.state.bySource = Resolver.state.external
+    Resolver.state.negativeCache = {}
     local indexedRecords = 0
     for _, records in pairs(Resolver.state.external) do
         if type(records) == "table" then
@@ -419,6 +617,7 @@ end
 function Resolver.clear()
     Resolver.state.built = false
     Resolver.state.bySource = {}
+    Resolver.state.negativeCache = {}
     Resolver.state.recipeCount = 0
     Resolver.state.sourceCount = 0
     Resolver.state.external = nil
@@ -428,12 +627,13 @@ local function ensureIndex()
     if Resolver.state.built then return end
     local index, recipeCount, sourceCount = buildRuntimeIndex()
     Resolver.state.bySource = index
+    Resolver.state.negativeCache = {}
     Resolver.state.recipeCount = recipeCount
     Resolver.state.sourceCount = sourceCount
     Resolver.state.built = true
 end
 
-function Resolver.resolve(ctx)
+function Resolver.resolve(ctx, options)
     ctx = ctx or {}
     local fullType = trim(ctx.fullType)
     if fullType == "" then
@@ -448,13 +648,50 @@ function Resolver.resolve(ctx)
         }
     end
 
-    ensureIndex()
-    local records = externalRecords(fullType) or Resolver.state.bySource[fullType] or {}
-    if #records == 0 and Resolver.state.external == nil then
+    local allowColdIndex = not (type(options) == "table" and options.allowColdIndex == false)
+    local records
+    if allowColdIndex then
+        ensureIndex()
+        records = externalRecords(fullType) or Resolver.state.bySource[fullType] or {}
+    elseif Resolver.state.built then
+        records = externalRecords(fullType) or Resolver.state.bySource[fullType] or {}
+    else
+        -- Fast O(1) path for live gameplay ticks when the global recipe index
+        -- has not been built: check explicit doubleClick/opening recipes only
+        -- instead of blocking a frame with a 3,500-recipe CraftRecipe scan.
+        records = externalRecords(fullType) or {}
+        if #records == 0 and Resolver.state.external == nil then
+            local manager = recipeManager()
+            if manager ~= nil then
+                local names = {}
+                if ctx.doubleClickRecipe and ctx.doubleClickRecipe ~= "" then
+                    names[#names + 1] = ctx.doubleClickRecipe
+                end
+                if ctx.openingRecipe and ctx.openingRecipe ~= "" then
+                    names[#names + 1] = ctx.openingRecipe
+                end
+                for i = 1, #names do
+                    local recipe = callValue(manager, "getCraftRecipe", trim(names[i]))
+                    if recipe then
+                        local rec = buildRecordForSource(recipe, fullType)
+                        if rec then records[#records + 1] = rec end
+                    end
+                end
+            end
+        end
+    end
+    local hasExplicitHint = (ctx.doubleClickRecipe ~= nil and ctx.doubleClickRecipe ~= "")
+        or (ctx.openingRecipe ~= nil and ctx.openingRecipe ~= "")
+    if allowColdIndex and #records == 0 and Resolver.state.external == nil
+        and (hasExplicitHint or not (Resolver.state.negativeCache and Resolver.state.negativeCache[fullType]))
+    then
         records = discoverSourceRecords(fullType, ctx)
         if #records > 0 then
             Resolver.state.bySource[fullType] = records
             Resolver.state.sourceCount = Resolver.state.sourceCount + 1
+        elseif (tonumber(Resolver.state.recipeCount) or 0) > 0 and not hasExplicitHint then
+            Resolver.state.negativeCache = Resolver.state.negativeCache or {}
+            Resolver.state.negativeCache[fullType] = true
         end
     end
     local candidates = {}

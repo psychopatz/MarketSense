@@ -167,19 +167,92 @@ local function buildRuntimeIndex()
     Core.forEachCollection(recipes, function(recipe)
         recipeCount = recipeCount + 1
         local inputs = listValues(callValue(recipe, "getInputs"))
-        for inputIndex, inputScript in ipairs(inputs) do
+        local inputCount = #inputs
+        if inputCount == 0 then return end
+
+        local rName = trim(callValue(recipe, "getName"))
+        local rMod = trim(callValue(recipe, "getModID"))
+        local rCat = trim(callValue(recipe, "getCategory"))
+        local outputs = listValues(callValue(recipe, "getOutputs"))
+        local outputCount = #outputs
+
+        for inputIndex = 1, inputCount do
+            local inputScript = inputs[inputIndex]
             local possibleItems = listValues(
                 callValue(inputScript, "getPossibleInputItems")
             )
-            if #possibleItems > 0 then
-                for _, inputItem in ipairs(possibleItems) do
-                    local sourceFullType = fullTypeOf(inputItem)
-                    local record = buildRecord(
-                        recipe, inputScript, inputIndex, #inputs, sourceFullType
-                    )
-                    sourceCount = sourceCount + appendRecord(
-                        index, sourceFullType, record
-                    )
+            local possibleCount = #possibleItems
+            if possibleCount > 0 then
+                local flags = scriptFlags(inputScript)
+                local toolFlag = callValue(inputScript, "isTool") == true
+                    or callValue(inputScript, "isToolLeft") == true
+                    or callValue(inputScript, "isToolRight") == true
+                    or containsIgnoreCase(flags, "toolleft")
+                    or containsIgnoreCase(flags, "toolright")
+                local mode = inputMode(inputScript)
+                local reusable = mode == "keep" or toolFlag
+                local original = trim(callValue(inputScript, "getOriginalLine"))
+                local selectorKind = string.find(lower(original), "tags[", 1, true)
+                    and "tags" or "items"
+                local baseAmount = tonumber(callValue(inputScript, "getAmount"))
+                local baseMaxAmount = tonumber(callValue(inputScript, "getMaxAmount"))
+                local perItemAmounts = selectorKind == "items"
+                    and string.find(original, ":", 1, true) ~= nil
+
+                if not perItemAmounts then
+                    local sharedRecord = {
+                        recipe = rName,
+                        module = rMod,
+                        source = "runtime_recipe_demand",
+                        inputIndex = inputIndex,
+                        inputCount = inputCount,
+                        inputAmount = baseAmount or 1.0,
+                        inputMaxAmount = baseMaxAmount or baseAmount or 1.0,
+                        mode = mode,
+                        flags = flags,
+                        toolFlag = toolFlag,
+                        reusable = reusable,
+                        selectorKind = selectorKind,
+                        outputCount = outputCount,
+                        recipeCategory = rCat,
+                    }
+                    for pIdx = 1, possibleCount do
+                        local sourceFullType = fullTypeOf(possibleItems[pIdx])
+                        sourceCount = sourceCount + appendRecord(
+                            index, sourceFullType, sharedRecord
+                        )
+                    end
+                else
+                    for pIdx = 1, possibleCount do
+                        local sourceFullType = fullTypeOf(possibleItems[pIdx])
+                        if sourceFullType ~= "" then
+                            local inputAmount = tonumber(callValue(
+                                inputScript, "getAmount", sourceFullType
+                            )) or baseAmount or 1.0
+                            local inputMaxAmount = tonumber(callValue(
+                                inputScript, "getMaxAmount", sourceFullType
+                            )) or baseMaxAmount or inputAmount
+                            local record = {
+                                recipe = rName,
+                                module = rMod,
+                                source = "runtime_recipe_demand",
+                                inputIndex = inputIndex,
+                                inputCount = inputCount,
+                                inputAmount = inputAmount,
+                                inputMaxAmount = inputMaxAmount,
+                                mode = mode,
+                                flags = flags,
+                                toolFlag = toolFlag,
+                                reusable = reusable,
+                                selectorKind = selectorKind,
+                                outputCount = outputCount,
+                                recipeCategory = rCat,
+                            }
+                            sourceCount = sourceCount + appendRecord(
+                                index, sourceFullType, record
+                            )
+                        end
+                    end
                 end
             end
         end
