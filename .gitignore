@@ -1,6 +1,7 @@
 .architecture-refactor/
 .codebase-memory/
 data/
+tools/.cache/
 tools/build/
 __pycache__/
 *.pyc

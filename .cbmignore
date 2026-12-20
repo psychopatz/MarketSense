@@ -1,0 +1,10 @@
+# Offline cache, build artifacts, and generated data
+tools/.cache/
+tools/build/
+data/
+tests/test_manifest.json
+tests/reports/
+
+# Translation string catalogs
+Contents/mods/MarketSense/common/media/translation/
+Contents/mods/MarketSense/common/media/lua/shared/Translate/
