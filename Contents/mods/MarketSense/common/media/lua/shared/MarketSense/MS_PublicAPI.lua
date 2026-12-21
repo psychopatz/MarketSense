@@ -612,6 +612,14 @@ function API.QueryItems(options)
     return registry.queryItems(options)
 end
 
+function API.SampleItems(options)
+    local registry = MarketSense.ItemsRegistry
+    if not registry or type(registry.sampleItems) ~= "function" then
+        return {}, "catalog_sample_unavailable"
+    end
+    return registry.sampleItems(options)
+end
+
 function API.GetRuntimeRules()
     return RuntimeRules and RuntimeRules.getRules and RuntimeRules.getRules() or {}
 end

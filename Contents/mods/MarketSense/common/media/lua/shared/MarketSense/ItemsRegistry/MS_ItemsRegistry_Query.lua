@@ -34,18 +34,110 @@ local function resetIndex()
         revision = registryRevision(),
         all = {},
         byCategory = {},
+        bySubcategory = {},
+        byTag = {},
         obtainable = {},
         obtainableByCategory = {},
+        obtainableBySubcategory = {},
+        obtainableByTag = {},
         modded = {},
         obtainableModded = {},
         moddedByCategory = {},
         obtainableModdedByCategory = {},
+        obtainableModdedBySubcategory = {},
     }
     return Registry.state.queryIndex
 end
 
 local function add(list, value)
     list[#list + 1] = value
+end
+
+local function subcategoryKey(entry)
+    local category = tostring(entry.category or "")
+    local subcategory = tostring(entry.subcategory or "")
+    if category == "" or subcategory == "" then return nil end
+    if string.find(subcategory, ".", 1, true) then
+        return subcategory
+    end
+    return category .. "." .. subcategory
+end
+
+local function hashSeed(raw)
+    if type(raw) == "number" then
+        local v = math.floor(math.abs(raw)) % 2147483647
+        return v > 0 and v or 1
+    end
+    local text = tostring(raw or "marketsense")
+    local h = 5381
+    for i = 1, #text do
+        h = (h * 33 + string.byte(text, i)) % 2147483647
+    end
+    return h > 0 and h or 1
+end
+
+local function gcd(a, b)
+    while b ~= 0 do
+        local t = a % b
+        a = b
+        b = t
+    end
+    return a
+end
+
+local function coprimeStep(n, seed)
+    if n <= 1 then return 1 end
+    local golden = math.floor(n * 0.61803398875)
+    local step = ((golden + (seed % n)) % n)
+    if step <= 0 then step = 1 end
+    if gcd(step, n) == 1 then return step end
+    for delta = 1, n do
+        local cand = ((step + delta - 1) % n) + 1
+        if gcd(cand, n) == 1 then return cand end
+    end
+    return 1
+end
+
+local function indexTagList(targetMap, seen, list, fullType)
+    if type(list) ~= "table" then return end
+    for i = 1, #list do
+        local tag = list[i]
+        if type(tag) == "string" and tag ~= "" and not seen[tag] then
+            seen[tag] = true
+            local bucket = targetMap[tag]
+            if not bucket then
+                bucket = {}
+                targetMap[tag] = bucket
+            end
+            bucket[#bucket + 1] = fullType
+        end
+    end
+end
+
+local function entryHasTag(entry, wantTag)
+    if type(wantTag) ~= "string" or wantTag == "" then return true end
+    local expanded = entry.expandedTags
+    if type(expanded) == "table" then
+        for i = 1, #expanded do
+            if expanded[i] == wantTag then return true end
+        end
+    end
+    local tags = entry.tags
+    if type(tags) == "table" then
+        for i = 1, #tags do
+            if tags[i] == wantTag then return true end
+        end
+    end
+    return false
+end
+
+local function entryMatchesRarity(entry, wantRarity)
+    if type(wantRarity) ~= "string" or wantRarity == "" then return true end
+    if tostring(entry.rarity or "") == wantRarity then return true end
+    if string.find(wantRarity, ".", 1, true) then
+        return entryHasTag(entry, wantRarity)
+    end
+    return entryHasTag(entry, "Rarity." .. wantRarity)
 end
 
 local function buildIndex()
@@ -66,6 +158,7 @@ local function buildIndex()
         return index
     end
 
+    local tagSeen = {}
     for fullType, entry in pairs(catalog.items) do
         if type(fullType) == "string" and fullType ~= ""
             and type(entry) == "table"
@@ -73,11 +166,21 @@ local function buildIndex()
         then
             add(index.all, fullType)
             local category = tostring(entry.category or "")
+            local subKey = subcategoryKey(entry)
             if category ~= "" then
                 index.byCategory[category] =
                     index.byCategory[category] or {}
                 add(index.byCategory[category], fullType)
             end
+            if subKey then
+                index.bySubcategory[subKey] =
+                    index.bySubcategory[subKey] or {}
+                add(index.bySubcategory[subKey], fullType)
+            end
+            for k in pairs(tagSeen) do tagSeen[k] = nil end
+            indexTagList(index.byTag, tagSeen, entry.expandedTags, fullType)
+            indexTagList(index.byTag, tagSeen, entry.tags, fullType)
+
             local isModded = tostring(entry.sourceModId or "")
                 ~= "Vanilla"
                 and tostring(entry.sourceModId or "") ~= ""
@@ -91,6 +194,9 @@ local function buildIndex()
             end
             if obtainable(entry.availability) then
                 add(index.obtainable, fullType)
+                for k in pairs(tagSeen) do tagSeen[k] = nil end
+                indexTagList(index.obtainableByTag, tagSeen, entry.expandedTags, fullType)
+                indexTagList(index.obtainableByTag, tagSeen, entry.tags, fullType)
                 if isModded then
                     add(index.obtainableModded, fullType)
                     if category ~= "" then
@@ -98,11 +204,21 @@ local function buildIndex()
                             index.obtainableModdedByCategory[category] or {}
                         add(index.obtainableModdedByCategory[category], fullType)
                     end
+                    if subKey then
+                        index.obtainableModdedBySubcategory[subKey] =
+                            index.obtainableModdedBySubcategory[subKey] or {}
+                        add(index.obtainableModdedBySubcategory[subKey], fullType)
+                    end
                 end
                 if category ~= "" then
                     index.obtainableByCategory[category] =
                         index.obtainableByCategory[category] or {}
                     add(index.obtainableByCategory[category], fullType)
+                end
+                if subKey then
+                    index.obtainableBySubcategory[subKey] =
+                        index.obtainableBySubcategory[subKey] or {}
+                    add(index.obtainableBySubcategory[subKey], fullType)
                 end
             end
         end
@@ -113,7 +229,15 @@ local function buildIndex()
     table.sort(index.modded, _sortAsc)
     table.sort(index.obtainableModded, _sortAsc)
     for _, rows in pairs(index.byCategory) do table.sort(rows, _sortAsc) end
+    for _, rows in pairs(index.bySubcategory) do table.sort(rows, _sortAsc) end
+    for _, rows in pairs(index.byTag) do table.sort(rows, _sortAsc) end
     for _, rows in pairs(index.obtainableByCategory) do
+        table.sort(rows, _sortAsc)
+    end
+    for _, rows in pairs(index.obtainableBySubcategory) do
+        table.sort(rows, _sortAsc)
+    end
+    for _, rows in pairs(index.obtainableByTag) do
         table.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.moddedByCategory) do
@@ -122,17 +246,30 @@ local function buildIndex()
     for _, rows in pairs(index.obtainableModdedByCategory) do
         table.sort(rows, _sortAsc)
     end
+    for _, rows in pairs(index.obtainableModdedBySubcategory) do
+        table.sort(rows, _sortAsc)
+    end
     return index
 end
 
 local function descriptor(entry, includeTags)
+    local stock = nil
+    if type(entry.stock) == "table" then
+        stock = {
+            min = tonumber(entry.stock.min) or 0,
+            max = tonumber(entry.stock.max) or 0,
+        }
+    end
     local result = {
         fullType = entry.fullType,
         moduleName = entry.moduleName,
         typeName = entry.typeName,
         sourceModId = entry.sourceModId,
         category = entry.category,
+        subcategory = entry.subcategory,
         primary = entry.primary,
+        price = tonumber(entry.price),
+        stock = stock,
         availability = type(entry.availability) == "table"
             and {
                 status = entry.availability.status,
@@ -239,6 +376,158 @@ function Query.query(options)
         offset = offset,
         limit = limit,
         nextOffset = endIndex < #rows and endIndex or nil,
+    }
+end
+
+function Query.sample(options)
+    options = type(options) == "table" and options or {}
+    if not Query.isReady() then
+        return {}, "catalog_not_ready"
+    end
+
+    local limit = math.max(1, math.min(
+        Query.MAX_RESULTS,
+        math.floor(tonumber(options.limit) or 16)
+    ))
+    local category = options.category and tostring(options.category) or nil
+    if category == "" then category = nil end
+    local subcategory = options.subcategory and tostring(options.subcategory) or nil
+    if subcategory == "" then
+        subcategory = nil
+    elseif subcategory and category and not string.find(subcategory, ".", 1, true) then
+        subcategory = category .. "." .. subcategory
+    end
+    local tag = options.tag and tostring(options.tag) or nil
+    if tag == "" then tag = nil end
+    local rarity = options.rarity and tostring(options.rarity) or nil
+    if rarity == "" then rarity = nil end
+
+    local obtainableOnly = options.obtainableOnly == nil and true or (options.obtainableOnly == true)
+    local moddedOnly = options.moddedOnly == true
+    local vanillaOnly = options.vanillaOnly == true
+    local minPrice = tonumber(options.minPrice)
+    local maxPrice = tonumber(options.maxPrice)
+    local seed = hashSeed(options.seed)
+
+    local index = buildIndex()
+    local rows
+    local needCategoryCheck = false
+    local needSubcategoryCheck = false
+    local needTagCheck = false
+    local needObtainableCheck = false
+    local needModdedCheck = false
+
+    if subcategory then
+        if moddedOnly and obtainableOnly then
+            rows = index.obtainableModdedBySubcategory[subcategory] or {}
+        elseif obtainableOnly then
+            rows = index.obtainableBySubcategory[subcategory] or {}
+            needModdedCheck = moddedOnly
+        else
+            rows = index.bySubcategory[subcategory] or {}
+            needModdedCheck = moddedOnly
+        end
+        needTagCheck = tag ~= nil
+    elseif tag then
+        if obtainableOnly then
+            rows = index.obtainableByTag[tag] or {}
+        else
+            rows = index.byTag[tag] or {}
+        end
+        needCategoryCheck = category ~= nil
+        needModdedCheck = moddedOnly
+    elseif category then
+        if moddedOnly and obtainableOnly then
+            rows = index.obtainableModdedByCategory[category] or {}
+        elseif moddedOnly then
+            rows = index.moddedByCategory[category] or {}
+        elseif obtainableOnly then
+            rows = index.obtainableByCategory[category] or {}
+        else
+            rows = index.byCategory[category] or {}
+        end
+    elseif moddedOnly and obtainableOnly then
+        rows = index.obtainableModded
+    elseif moddedOnly then
+        rows = index.modded
+    elseif obtainableOnly then
+        rows = index.obtainable
+    else
+        rows = index.all
+    end
+
+    local total = #rows
+    if total == 0 then
+        return {}, nil, {
+            revision = index.revision,
+            total = 0,
+            sampled = 0,
+            limit = limit,
+            seed = seed,
+            probes = 0,
+        }
+    end
+
+    local hasPostFilter = needCategoryCheck or needSubcategoryCheck or needTagCheck
+        or needObtainableCheck or needModdedCheck or vanillaOnly
+        or rarity ~= nil or minPrice ~= nil or maxPrice ~= nil
+
+    local catalog = Registry.state.catalog
+    local output = {}
+    local startIdx = (seed % total) + 1
+    local step = coprimeStep(total, seed)
+    local cursor = startIdx
+    local probes = 0
+    local includeTags = options.includeTags == true
+
+    while probes < total and #output < limit do
+        probes = probes + 1
+        local fullType = rows[cursor]
+        local entry = catalog.items[fullType]
+        if type(entry) == "table" then
+            local ok = true
+            if hasPostFilter then
+                if needCategoryCheck and tostring(entry.category or "") ~= category then
+                    ok = false
+                elseif needModdedCheck then
+                    local srcMod = tostring(entry.sourceModId or "")
+                    if srcMod == "" or srcMod == "Vanilla" then ok = false end
+                end
+                if ok and vanillaOnly then
+                    local srcMod = tostring(entry.sourceModId or "")
+                    if srcMod ~= "" and srcMod ~= "Vanilla" then ok = false end
+                end
+                if ok and needTagCheck and not entryHasTag(entry, tag) then
+                    ok = false
+                end
+                if ok and rarity ~= nil and not entryMatchesRarity(entry, rarity) then
+                    ok = false
+                end
+                if ok and (minPrice ~= nil or maxPrice ~= nil) then
+                    local price = tonumber(entry.price)
+                    if price == nil then
+                        ok = false
+                    elseif minPrice ~= nil and price < minPrice then
+                        ok = false
+                    elseif maxPrice ~= nil and price > maxPrice then
+                        ok = false
+                    end
+                end
+            end
+            if ok then
+                output[#output + 1] = descriptor(entry, includeTags)
+            end
+        end
+        cursor = ((cursor - 1 + step) % total) + 1
+    end
+
+    return output, nil, {
+        revision = index.revision,
+        total = total,
+        sampled = #output,
+        limit = limit,
+        seed = seed,
+        probes = probes,
     }
 end
 

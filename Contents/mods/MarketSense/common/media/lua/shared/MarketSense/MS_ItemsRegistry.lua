@@ -29,6 +29,7 @@ Registry.getBuildProgress = Runtime.getBuildProgress
 
 local Query = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Query"
 Registry.queryItems = Query.query
+Registry.sampleItems = Query.sample
 Registry.getQueryItem = Query.get
 Registry.isQueryReady = Query.isReady
 Registry.getQueryRevision = Query.getRevision
