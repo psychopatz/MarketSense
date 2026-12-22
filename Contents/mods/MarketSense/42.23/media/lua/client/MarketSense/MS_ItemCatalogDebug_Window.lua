@@ -452,12 +452,12 @@ function MarketSenseItemCatalogDebugWindow:onExportParitySnapshot()
         return
     end
     local staleNote = (snapshot and snapshot.catalogStale)
-        and " [WARNING: catalog is still stale — click Generate MarketSense catalog first!]"
+        and " [WARNING: catalog is still stale - click Generate MarketSense catalog first!]"
         or ""
     self.runtimeGenerationStatus = string.format(
         "Exported live parity snapshot (%d items, policy=%s) -> %s%s",
         tonumber(snapshot and snapshot.itemCount) or 0,
-        tostring(snapshot and snapshot.policyFingerprint or "—"),
+        tostring(snapshot and snapshot.policyFingerprint or "-"),
         tostring(pathOrErr),
         staleNote
     )

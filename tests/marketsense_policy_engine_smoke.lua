@@ -1,8 +1,8 @@
 local T = require "tests/support/test"
 T.addPackagePaths()
 
-local serverRoot = T.modRoot .. "/common/media/lua/server/"
-local clientRoot = T.modRoot .. "/common/media/lua/client/"
+local serverRoot = T.modRoot .. "/42.23/media/lua/server/"
+local clientRoot = T.modRoot .. "/42.23/media/lua/client/"
 package.path = serverRoot .. "?.lua;" .. clientRoot .. "?.lua;" .. package.path
 
 _G.unpack = _G.unpack or table.unpack

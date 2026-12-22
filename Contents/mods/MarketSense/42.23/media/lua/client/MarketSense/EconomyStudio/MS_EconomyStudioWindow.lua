@@ -247,7 +247,7 @@ function MarketSenseEconomyStudioWindow:render()
         if not self.model.canEdit then
             status = "Read-only inspection mode (MP Admin required to edit live economy)."
         elseif self.model:isDirty() then
-            status = "Unsaved changes — click " .. (self.model.mode == "pregame" and "Stage for New World" or "Apply to World") .. "."
+            status = "Unsaved changes - click " .. (self.model.mode == "pregame" and "Stage for New World" or "Apply to World") .. "."
         else
             status = "Policy ready (fingerprint " .. tostring(self.model.baselineFingerprint or "") .. ")."
         end

@@ -1,6 +1,6 @@
 local T = require "tests/support/test"
 T.addPackagePaths()
-package.path = T.modRoot .. "/common/media/lua/client/?.lua;" .. package.path
+package.path = T.modRoot .. "/42.23/media/lua/client/?.lua;" .. package.path
 
 MarketSense = {}
 getText = function(key)
@@ -79,7 +79,7 @@ package.preload["PsychopatzCore/Translation/PsychopatzCustomTranslationManager"]
 end
 
 local Window = dofile(T.modRoot
-    .. "/common/media/lua/client/MarketSense/MS_ItemCatalogDebugWindow.lua")
+    .. "/42.23/media/lua/client/MarketSense/MS_ItemCatalogDebugWindow.lua")
 
 local function path(row)
     return table.concat(Window.BuildCategoryPath(row), "/")

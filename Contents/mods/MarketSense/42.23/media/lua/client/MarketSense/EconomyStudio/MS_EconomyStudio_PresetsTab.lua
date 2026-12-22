@@ -238,7 +238,7 @@ end
         end
 
         local shareY = self:getHeight() - 104
-        UI.DrawSectionTitle(self, "Shareable Economy Code (MS1:...) — Copy & Paste to Friends", pad, shareY - 24, self:getWidth() - pad * 2)
+        UI.DrawSectionTitle(self, "Shareable Economy Code (MS1:...) - Copy & Paste to Friends", pad, shareY - 24, self:getWidth() - pad * 2)
         self:drawText("Preset files folder: " .. tostring(PolicyStore.PRESET_FILE_HINT), pad, self:getHeight() - 22,
             muted.r, muted.g, muted.b, muted.a, UIFont.Small)
     end

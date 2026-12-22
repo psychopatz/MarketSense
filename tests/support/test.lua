@@ -5,13 +5,19 @@ if not modRoot or modRoot == "" then
     modRoot = "Contents/mods/MarketSense"
 end
 
-local sharedRoot = modRoot .. "/common/media/lua/shared/"
-local coreSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/common/media/lua/shared/"
+local runtimeSharedRoot = modRoot .. "/42.23/media/lua/shared/"
+local commonSharedRoot = modRoot .. "/common/media/lua/shared/"
+local coreRuntimeSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/42.23/media/lua/shared/"
+local coreCommonSharedRoot = modRoot .. "/../../../../psychopatzCore/Contents/mods/PsychopatzCore/common/media/lua/shared/"
 local pathsAdded = false
 
 function Test.addPackagePaths()
     if not pathsAdded then
-        package.path = sharedRoot .. "?.lua;" .. coreSharedRoot .. "?.lua;" .. package.path
+        package.path = runtimeSharedRoot .. "?.lua;"
+            .. commonSharedRoot .. "?.lua;"
+            .. coreRuntimeSharedRoot .. "?.lua;"
+            .. coreCommonSharedRoot .. "?.lua;"
+            .. package.path
         pathsAdded = true
     end
     return package.path
@@ -32,7 +38,13 @@ function Test.path(relative)
     relative = tostring(relative or "")
     assert(string.sub(relative, 1, 1) ~= "/", "test path must be relative")
     assert(not string.find(relative, "..", 1, true), "test path cannot traverse parents")
-    return sharedRoot .. relative
+    local runtimePath = runtimeSharedRoot .. relative
+    local probe = io.open(runtimePath, "rb")
+    if probe then
+        probe:close()
+        return runtimePath
+    end
+    return commonSharedRoot .. relative
 end
 
 function Test.load(relative)
