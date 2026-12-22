@@ -652,6 +652,9 @@ end
 
 printRuntimeMetadata()
 
+if MarketSense.ItemAvailability and type(MarketSense.ItemAvailability.ensureBuilt) == "function" then
+    MarketSense.ItemAvailability.ensureBuilt()
+end
 for _, spec in ipairs(specs) do
     if spec.emit ~= false then
     local ok, details = pcall(api.GetPriceDetails, spec.fullType, true)
