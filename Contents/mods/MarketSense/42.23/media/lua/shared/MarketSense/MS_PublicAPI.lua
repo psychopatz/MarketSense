@@ -10,7 +10,6 @@ MarketSense = MarketSense or {}
 
 local PropReader   = MarketSense.PropertyReader
 local Cache        = MarketSense.RuntimeCache
-local StaticCatalog = MarketSense.StaticCatalog
 local Pricing      = MarketSense.Pricing
 local Stock        = MarketSense.Stock
 local TagUtils     = MarketSense.TagUtils

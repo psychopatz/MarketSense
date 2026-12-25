@@ -8,7 +8,6 @@ local Debug       = MarketSense.DebugTools
 local Core        = MarketSense.Core
 local PropReader  = MarketSense.PropertyReader
 local Cache       = MarketSense.RuntimeCache
-local Catalog     = MarketSense.StaticCatalog
 local AutoTag     = MarketSense.AutoTag
 local Pricing     = MarketSense.Pricing
 local YieldResolver = MarketSense.YieldResolver
@@ -102,7 +101,7 @@ function Debug.scanAll(itemList, withAudit)
 end
 
 function Debug.exportCatalog(catalog)
-    local entries = catalog or Catalog or {}
+    local entries = catalog or {}
     local out = {}
     for fullType, entry in pairs(entries) do
         out[#out + 1] = {
@@ -122,7 +121,7 @@ end
 function Debug.compareTagMethods(fullType)
     local ctx = PropReader.buildContext(fullType)
     local autoResult = AutoTag.generate(ctx)
-    local staticEntry = Catalog and Catalog[fullType] or nil
+    local staticEntry = nil
     return {
         fullType = ctx.fullType,
         auto = autoResult,
