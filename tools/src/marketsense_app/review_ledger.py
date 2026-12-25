@@ -35,8 +35,8 @@ VALID_VERDICTS: tuple[str, ...] = tuple(VERDICT_LABELS.keys())
 # Recommended audit order: smallest / highest-leverage root categories first.
 AUDIT_CATEGORY_ORDER: tuple[str, ...] = (
     "Medical",
-    "Liquid",
     "Beverage",
+    "Liquid",
     "Electronics",
     "Tool",
     "Misc",
@@ -153,6 +153,59 @@ def clear_review_verdict(ledger: dict[str, Any], full_type: str) -> bool:
         del entries[full_type]
         return True
     return False
+
+
+def record_ledger_batch(
+    batch_source: Path | str | dict[str, Any] | list[dict[str, Any]],
+    rows_by_ft: dict[str, dict[str, Any]] | None = None,
+    ledger_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Apply a batch of review verdicts and persist dataset-review-ledger.json."""
+    if isinstance(batch_source, (Path, str)):
+        raw = json.loads(Path(batch_source).expanduser().resolve().read_text(encoding="utf-8"))
+    else:
+        raw = batch_source
+
+    items: list[dict[str, Any]] = []
+    if isinstance(raw, list):
+        items = [x for x in raw if isinstance(x, dict)]
+    elif isinstance(raw, dict):
+        if isinstance(raw.get("verdicts"), list):
+            items = [x for x in raw["verdicts"] if isinstance(x, dict)]
+        elif isinstance(raw.get("entries"), list):
+            items = [x for x in raw["entries"] if isinstance(x, dict)]
+        else:
+            for ft, val in raw.items():
+                if isinstance(val, str):
+                    items.append({"fullType": ft, "verdict": val})
+                elif isinstance(val, dict):
+                    items.append({"fullType": ft, **val})
+
+    ledger = load_review_ledger(ledger_path)
+    lookup = rows_by_ft or {}
+    updated = 0
+    cleared = 0
+    for rec in items:
+        ft = str(rec.get("fullType") or "").strip()
+        if not ft:
+            continue
+        verdict = str(rec.get("verdict") or "").strip().lower()
+        if verdict in ("clear", "none", ""):
+            if clear_review_verdict(ledger, ft):
+                cleared += 1
+            continue
+        row = lookup.get(ft) or {"fullType": ft}
+        note = rec.get("note")
+        set_review_verdict(ledger, row, verdict, note=None if note is None else str(note))
+        updated += 1
+
+    saved_path = save_review_ledger(ledger, ledger_path)
+    return {
+        "updated": updated,
+        "cleared": cleared,
+        "totalEntries": len(ledger.get("entries") or {}),
+        "ledgerPath": str(saved_path),
+    }
 
 
 def verdict_badge(entry: dict[str, Any] | None) -> str:

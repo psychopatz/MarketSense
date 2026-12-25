@@ -1,6 +1,7 @@
 -- MarketSense ItemsRegistry runtime override application and live catalog entry builder.
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local Availability = require "MarketSense/MS_ItemAvailability"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 
 local Entries = {}
 local Core = Shared.Core
@@ -109,12 +110,15 @@ function Entries.buildLiveEntry(fullType, itemData, sourceOrigin, category, prim
     local scaledMax = math.min(stockCap, math.max(0, math.floor((baseMax * stockMult) + 0.5)))
     local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseMin * stockMult) + 0.5)))
 
+    local resolvedOrigin = ModOriginResolver.normalizeModId(sourceOrigin, moduleName)
+    local resolvedModName = ModOriginResolver.resolveDisplayName(resolvedOrigin, itemData.sourceModName)
     local entry = {
         fullType = fullType,
         moduleName = moduleName,
         typeName = typeName,
-        sourceModId = sourceOrigin or moduleName,
-        sourceModName = sourceOrigin == "Vanilla" and "Project Zomboid (Vanilla)" or tostring(sourceOrigin or moduleName),
+        origin = resolvedOrigin,
+        sourceModId = resolvedOrigin,
+        sourceModName = resolvedModName,
         category = resolvedCategory,
         primary = resolvedPrimary,
         tags = tags,

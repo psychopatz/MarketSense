@@ -5,6 +5,7 @@
 
 local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"
 local Backend = require "PsychopatzCore/Storage/PsychopatzStorageBackend"
 
@@ -116,6 +117,38 @@ function IO.encodeCatalog(writer, payload)
             sec:writeInterned(row[7] ~= nil and tostring(row[7]) or nil)
         end
     end
+
+    local modList = ModOriginResolver.sortedModList(payload.mods)
+    sec:writeU16(#modList)
+    for mIdx = 1, #modList do
+        local m = modList[mIdx]
+        sec:writeInterned(tostring(m.id or "Vanilla"))
+        sec:writeString(tostring(m.displayName or m.id or "Vanilla"))
+        local mModules = m.modules or {}
+        sec:writeU8(math.min(255, #mModules))
+        for modIdx = 1, math.min(255, #mModules) do
+            sec:writeInterned(tostring(mModules[modIdx] or ""))
+        end
+        sec:writeU32(math.max(0, math.floor(tonumber(m.itemCount) or 0)))
+        sec:writeU32(math.max(0, math.floor(tonumber(m.obtainableCount) or 0)))
+        sec:writeU32(math.max(0, math.floor(tonumber(m.improvisedCount) or 0)))
+        sec:writeU32(math.max(0, math.floor(tonumber(m.noveltyCount) or 0)))
+        sec:writeU32(math.max(0, math.floor(tonumber(m.flaggedCount) or 0)))
+        sec:writeF32(tonumber(m.minPrice) or 0)
+        sec:writeF32(tonumber(m.medianPrice) or 0)
+        sec:writeF32(tonumber(m.maxPrice) or 0)
+        local catKeys = {}
+        for cat in pairs(m.categoryCounts or {}) do
+            catKeys[#catKeys + 1] = tostring(cat)
+        end
+        PC_Util.sort(catKeys, PC_Util.compareStringAsc)
+        sec:writeU8(math.min(255, #catKeys))
+        for cIdx = 1, math.min(255, #catKeys) do
+            local cKey = catKeys[cIdx]
+            sec:writeInterned(cKey)
+            sec:writeU32(math.max(0, math.floor(tonumber(m.categoryCounts[cKey]) or 0)))
+        end
+    end
 end
 
 function IO.decodeCatalog(reader)
@@ -198,6 +231,48 @@ function IO.decodeCatalog(reader)
         }
     end
 
+    local modsMap = {}
+    if schemaVersion >= 7 then
+        local modMetaCount = reader:readU16()
+        for _ = 1, modMetaCount do
+            local mId = reader:readInterned() or "Vanilla"
+            local mDisplay = reader:readString() or mId
+            local mModCount = reader:readU8()
+            local mModules = {}
+            for mIdx = 1, mModCount do
+                mModules[mIdx] = reader:readInterned() or ""
+            end
+            local mItemCount = reader:readU32()
+            local mObtainable = reader:readU32()
+            local mImprovised = reader:readU32()
+            local mNovelty = reader:readU32()
+            local mFlagged = reader:readU32()
+            local mMinPrice = reader:readF32()
+            local mMedianPrice = reader:readF32()
+            local mMaxPrice = reader:readF32()
+            local cCount = reader:readU8()
+            local catCounts = {}
+            for _ = 1, cCount do
+                local cKey = reader:readInterned() or "Misc"
+                catCounts[cKey] = reader:readU32()
+            end
+            modsMap[mId] = {
+                id = mId,
+                displayName = mDisplay,
+                modules = mModules,
+                itemCount = mItemCount,
+                obtainableCount = mObtainable,
+                improvisedCount = mImprovised,
+                noveltyCount = mNovelty,
+                flaggedCount = mFlagged,
+                minPrice = mMinPrice,
+                medianPrice = mMedianPrice,
+                maxPrice = mMaxPrice,
+                categoryCounts = catCounts,
+            }
+        end
+    end
+
     return {
         schemaVersion = schemaVersion,
         generatorVersion = generatorVersion,
@@ -210,6 +285,7 @@ function IO.decodeCatalog(reader)
         intrinsicConfigHash = intrinsicConfigHash,
         activeMods = activeMods,
         groups = groups,
+        mods = modsMap,
         itemTotal = itemTotal,
     }
 end

@@ -1,5 +1,6 @@
 -- MarketSense ItemsRegistry catalog population, live price refresh, and cache load.
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
 local Build = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Build"
 local Availability = require "MarketSense/MS_ItemAvailability"
@@ -147,6 +148,8 @@ function Catalog.populateCatalog(catalogData, activeState, options)
             end
         end
     end
+
+    catalog.mods = ModOriginResolver.buildModSummaryTable(catalogItems)
 
     -- Share one authoritative catalog table (zero duplicate MasterList deepCopy).
     MarketSense.Config = MarketSense.Config or {}

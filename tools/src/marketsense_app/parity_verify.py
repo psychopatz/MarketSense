@@ -63,12 +63,20 @@ def _classify_mismatch_cluster(fields: list[str], live: dict[str, Any], harness:
     if "tags" in fset and not (fset & {"category", "subcategory", "leaf", "primary"}):
         lt = _norm_tags(live.get("tags"))
         ht = _norm_tags(harness.get("tags"))
-        if _tag_subset(lt, "Rarity.") != _tag_subset(ht, "Rarity."):
-            return "rarity-tag-drift"
-        if _tag_subset(lt, "Theme.") != _tag_subset(ht, "Theme."):
-            return "theme-tag-drift"
-        if _tag_subset(lt, "Quality.") != _tag_subset(ht, "Quality."):
-            return "quality-tag-drift"
+        for prefix, label in (
+            ("Craft.", "craft-tag-drift"),
+            ("Rarity.", "rarity-tag-drift"),
+            ("Tier.", "tier-tag-drift"),
+            ("Trade.", "trade-tag-drift"),
+            ("Role.", "role-tag-drift"),
+            ("Theme.", "theme-tag-drift"),
+            ("FireMode.", "facet-tag-drift"),
+            ("Feed.", "facet-tag-drift"),
+            ("Protection.", "facet-tag-drift"),
+            ("Hazard.", "facet-tag-drift"),
+        ):
+            if _tag_subset(lt, prefix) != _tag_subset(ht, prefix):
+                return label
         return "secondary-tag-drift"
     if live.get("isActualLiquid") or harness.get("isActualLiquid") or live.get("category") == "Liquid":
         return "fluid-classification-drift"
@@ -199,6 +207,16 @@ def compare_snapshot_to_rows(
 
         if bool(live.get("policyBlocked")) != bool(harness.get("policyBlocked")):
             fields.append("policyBlocked")
+
+        live_origin = str(live.get("sourceModId") or live.get("origin") or "Vanilla")
+        harness_origin = str(harness.get("sourceModId") or harness.get("origin") or "Vanilla")
+        if live_origin != harness_origin:
+            fields.append("sourceModId")
+
+        live_origin_name = str(live.get("originName") or "")
+        harness_origin_name = str(harness.get("originName") or harness.get("sourceModName") or "")
+        if live_origin_name and harness_origin_name and live_origin_name != harness_origin_name:
+            fields.append("originName")
 
         if not fields:
             matched_count += 1

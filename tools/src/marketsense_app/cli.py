@@ -17,6 +17,11 @@ from .config import (
     DEFAULT_SANDBOX_SETTINGS_PATH,
 )
 from .economy_audit import audit_economy, format_economy_audit
+from .audit_slices import (
+    export_audit_slices,
+    format_invariants_report,
+    verify_invariants,
+)
 from .evaluation import ScanOptions, evaluate
 from .engine_runner import EngineOptions, run_engine
 from .item_scope import load_item_types, normalize_item_types
@@ -285,7 +290,29 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--review-progress",
         action="store_true",
-        help="Show per-category 1-by-1 dataset review ledger progress against the PZ catalog.",
+        help="Show per-category 1-by-1 dataset review ledger progress.",
+    )
+    parser.add_argument(
+        "--live-scan",
+        action="store_true",
+        help="Force --review-progress / --audit-economy / --verify-invariants to evaluate live scripts via the offline Lua engine instead of loading persisted PZ catalog.",
+    )
+    parser.add_argument(
+        "--export-audit-slices",
+        type=Path,
+        default=None,
+        help="Run the offline Lua engine and export compact price-ranked leaf slices per root category into this directory.",
+    )
+    parser.add_argument(
+        "--record-ledger-batch",
+        type=Path,
+        default=None,
+        help="Apply a JSON batch of 1-by-1 review verdicts to tools/.config/dataset-review-ledger.json.",
+    )
+    parser.add_argument(
+        "--verify-invariants",
+        action="store_true",
+        help="Run structural economy and 50-tag taxonomy invariants against the evaluated catalog.",
     )
     parser.add_argument(
         "--export-triage",
@@ -447,6 +474,95 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Live parity verification failed: {error}", file=sys.stderr)
             return 2
 
+    if args.record_ledger_batch is not None:
+        from .review_ledger import record_ledger_batch
+
+        try:
+            rows_by_ft: dict[str, dict] = {}
+            if args.from_pz_catalog is not None:
+                catalog_dir = Path(args.from_pz_catalog)
+                _, cat_rows, _ = load_pz_catalog_as_rows(
+                    lua, catalog_dir, policy=active_policy, sandbox_options=sandbox_options,
+                )
+                rows_by_ft = {str(r.get("fullType") or ""): r for r in cat_rows if r.get("fullType")}
+            result = record_ledger_batch(args.record_ledger_batch, rows_by_ft)
+            if args.format == "json":
+                print(json.dumps(result, indent=2, sort_keys=True))
+            else:
+                print(
+                    f"Recorded ledger batch: updated={result['updated']}, cleared={result['cleared']}, "
+                    f"totalEntries={result['totalEntries']} -> {result['ledgerPath']}"
+                )
+            return 0
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Record ledger batch failed: {error}", file=sys.stderr)
+            return 1
+
+    if args.export_audit_slices is not None or args.verify_invariants:
+        try:
+            if args.from_pz_catalog is not None and not args.live_scan:
+                catalog_dir = Path(args.from_pz_catalog)
+                _, rows, _ = load_pz_catalog_as_rows(
+                    lua,
+                    catalog_dir,
+                    policy=active_policy,
+                    sandbox_options=sandbox_options,
+                    confidence_threshold=args.confidence_threshold,
+                )
+            else:
+                roots = [root.expanduser().resolve() for root in (args.workshop_root or default_roots())]
+                roots = [root for root in roots if root.is_dir()]
+                avail_filter = args.availability
+                if args.export_audit_slices is not None and "--availability" not in (sys.argv[1:] if argv is None else argv):
+                    avail_filter = "all"
+                _, rows = evaluate(
+                    lua,
+                    ScanOptions(
+                        workshop_roots=tuple(roots),
+                        filters=tuple(args.mod),
+                        game_version=args.game_version,
+                        game_root=args.game_root,
+                        no_base_game=args.no_base_game,
+                        max_items=args.max_items,
+                        cache_dir=args.cache_dir,
+                        use_cache=not args.no_cache,
+                        refresh_cache=args.refresh_cache,
+                        confidence_threshold=args.confidence_threshold,
+                        sandbox_options=sandbox_options,
+                        availability_filter=avail_filter,
+                        category_filter=args.category,
+                        item_types=tuple(item_types),
+                    ),
+                )
+            exit_code = 0
+            if args.export_audit_slices is not None:
+                slice_summary = export_audit_slices(rows, args.export_audit_slices)
+                if args.format == "json":
+                    print(json.dumps(slice_summary, indent=2, sort_keys=True))
+                else:
+                    print(
+                        f"Exported {slice_summary['totalItems']:,} items across "
+                        f"{slice_summary['categoryCount']} categories -> {slice_summary['outputDir']}"
+                    )
+                    for c in slice_summary["categories"]:
+                        print(
+                            f"  {c['category']:<14} n={c['count']:>5} leaves={c['leafCount']:>3} "
+                            f"${c['minPrice']:>4} / med=${c['medianPrice']:>6.1f} / ${c['maxPrice']:>5} "
+                            f"sat={c['saturatedPercent']:>5.1f}% exp={c['craftExploitCount']}"
+                        )
+            if args.verify_invariants:
+                inv_report = verify_invariants(rows)
+                if args.format == "json":
+                    print(json.dumps(inv_report, indent=2, sort_keys=True))
+                else:
+                    print(format_invariants_report(inv_report))
+                if inv_report["status"] != "pass":
+                    exit_code = 1
+            return exit_code
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"MarketSense audit/invariants failed: {error}", file=sys.stderr)
+            return 1
+
     if args.review_progress or args.export_triage is not None:
         from .review_ledger import (
             build_flagged_triage_report,
@@ -456,14 +572,37 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         try:
-            catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
-            _summary, rows, _ = load_pz_catalog_as_rows(
-                lua,
-                catalog_dir,
-                policy=active_policy,
-                sandbox_options=sandbox_options,
-                confidence_threshold=args.confidence_threshold,
-            )
+            if args.live_scan:
+                roots = [root.expanduser().resolve() for root in (args.workshop_root or default_roots())]
+                roots = [root for root in roots if root.is_dir()]
+                _, rows = evaluate(
+                    lua,
+                    ScanOptions(
+                        workshop_roots=tuple(roots),
+                        filters=tuple(args.mod),
+                        game_version=args.game_version,
+                        game_root=args.game_root,
+                        no_base_game=args.no_base_game,
+                        max_items=args.max_items,
+                        cache_dir=args.cache_dir,
+                        use_cache=not args.no_cache,
+                        refresh_cache=args.refresh_cache,
+                        confidence_threshold=args.confidence_threshold,
+                        sandbox_options=sandbox_options,
+                        availability_filter=args.availability,
+                        category_filter=args.category,
+                        item_types=tuple(item_types),
+                    ),
+                )
+            else:
+                catalog_dir = Path(args.from_pz_catalog or str(DEFAULT_RUNTIME_ITEMS_DIR))
+                _summary, rows, _ = load_pz_catalog_as_rows(
+                    lua,
+                    catalog_dir,
+                    policy=active_policy,
+                    sandbox_options=sandbox_options,
+                    confidence_threshold=args.confidence_threshold,
+                )
             ledger = load_review_ledger()
             if args.export_triage is not None:
                 report = build_flagged_triage_report(rows, ledger)

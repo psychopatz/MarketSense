@@ -1,6 +1,7 @@
 local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_Core"
 require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Text"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 
 MarketSense = MarketSense or {}
 
@@ -51,6 +52,7 @@ function State.buildEmptyCatalog(activeState, source)
         items = {},
         total = 0,
         modules = {},
+        mods = {},
         categories = {},
         tags = {},
         files = {},
@@ -130,19 +132,7 @@ function State.buildActiveModState()
 end
 
 function State.getOriginFromContext(ctx)
-    if not ctx or ctx.moduleName == "Base" then
-        return "Vanilla"
-    end
-
-    local modId = Text.trim(ctx.sourceModId)
-    if modId == "" or modId == "Base" then
-        modId = Text.trim(ctx.moduleName)
-    end
-
-    if modId == "" or modId == "Base" then
-        return "Vanilla"
-    end
-
+    local modId = ModOriginResolver.resolveFromContext(ctx)
     return modId
 end
 

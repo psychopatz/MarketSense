@@ -7,6 +7,7 @@
 local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local LocalStore = require "PsychopatzCore/Storage/PsychopatzLocalStore"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 local PolicyEngine = require "MarketSense/Policy/MS_PolicyEngine"
 local PolicySchema = require "MarketSense/Policy/MS_PolicySchema"
 
@@ -66,6 +67,41 @@ local function snapshotSandboxVars()
     return out
 end
 
+local function extractTagAxes(tags)
+    local axes = {
+        craft = nil,
+        rarity = nil,
+        tier = nil,
+        trade = {},
+        roles = {},
+        themes = {},
+        facets = {},
+    }
+    for i = 1, #(tags or {}) do
+        local t = tostring(tags[i] or "")
+        if string.sub(t, 1, 6) == "Craft." then
+            axes.craft = t
+        elseif string.sub(t, 1, 7) == "Rarity." then
+            axes.rarity = t
+        elseif string.sub(t, 1, 5) == "Tier." then
+            axes.tier = t
+        elseif string.sub(t, 1, 6) == "Trade." then
+            axes.trade[#axes.trade + 1] = t
+        elseif string.sub(t, 1, 5) == "Role." then
+            axes.roles[#axes.roles + 1] = t
+        elseif string.sub(t, 1, 6) == "Theme." then
+            axes.themes[#axes.themes + 1] = t
+        elseif string.sub(t, 1, 9) == "FireMode."
+            or string.sub(t, 1, 5) == "Feed."
+            or string.sub(t, 1, 11) == "Protection."
+            or string.sub(t, 1, 7) == "Hazard."
+        then
+            axes.facets[#axes.facets + 1] = t
+        end
+    end
+    return axes
+end
+
 function Export.BuildSnapshot()
     local registry = MarketSense.ItemsRegistry
     if registry and type(registry.ensureLoaded) == "function" then
@@ -98,18 +134,26 @@ function Export.BuildSnapshot()
             local baseStock = type(entry.baseStock) == "table" and entry.baseStock or entry.stock or {}
             local finalStock = type(entry.stock) == "table" and entry.stock or baseStock
             local avail = type(entry.availability) == "table" and entry.availability or nil
+            local sourceModId = ModOriginResolver.normalizeModId(entry.origin or entry.sourceModId, entry.moduleName)
+            local originName = ModOriginResolver.resolveDisplayName(sourceModId, entry.sourceModName)
+            local copiedTags = copyTags(entry.tags)
             rows[#rows + 1] = {
                 fullType = ft,
-                tags = copyTags(entry.tags),
+                tags = copiedTags,
+                tagAxes = extractTagAxes(copiedTags),
                 primary = tostring(entry.primary or (entry.tags and entry.tags[1]) or ""),
                 category = tostring(entry.category or "Misc"),
                 subcategory = tostring(entry.subcategory or "General"),
                 leaf = tostring(entry.leaf or ""),
                 primaryPrefix = tostring(entry.primaryPrefix or ""),
-                origin = tostring(entry.origin or entry.sourceModId or "Vanilla"),
+                origin = sourceModId,
+                sourceModId = sourceModId,
+                originName = originName,
                 intrinsicScore = tonumber(entry.intrinsicScore or entry.basePrice or entry.rawScore) or 0,
                 finalPrice = math.floor((tonumber(entry.price) or 0) + 0.5),
                 pricingSource = tostring(entry.pricingSource or "intrinsic-cache"),
+                usageStats = type(entry.usageStats) == "table" and entry.usageStats or nil,
+                mathBreakdown = type(entry.mathBreakdown) == "table" and entry.mathBreakdown or nil,
                 baseStock = {
                     min = math.max(0, math.floor(tonumber(baseStock.min) or 0)),
                     max = math.max(0, math.floor(tonumber(baseStock.max) or 0)),
@@ -130,13 +174,14 @@ function Export.BuildSnapshot()
     local lastCat = type(state.lastCatalog) == "table" and state.lastCatalog or {}
     return {
         schema = "MarketSense.LiveParitySnapshot",
-        schemaVersion = 1,
+        schemaVersion = 2,
         exportedAt = Shared.getTimestamp(),
         gameVersion = activeState.gameVersion
             or (Shared.getGameVersionString and Shared.getGameVersionString())
             or "unknown",
         activeMods = activeState.activeMods or {},
         activeModsHash = activeState.activeModsHash or "",
+        mods = type(catalog.mods) == "table" and catalog.mods or ModOriginResolver.buildModSummaryTable(itemsMap),
         signatureVersion = tostring(lastCat.signatureVersion or registry.SIGNATURE_VERSION or ""),
         expectedSignatureVersion = tostring(registry.SIGNATURE_VERSION or ""),
         pricingHeuristicVersion = tonumber(lastCat.pricingHeuristicVersion) or tonumber(registry.PRICING_HEURISTIC_VERSION) or 0,

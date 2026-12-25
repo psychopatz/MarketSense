@@ -10,7 +10,7 @@ local build = assert(T.load("MarketSense/ItemsRegistry/MS_ItemsRegistry_Build.lu
 
 T.equal(shared.Registry.STORE_ID, "marketsense.catalog", "unified Core StoreManager storeId")
 T.equal(shared.Registry.STORE_NAMESPACE, "marketsense", "unified Core StoreManager namespace")
-T.equal(shared.Registry.SCHEMA_VERSION, 6, "PZS1 catalog schema version")
+T.equal(shared.Registry.SCHEMA_VERSION, 7, "PZS1 catalog schema version")
 
 T.truthy(runtimeRules.apply({
     overridesById = {

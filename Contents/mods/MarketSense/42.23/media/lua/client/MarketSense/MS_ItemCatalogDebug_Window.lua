@@ -42,6 +42,12 @@ function MarketSenseItemCatalogDebugWindow:createChildren()
     self.filterCombo:instantiate()
     self:addChild(self.filterCombo)
 
+    self.originCombo = ISComboBox:new(0, 0, 100, 28, self,
+        MarketSenseItemCatalogDebugWindow.onOriginChanged)
+    self.originCombo:initialise()
+    self.originCombo:instantiate()
+    self:addChild(self.originCombo)
+
     self.collapseAllButton = UI.CreateButton(self, {
         id = "collapse",
         title = tr("UI_MarketSenseCatalog_Collapse", "Collapse all"),
@@ -97,6 +103,9 @@ function MarketSenseItemCatalogDebugWindow:createChildren()
     self.visibleItems = {}
     self.filterOptions = {}
     self.filterSelection = nil
+    self.originOptions = {}
+    self.originSelection = nil
+    self.modHealthStrip = nil
     self.selectedItem = nil
     self.selectedDetails = nil
     self.statusText = nil
@@ -116,34 +125,41 @@ function MarketSenseItemCatalogDebugWindow:onResponsiveLayout()
     local compact = Layout.IsCompact(rect.width,
         Layout.Pixels(820, self.uiScale))
     local searchWidth
+    local originWidth
     local filterWidth
     if compact then
-        searchWidth = math.max(Layout.Pixels(180, self.uiScale),
-            math.floor((rect.width - gap) * 0.5))
-        filterWidth = math.max(Layout.Pixels(180, self.uiScale),
-            rect.width - searchWidth - gap)
+        searchWidth = math.max(Layout.Pixels(150, self.uiScale),
+            math.floor((rect.width - (gap * 2)) * 0.36))
+        originWidth = math.max(Layout.Pixels(140, self.uiScale),
+            math.floor((rect.width - (gap * 2)) * 0.32))
+        filterWidth = math.max(Layout.Pixels(140, self.uiScale),
+            rect.width - searchWidth - originWidth - (gap * 2))
     else
-        searchWidth = math.max(Layout.Pixels(180, self.uiScale),
-            math.floor(rect.width * 0.30))
-        filterWidth = math.max(Layout.Pixels(210, self.uiScale),
-            math.floor(rect.width * 0.30))
+        searchWidth = math.max(Layout.Pixels(170, self.uiScale),
+            math.floor(rect.width * 0.24))
+        originWidth = math.max(Layout.Pixels(160, self.uiScale),
+            math.floor(rect.width * 0.20))
+        filterWidth = math.max(Layout.Pixels(170, self.uiScale),
+            math.floor(rect.width * 0.20))
     end
     self.search.psychopatzPreferredWidth = searchWidth
+    self.originCombo.psychopatzPreferredWidth = originWidth
     self.filterCombo.psychopatzPreferredWidth = filterWidth
     local controls = {
         self.collapseAllButton, self.expandButton, self.refreshButton,
         self.generateButton, self.exportParityButton,
     }
-    local controlsX = compact and rect.x or (rect.x + searchWidth + gap + filterWidth + gap)
+    local controlsX = compact and rect.x or (rect.x + searchWidth + gap + originWidth + gap + filterWidth + gap)
     local controlsY = compact and toolbarY + controlHeight + gap or toolbarY
     Layout.SetBounds(self.search, rect.x, toolbarY, searchWidth, controlHeight)
-    Layout.SetBounds(self.filterCombo, rect.x + searchWidth + gap, toolbarY, filterWidth, controlHeight)
+    Layout.SetBounds(self.originCombo, rect.x + searchWidth + gap, toolbarY, originWidth, controlHeight)
+    Layout.SetBounds(self.filterCombo, rect.x + searchWidth + gap + originWidth + gap, toolbarY, filterWidth, controlHeight)
     Layout.Flow(controls, {
         x = controlsX,
         y = controlsY,
         width = compact and rect.width or math.max(1,
-            rect.width - searchWidth - filterWidth - (gap * 2)),
-    }, { scale = self.uiScale, gap = 5, minWidth = 86 })
+            rect.width - searchWidth - originWidth - filterWidth - (gap * 3)),
+    }, { scale = self.uiScale, gap = 5, minWidth = 80 })
     Layout.SetBounds(self.itemList, rect.x, rect.y, rect.width, rect.height)
 end
 
@@ -155,6 +171,12 @@ MarketSenseItemCatalogDebugWindow.BuildCategoryPath = Presentation.categoryPath
 MarketSenseItemCatalogDebugWindow.BuildDisplayTags = Presentation.displayTags
 MarketSenseItemCatalogDebugWindow.BuildFilterOptions = Presentation.buildFilterOptions
 MarketSenseItemCatalogDebugWindow.MatchesFilter = Presentation.matchesFilter
+MarketSenseItemCatalogDebugWindow.BuildOriginOptions = Presentation.buildOriginOptions
+MarketSenseItemCatalogDebugWindow.MatchesOriginSelection = Presentation.matchesOriginSelection
+MarketSenseItemCatalogDebugWindow.ParseSearchQuery = Presentation.parseSearchQuery
+MarketSenseItemCatalogDebugWindow.MatchesSearchQuery = Presentation.matchesSearchQuery
+MarketSenseItemCatalogDebugWindow.BuildModHealthStrip = Presentation.buildModHealthStrip
+MarketSenseItemCatalogDebugWindow.BuildMathTrail = Presentation.buildMathTrail
 MarketSenseItemCatalogDebugWindow.BuildYieldSummary = Presentation.yieldSummary
 MarketSenseItemCatalogDebugWindow.BuildBaseItemSummary = Presentation.baseItemSummary
 MarketSenseItemCatalogDebugWindow.BuildPriceHeuristicSummary = Presentation.priceHeuristicSummary

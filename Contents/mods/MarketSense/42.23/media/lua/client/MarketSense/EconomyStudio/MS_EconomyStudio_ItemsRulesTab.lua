@@ -19,6 +19,11 @@ local lower = Presentation.lower
 local categoryPath = Presentation.categoryPath
 local buildFilterOptions = Presentation.buildFilterOptions
 local matchesFilter = Presentation.matchesFilter
+local buildOriginOptions = Presentation.buildOriginOptions
+local matchesOriginSelection = Presentation.matchesOriginSelection
+local parseSearchQuery = Presentation.parseSearchQuery
+local matchesSearchQuery = Presentation.matchesSearchQuery
+local buildModHealthStrip = Presentation.buildModHealthStrip
 local safeItemDisplayName = Presentation.safeItemDisplayName
 local displayTags = Presentation.displayTags
 local rowSearchText = Presentation.rowSearchText
@@ -54,6 +59,9 @@ function ItemsRulesTab.Create(parent, owner)
         visibleItems = {},
         filterOptions = {},
         filterSelection = nil,
+        originOptions = {},
+        originSelection = nil,
+        modHealthStrip = nil,
         selectedItem = nil,
         selectedPreview = nil,
         _syncing = false,
@@ -63,7 +71,16 @@ function ItemsRulesTab.Create(parent, owner)
         width = 200, height = 26, clearButton = true,
         onTextChange = function() self:refreshVisibleItems() end,
     })
-    self.filterCombo = ISComboBox:new(0, 0, 180, 26, self, function(target)
+    self.originCombo = ISComboBox:new(0, 0, 150, 26, self, function(target)
+        local idx = target.originCombo and target.originCombo.selected or 1
+        target.originSelection = target.originOptions[idx] or target.originOptions[1]
+        target:refreshVisibleItems()
+    end)
+    self.originCombo:initialise()
+    self.originCombo:instantiate()
+    panel:addChild(self.originCombo)
+
+    self.filterCombo = ISComboBox:new(0, 0, 150, 26, self, function(target)
         local idx = target.filterCombo and target.filterCombo.selected or 1
         target.filterSelection = target.filterOptions[idx] or target.filterOptions[1]
         target:refreshVisibleItems()
@@ -226,6 +243,13 @@ function ItemsRulesTab.Create(parent, owner)
 
         local patY = self:getHeight() - 86
         UI.DrawSectionTitle(self, "Lua Pattern Rules (e.g. ^Base%.Debug)", rx, patY - 22, rw)
+
+        if tab.modHealthStrip then
+            self:drawText(
+                Layout.Ellipsize(tab.modHealthStrip, UIFont.Small, leftW),
+                pad, 39, muted.r, muted.g, muted.b, muted.a, UIFont.Small
+            )
+        end
     end
 
     return self
@@ -238,10 +262,14 @@ function ItemsRulesTab:layout(x, y, w, h)
     local rx = pad * 2 + leftW
     local rw = w - rx - pad
 
-    local comboW = math.min(180, math.floor(leftW * 0.38))
-    Layout.SetBounds(self.search, pad, 10, math.max(100, leftW - comboW - 6), 26)
-    Layout.SetBounds(self.filterCombo, pad + leftW - comboW, 10, comboW, 26)
-    Layout.SetBounds(self.itemList, pad, 42, leftW, math.max(120, h - 54))
+    local originW = math.min(150, math.floor(leftW * 0.30))
+    local comboW = math.min(150, math.floor(leftW * 0.30))
+    local searchW = math.max(90, leftW - originW - comboW - 12)
+    Layout.SetBounds(self.search, pad, 10, searchW, 26)
+    Layout.SetBounds(self.originCombo, pad + searchW + 6, 10, originW, 26)
+    Layout.SetBounds(self.filterCombo, pad + searchW + originW + 12, 10, comboW, 26)
+    local listTop = self.modHealthStrip and 58 or 42
+    Layout.SetBounds(self.itemList, pad, listTop, leftW, math.max(120, h - listTop - 12))
 
     local fy = 86
     Layout.SetBounds(self.exactPriceEntry, rx + rw - 96, fy, 96, 24); fy = fy + 32
@@ -334,10 +362,15 @@ function ItemsRulesTab:rebuildCatalog()
                 displayName = safeItemDisplayName(fullType),
                 category = tostring(entry.category or "Misc"),
                 subcategory = tostring(entry.subcategory or "General"),
+                leaf = tostring(entry.leaf or entry.primary or "General"),
                 primary = tostring(entry.primary or entry.category or "Misc"),
-                origin = tostring(entry.sourceModId or entry.moduleName or "Vanilla"),
+                origin = tostring(entry.origin or entry.sourceModId or entry.moduleName or "Vanilla"),
+                sourceModId = tostring(entry.sourceModId or entry.origin or "Vanilla"),
+                sourceModName = tostring(entry.sourceModName or entry.origin or "Vanilla"),
+                moduleName = tostring(entry.moduleName or ""),
                 price = tonumber(entry.price) or 0,
                 stock = entry.stock or { min = 0, max = 0 },
+                availability = entry.availability,
                 tags = entry.tags or {},
                 expandedTags = entry.expandedTags or entry.tags or {},
             }
@@ -348,6 +381,14 @@ function ItemsRulesTab:rebuildCatalog()
         end
     end
     PC_Util.sort(self.allItems, compareCatalogRows)
+
+    self.originOptions = buildOriginOptions(self.allItems)
+    self.originCombo:clear()
+    for i = 1, #self.originOptions do
+        self.originCombo:addOption(self.originOptions[i].label)
+    end
+    self.originSelection = self.originOptions[1]
+    self.originCombo.selected = 1
 
     self.filterOptions = buildFilterOptions(self.allItems)
     self.filterCombo:clear()
@@ -360,18 +401,26 @@ function ItemsRulesTab:rebuildCatalog()
 end
 
 function ItemsRulesTab:refreshVisibleItems()
-    local query = lower(self.search and self.search:getText() or "")
+    local rawQuery = self.search and self.search:getText() or ""
+    local parsedQuery = parseSearchQuery(rawQuery)
     local filter = self.filterSelection
+    local originSel = self.originSelection
     local visible = {}
     for i = 1, #self.allItems do
         local row = self.allItems[i]
-        if matchesFilter(row, filter)
-            and (query == "" or string.find(row.searchText or "", query, 1, true) ~= nil)
+        if matchesOriginSelection(row, originSel)
+            and matchesFilter(row, filter)
+            and matchesSearchQuery(row, parsedQuery, row.searchText or "")
         then
             visible[#visible + 1] = row
         end
     end
     self.visibleItems = visible
+    local prevStrip = self.modHealthStrip
+    self.modHealthStrip = buildModHealthStrip(visible, originSel, parsedQuery)
+    if (prevStrip == nil) ~= (self.modHealthStrip == nil) and self.panel then
+        self:layout(self.panel:getX(), self.panel:getY(), self.panel:getWidth(), self.panel:getHeight())
+    end
     self.itemList:setItems(visible)
 end
 

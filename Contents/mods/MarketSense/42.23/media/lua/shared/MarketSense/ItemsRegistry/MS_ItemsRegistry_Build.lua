@@ -1,6 +1,7 @@
 -- MarketSense ItemsRegistry build facade: generation stepping, merge, and catalog write.
 local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
 local Availability = require "MarketSense/MS_ItemAvailability"
 local Audit = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_BuildAudit"
@@ -346,6 +347,21 @@ function Build.writeCatalog(grouped, activeState, sourceManifestHash)
 
     IO.sortGroupEntries(flatGroups)
 
+    local flatItemsForSummary = {}
+    for gIdx = 1, #flatGroups do
+        local g = flatGroups[gIdx]
+        for iIdx = 1, #(g.items or {}) do
+            local r = g.items[iIdx]
+            flatItemsForSummary[r[1]] = {
+                origin = g.origin,
+                category = g.category,
+                tags = g.tags,
+                intrinsicScore = r[2],
+            }
+        end
+    end
+    local modsSummary = ModOriginResolver.buildModSummaryTable(flatItemsForSummary)
+
     local catalogData = {
         schemaVersion = Registry.SCHEMA_VERSION,
         generatorVersion = Registry.GENERATOR_VERSION,
@@ -361,6 +377,7 @@ function Build.writeCatalog(grouped, activeState, sourceManifestHash)
         intrinsicConfigHash = Shared.buildIntrinsicConfigHash(),
         activeMods = Shared.copyArray(activeState.activeMods),
         groups = flatGroups,
+        mods = modsSummary,
         itemTotal = itemTotal,
     }
 

@@ -7,6 +7,11 @@ local lower = Presentation.lower
 local categoryPath = Presentation.categoryPath
 local buildFilterOptions = Presentation.buildFilterOptions
 local matchesFilter = Presentation.matchesFilter
+local buildOriginOptions = Presentation.buildOriginOptions
+local matchesOriginSelection = Presentation.matchesOriginSelection
+local parseSearchQuery = Presentation.parseSearchQuery
+local matchesSearchQuery = Presentation.matchesSearchQuery
+local buildModHealthStrip = Presentation.buildModHealthStrip
 local safeItemDisplayName = Presentation.safeItemDisplayName
 local displayTags = Presentation.displayTags
 local rowSearchText = Presentation.rowSearchText
@@ -103,11 +108,54 @@ function Data.attach(Window)
 
         -- Keep source in display order so search typing remains O(n).
         PC_Util.sort(self.allItems, compareCatalogRows)
+        self:rebuildOriginOptions()
         self:rebuildFilterOptions()
         self:refreshVisibleItems()
         local state = MarketSense and MarketSense.ItemsRegistry
             and MarketSense.ItemsRegistry.state or nil
         self.catalogReference = state and state.catalog or nil
+    end
+
+    function Window:rebuildOriginOptions()
+        local currentKey = self.originSelection and self.originSelection.key or "all"
+        self.originOptions = buildOriginOptions(self.allItems or {})
+        local selected = self.originOptions[1]
+        for _, option in ipairs(self.originOptions) do
+            if option.key == currentKey then
+                selected = option
+                break
+            end
+        end
+        self.originSelection = selected
+
+        if not self.originCombo then return end
+        if self.originCombo.clear then
+            self.originCombo:clear()
+        else
+            self.originCombo.options = {}
+            self.originCombo.optionData = {}
+        end
+        for _, option in ipairs(self.originOptions) do
+            self.originCombo:addOptionWithData(option.label, option)
+        end
+        if self.originCombo.selectData then
+            self.originCombo:selectData(selected)
+        else
+            self.originCombo.selected = 1
+        end
+    end
+
+    function Window:onOriginChanged()
+        local selected = nil
+        if self.originCombo and self.originCombo.getOptionData then
+            selected = self.originCombo:getOptionData(self.originCombo.selected)
+        end
+        if type(selected) == "table" then
+            self.originSelection = selected
+        else
+            self.originSelection = self.originOptions[1]
+        end
+        self:queueVisibleRefresh()
     end
 
     function Window:rebuildFilterOptions()
@@ -203,17 +251,18 @@ function Data.attach(Window)
     function Window:refreshVisibleItems()
         if not self.itemList then return end
         self.searchRefreshQueued = false
-        local query = lower(self.search and self.search:getText() or "")
+        local rawQuery = self.search and self.search:getText() or ""
+        local parsedQuery = parseSearchQuery(rawQuery)
         self.visibleItems = {}
         for _, row in ipairs(self.allItems or {}) do
-            local matchesQuery = query == ""
-                or string.find(row._searchText or rowSearchText(row),
-                    query, 1, true)
-            if matchesQuery and matchesFilter(row, self.filterSelection)
+            if matchesOriginSelection(row, self.originSelection)
+                and matchesFilter(row, self.filterSelection)
+                and matchesSearchQuery(row, parsedQuery, row._searchText or rowSearchText(row))
             then
                 self.visibleItems[#self.visibleItems + 1] = row
             end
         end
+        self.modHealthStrip = buildModHealthStrip(self.visibleItems, self.originSelection, parsedQuery)
         self.itemList:setItems(self.visibleItems)
     end
 

@@ -145,8 +145,11 @@ function Actions.attach(Window, detailHeight, detailGap)
         else
             suffix = string.format("%d / %d", count, #(self.allItems or {}))
         end
+        local headingText = self.modHealthStrip
+            and Layout.Ellipsize(self.modHealthStrip, UIFont.Small, math.max(120, rect.width - 140))
+            or tr("UI_MarketSenseCatalog_Heading", "AVAILABLE MARKET ITEMS")
         UI.DrawSectionTitle(self,
-            tr("UI_MarketSenseCatalog_Heading", "AVAILABLE MARKET ITEMS"),
+            headingText,
             rect.x, rect.y - Layout.Pixels(22, self.uiScale), rect.width, suffix)
 
         local scaledDetailHeight = Layout.Pixels(detailHeight, self.uiScale)

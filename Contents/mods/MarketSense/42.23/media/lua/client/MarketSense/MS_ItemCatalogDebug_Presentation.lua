@@ -5,6 +5,7 @@ require "PsychopatzCore/UI/PsychopatzUI"
 local PriceFormatting = require "MarketSense/MS_ItemCatalogDebug_PriceFormatting"
 local Taxonomy = require "MarketSense/MS_ItemCatalogDebug_Taxonomy"
 local Details = require "MarketSense/MS_ItemCatalogDebug_Details"
+local Query = require "MarketSense/MS_ItemCatalogDebug_Query"
 
 local UI = PsychopatzCore.UI
 local Theme = UI.Theme
@@ -247,6 +248,12 @@ return {
     categoryPath = Taxonomy.categoryPath,
     buildFilterOptions = buildFilterOptions,
     matchesFilter = matchesFilter,
+    buildOriginOptions = Query.buildOriginOptions,
+    matchesOriginSelection = Query.matchesOriginSelection,
+    parseSearchQuery = Query.parseSearchQuery,
+    matchesSearchQuery = Query.matchesSearchQuery,
+    buildModHealthStrip = Query.buildModHealthStrip,
+    buildMathTrail = Query.buildMathTrail,
     safeItemDisplayName = Taxonomy.safeItemDisplayName,
     displayTags = displayTags,
     categoryDescription = Taxonomy.categoryDescription,

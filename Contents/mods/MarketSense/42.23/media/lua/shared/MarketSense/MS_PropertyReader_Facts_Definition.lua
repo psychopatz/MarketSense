@@ -1,5 +1,6 @@
 require "MarketSense/MS_Core"
 require "MarketSense/MS_PropertyReader_Signals"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 
 MarketSense = MarketSense or {}
 
@@ -50,13 +51,7 @@ local function read(scriptItem, moduleName, typeName)
     local rangedToken       = Core.safeString(scriptItem, { "isRanged", "getRanged" }, "")
     local aimedFirearmToken = Core.safeString(scriptItem, { "isAimedFirearm", "getIsAimedFirearm" }, "")
 
-    local modId = Core.safeString(scriptItem, { "getModID", "getModId", "getSourceMod" }, "")
-    local modName = Core.safeString(scriptItem, { "getModName", "getModID", "getModId", "getSourceMod" }, "")
-    if modId == "" and moduleName ~= "" then modId = moduleName end
-    if modName == "" then
-        modName = moduleName == "Base" and "Project Zomboid (Vanilla)"
-                  or moduleName ~= "" and moduleName or "Unknown"
-    end
+    local modId, modName = ModOriginResolver.resolveFromScriptItem(scriptItem, moduleName)
 
     local tags = Core.safeTags(scriptItem)
     local normalizedTags = {}

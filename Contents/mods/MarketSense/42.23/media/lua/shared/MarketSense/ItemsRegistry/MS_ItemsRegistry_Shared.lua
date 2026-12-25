@@ -12,8 +12,8 @@ require "MarketSense/signatures/tags/MS_TagMapper"
 MarketSense.ItemsRegistry = MarketSense.ItemsRegistry or {}
 local Registry = MarketSense.ItemsRegistry
 
-Registry.SCHEMA_VERSION = 6
-Registry.GENERATOR_VERSION = 5
+Registry.SCHEMA_VERSION = 7
+Registry.GENERATOR_VERSION = 6
 Registry.PRICING_HEURISTIC_VERSION = 33
 Registry.SIGNATURE_VERSION = "market-sense-v27-loot-ready-rebuild"
 Registry.STORE_ID = "marketsense.catalog"

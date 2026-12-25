@@ -1,5 +1,6 @@
 -- MarketSense ItemCatalogDebug detail summary and line builders.
 local Taxonomy = require "MarketSense/MS_ItemCatalogDebug_Taxonomy"
+local Query = require "MarketSense/MS_ItemCatalogDebug_Query"
 
 MarketSense = MarketSense or {}
 
@@ -235,6 +236,8 @@ local function buildDetailLines(row, details)
                 tostring(variant.sourceFullType),
                 tostring(variant.relation or variant.status or "verified")))
     end
+    appendDetailLine(lines, "UI_MarketSenseCatalog_DetailMathTrail",
+        "Math trail", Query.buildMathTrail(row, details))
     return lines
 end
 

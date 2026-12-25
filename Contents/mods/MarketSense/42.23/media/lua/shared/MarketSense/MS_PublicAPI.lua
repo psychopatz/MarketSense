@@ -1,5 +1,7 @@
 -- MarketSense PublicAPI facade, request queue, session lifecycle, and catalog queries.
 require "MarketSense/MS_Debug"
+require "MarketSense/MS_ModHints"
+local ModOriginResolver = require "MarketSense/MS_ModOriginResolver"
 require "MarketSense/MS_ItemsRegistry"
 require "MarketSense/MS_RuntimeRules"
 require "MarketSense/Pricing/MS_MarketModifiers"
@@ -235,6 +237,20 @@ function API.GetCatalogBuildProgress()
         return registry.getBuildProgress()
     end
     return { active = false, pending = false, phase = "idle", processed = 0, total = 0, percent = 0 }
+end
+
+function API.GetCatalogMods()
+    local registry = MarketSense.ItemsRegistry
+    local state = registry and registry.state or nil
+    local catalog = state and state.catalog or nil
+    if type(catalog) == "table" and type(catalog.mods) == "table" then
+        return catalog.mods
+    end
+    return {}
+end
+
+function API.GetCatalogModsSorted()
+    return ModOriginResolver.sortedModList(API.GetCatalogMods())
 end
 
 function API.GetCatalogItem(fullType, options)
