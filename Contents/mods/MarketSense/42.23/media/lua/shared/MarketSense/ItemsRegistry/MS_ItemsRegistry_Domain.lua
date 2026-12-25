@@ -33,9 +33,16 @@ Domain.CATEGORY_ORDER = {
 
 Domain.DESCRIPTOR_ROOTS = {
     Origin = true,
-    Quality = true,
+    Craft = true,
     Rarity = true,
+    Trade = true,
+    Tier = true,
+    Role = true,
     Theme = true,
+    FireMode = true,
+    Feed = true,
+    Protection = true,
+    Hazard = true,
 }
 
 function Domain.getPrimaryTag(tags)

@@ -153,9 +153,12 @@ function Discovery.attach(Model)
 
         local tagMap = {}
         local function ensureTag(tag)
-            local isRQ = string.sub(tag, 1, 7) == "Rarity." or string.sub(tag, 1, 8) == "Quality."
-            if filterKind == "rarity_quality" and not isRQ then return nil end
-            if filterKind == "themes_tags" and isRQ then return nil end
+            local isAxis = string.sub(tag, 1, 7) == "Rarity."
+                or string.sub(tag, 1, 6) == "Craft."
+                or string.sub(tag, 1, 6) == "Trade."
+                or string.sub(tag, 1, 5) == "Tier."
+            if filterKind == "rarity_quality" and not isAxis then return nil end
+            if filterKind == "themes_tags" and isAxis then return nil end
             local row = tagMap[tag]
             if not row then
                 row = { key = tag, label = tag, kind = "tag", count = 0, samples = {} }

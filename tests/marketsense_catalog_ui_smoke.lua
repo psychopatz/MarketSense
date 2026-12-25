@@ -108,18 +108,18 @@ local gardeningDescription = Window.BuildDisplayTags({
     leaf = "PestControl",
     primary = "GardeningPestControl",
     tags = {
-        "GardeningPestControl", "Quality.Standard", "Origin.Vanilla",
-        "Rarity.Common", "Theme.GrowingSeason",
+        "GardeningPestControl", "Craft.Manufactured", "Origin.Vanilla",
+        "Rarity.Common", "Tier.3", "Trade.Staple", "Theme.Survival",
     },
     expandedTags = {
         "GardeningPestControl", "Gardening", "Building",
-        "Quality.Standard", "Origin.Vanilla", "Rarity.Common",
-        "Theme.GrowingSeason",
+        "Craft.Manufactured", "Origin.Vanilla", "Rarity.Common",
+        "Tier.3", "Trade.Staple", "Theme.Survival",
     },
     sourceModId = "Vanilla",
 })
 T.equal(gardeningDescription,
-    "Category: Building > Gardening > Pest Control | Quality: Standard | Rarity: Common | Theme: Growing Season | Origin: Vanilla",
+    "Category: Building > Gardening > Pest Control | Craft: Manufactured | Rarity: Common | Tier: 3 | Trade: Staple | Theme: Survival | Origin: Vanilla",
     "catalog description groups canonical taxonomy and descriptors without duplicate origin")
 T.truthy(not string.find(gardeningDescription, "Vanilla.*Vanilla"),
     "catalog description does not repeat vanilla origin")

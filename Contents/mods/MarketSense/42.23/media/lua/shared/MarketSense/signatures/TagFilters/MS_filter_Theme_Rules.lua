@@ -1,108 +1,133 @@
--- Term, token, and field definitions for MarketSense Theme descriptor filter.
-return {
-    TEXT_FIELDS = {
-        { name = "fullType", key = "fullLower" },
-        { name = "itemId", key = "idLower" },
-        { name = "displayName", key = "displayNameLower" },
-        { name = "description", key = "descriptionLower" },
-        { name = "displayCategory", key = "displayCategoryLower" },
-        { name = "itemType", key = "itemTypeLower" },
-        { name = "bodyLocation", key = "bodyLocationLower" },
-        { name = "worldStaticModel", key = "worldStaticModelLower" },
-        { name = "worldObjectSprite", key = "worldObjectSpriteLower" },
+-- Lean 12-tag Theme rules (Axis 6): ONLY active game mechanics.
+-- Events/Domains: Theme.Combat, Theme.Medical, Theme.Survival, Theme.Power,
+--                 Theme.Fuel, Theme.Communication, Theme.Toolcraft, Theme.Sanitation
+-- Weather:        Theme.Winter, Theme.Rain
+-- Quirks:         Theme.Smoking, Theme.Alcohol
+-- All retired fabric/macro/season/activity/appearance themes have been deleted.
+
+local Rules = {}
+
+Rules.ALLOWED_THEMES = {
+    ["Theme.Combat"] = true,
+    ["Theme.Medical"] = true,
+    ["Theme.Survival"] = true,
+    ["Theme.Power"] = true,
+    ["Theme.Fuel"] = true,
+    ["Theme.Communication"] = true,
+    ["Theme.Toolcraft"] = true,
+    ["Theme.Sanitation"] = true,
+    ["Theme.Winter"] = true,
+    ["Theme.Rain"] = true,
+    ["Theme.Smoking"] = true,
+    ["Theme.Alcohol"] = true,
+}
+
+Rules.TEXT_FIELDS = {
+    { name = "fullType", key = "fullLower" },
+    { name = "itemId", key = "idLower" },
+    { name = "displayName", key = "displayNameLower" },
+    { name = "displayCategory", key = "displayCategoryLower" },
+    { name = "itemType", key = "itemTypeLower" },
+    { name = "description", key = "descriptionLower" },
+}
+
+Rules.TEXT_RULES = {
+    {
+        tag = "Theme.Combat",
+        terms = {
+            "tactical", "military", "army", "swat", "combat", "holster", "ammo",
+            "bullet", "magazine", "firearm", "rifle", "shotgun", "pistol", "revolver",
+            "grenade", "kevlar", "bulletproof", "ballistic", "riot", "bayonet",
+            "suppressor", "silencer", "scope", "holosight", "reddot", "katana", "machete",
+        },
     },
-    MATERIAL_FIELDS = {
-        { name = "fullType", key = "fullLower" },
-        { name = "itemId", key = "idLower" },
-        { name = "displayName", key = "displayNameLower" },
-        { name = "itemType", key = "itemTypeLower" },
-        { name = "worldStaticModel", key = "worldStaticModelLower" },
-        { name = "worldObjectSprite", key = "worldObjectSpriteLower" },
+    {
+        tag = "Theme.Medical",
+        terms = {
+            "bandage", "firstaid", "medical", "surgical", "suture", "antibiotic",
+            "disinfectant", "painkiller", "splint", "tourniquet", "syringe",
+            "sterile", "antiseptic", "gauze", "tweezers", "scalpel", "stethoscope",
+            "vitamins", "betablocker", "antidepressant", "sleepingtablet", "trauma",
+        },
     },
-    TEXT_RULES = {
-        { tag = "Theme.Combat", terms = { "tactical", "military", "combat", "assault", "swat", "riot" } },
-        { tag = "Theme.Police", terms = { "police", "officer", "sheriff", "deputy" } },
-        { tag = "Theme.Militia", terms = { "militia", "hunter", "ranger" } },
-        { tag = "Theme.Survival", terms = { "survival", "backpack", "camping", "hiking", "wilderness" } },
-        { tag = "Theme.Winter", terms = { "winter", "snow", "cold", "insulated", "thermal" } },
-        { tag = "Theme.Industrial", terms = { "industrial", "construction", "worker", "hardhat", "workwear" } },
-        { tag = "Theme.Primitive", terms = { "primitive", "stone", "flint", "crude", "improvised" } },
-        { tag = "Theme.Camouflage", terms = { "camo", "camouflage" } },
+    {
+        tag = "Theme.Survival",
+        terms = {
+            "camping", "tent", "sleepingbag", "canteen", "compass", "waterpurif",
+            "campfire", "kindling", "flint", "tarp", "poncho", "backpack", "rucksack",
+            "mre", "ration", "snare", "trap", "fishingrod", "fishingline", "hook",
+            "forage", "survival", "bushcraft", "paracord", "flare",
+        },
     },
-    SUMMER_TERMS = {
-        "summer", "tank top", "tanktop", "t-shirt", "t shirt", "tshirt",
-        "shorts", "short sleeve", "short-sleeve", "sundress", "swimsuit",
-        "swim suit", "bikini", "sandals", "flip flops", "flip-flops",
-        "straw hat",
+    {
+        tag = "Theme.Power",
+        terms = {
+            "generator", "battery", "carbattery", "solarpanel", "inverter", "transformer",
+            "powerbank", "amplifier", "electric", "wire", "cable", "lightbulb", "bulb",
+            "circuit", "fuse", "relay", "electronics", "flashlight", "floodlight",
+        },
     },
-    RAIN_TERMS = {
-        "raincoat", "rain coat", "rain poncho", "poncho", "umbrella",
-        "waterproof", "water proof", "gore-tex", "goretex", "rain boots",
-        "rubber boots",
+    {
+        tag = "Theme.Fuel",
+        terms = {
+            "gascan", "jerrycan", "petrol", "gasoline", "diesel", "kerosene",
+            "propane", "charcoal", "firewood", "coal", "fuel", "lighterfluid",
+            "oilcan", "motoroil", "naphtha",
+        },
     },
-    SWIMWEAR_TERMS = {
-        "swimsuit", "swim suit", "swimming", "swim trunks", "swim fins",
-        "bikini", "goggles", "diving", "dive mask", "diving mask", "snorkel",
-        "wetsuit", "wet suit", "flippers", "swimwear",
+    {
+        tag = "Theme.Communication",
+        terms = {
+            "walkietalkie", "walkie", "radio", "hamradio", "transceiver", "cb_radio",
+            "cbradio", "intercom", "pager", "megaphone", "bullhorn", "receiver",
+            "transmitter", "antenna", "headset", "earpiece",
+        },
     },
-    SWIMWEAR_TOKENS = {
-        "Swimwear", "Swimming", "Diving", "Swimsuit", "Wetsuit",
+    {
+        tag = "Theme.Toolcraft",
+        terms = {
+            "hammer", "saw", "screwdriver", "wrench", "crowbar", "blowtorch", "welding",
+            "welder", "anvil", "sledgehammer", "pliers", "tongs", "chisel", "drill",
+            "nails", "screws", "bolts", "woodglue", "ducttape", "toolbox", "workbench",
+            "carpentry", "metalworking", "mechanics", "smithing", "blacksmith", "jack",
+            "lugwrench", "pipewrench", "boltcutters", "caliper", "level", "tapemeasure",
+        },
     },
-    GROWING_TERMS = {
-        "seed", "seed packet", "seed bag", "fertilizer", "fertiliser", "compost",
-        "garden", "gardening", "garden tool", "planter", "watering can", "wateringcan",
-        "pest control", "insecticide", "molluscide", "farming supply",
+    {
+        tag = "Theme.Sanitation",
+        terms = {
+            "soap", "bleach", "detergent", "shampoo", "toothpaste", "toothbrush",
+            "toiletpaper", "tissue", "sponge", "mop", "broom", "cleaningliquid",
+            "sanitizer", "disinfect", "bath", "towel", "washcloth", "deodorant",
+            "laundry", "washingmachine",
+        },
     },
-    HUNTING_TERMS = {
-        "hunting", "hunter", "hunting rifle", "hunting shotgun", "hunting bow",
-        "deer hunting", "duck hunting", "birdshot", "buckshot", "varmint",
-        "game load", "animal trap", "trap cage", "trapcrate", "trapsnare",
+    {
+        tag = "Theme.Smoking",
+        terms = {
+            "cigarette", "cigar", "tobacco", "smokingpipe", "rollingpaper", "ashtray",
+            "nicotine", "chewingtobacco", "snuff", "vape", "lighter", "matches",
+        },
     },
-    FISHING_TERMS = {
-        "fishing rod", "fishingrod", "fishing hook", "fishinghook",
-        "fishing line", "fishingline", "fishing net", "fishingnet",
-        "fishing lure", "fishinglure", "jig lure", "jiglure", "minnow lure",
-        "minnowlure", "fish bait", "fishbait", "bobber", "chum",
-    },
-    HOLIDAY_TERMS = {
-        "holiday", "christmas", "xmas", "halloween", "thanksgiving", "easter",
-        "valentine", "valentines", "new year", "newyear", "ornament", "stocking",
-        "jack-o-lantern", "jackolantern",
-    },
-    HOLIDAY_TOKENS = {
-        "Holiday", "Christmas", "Xmas", "Halloween", "Thanksgiving", "Easter",
-        "Valentine", "Valentines", "NewYear", "Ornament", "Stocking",
-        "JackOLantern",
-    },
-    GROWING_TOKENS = {
-        "Gardening", "GardeningSeed", "GardeningSeedPacket", "GardeningCompostable",
-        "GardeningCompost", "GardeningFertilizer", "GardeningPestControl",
-        "GardeningHarvest", "ToolFarming", "ToolGardening", "ContainerSeedBag",
-        "BuildingGarden", "BuildingGardenPlanter", "BuildingAgriculture",
-        "BuildingAgricultureHay", "BuildingAgricultureLivestock",
-        "BuildingAgricultureScarecrow",
-    },
-    HUNTING_TOKENS = {
-        "MiscTrapping", "BuildingSurvivalTrap", "Trapping", "Hunting", "HuntingClothing",
-        "HuntingWeapon", "HuntingAmmo",
-    },
-    FISHING_TOKENS = {
-        "MiscFishing", "ToolFishing", "Fishing", "FishingRod", "FishingLure",
-        "FishingBait", "FishingHook", "FishingLine", "FishingNet",
-    },
-    -- `ham` is omitted because it also occurs in food names.
-    COMMUNICATION_TERMS = {
-        "walkie-talkie", "walkie talkie", "walkietalkie", "walkie",
-        "two-way radio", "two way radio", "twowayradio", "ham radio", "hamradio",
-    },
-    MATERIAL_RULES = {
-        { tag = "Theme.Leather", terms = { "leather", "buckskin", "suede", "rawhide" } },
-        { tag = "Theme.Denim", terms = { "denim", "jean", "jeans" } },
-        { tag = "Theme.Wool", terms = { "wool", "woolen", "cashmere" } },
-        { tag = "Theme.Silk", terms = { "silk" } },
-        { tag = "Theme.Cotton", terms = { "cotton" } },
-        { tag = "Theme.Rubber", terms = { "rubber", "latex" } },
-        { tag = "Theme.Canvas", terms = { "canvas", "tarpaulin" } },
-        { tag = "Theme.Fur", terms = { "fur" } },
+    {
+        tag = "Theme.Alcohol",
+        terms = {
+            "whiskey", "bourbon", "vodka", "gin", "rum", "tequila", "brandy", "cognac",
+            "scotch", "wine", "champagne", "beer", "ale", "lager", "cider", "mead",
+            "liquor", "spirits", "moonshine", "absinthe", "sake", "soju", "alcohol",
+        },
     },
 }
+
+Rules.WINTER_TERMS = {
+    "winter", "parka", "paddedjacket", "paddedpants", "snow", "thermal",
+    "scarf", "beanie", "balaclava", "earmuffs", "gloves_leather", "mittens",
+    "longjohns", "wool", "fleece", "furcoat", "trenchcoat", "overcoat",
+}
+
+Rules.RAIN_TERMS = {
+    "poncho", "raincoat", "rainboots", "umbrella", "waterproof", "waders",
+    "galoshes", "slicker", "oilskin", "raingear", "goretex",
+}
+
+return Rules

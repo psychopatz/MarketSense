@@ -1,7 +1,7 @@
 # MarketSense Detection, 50-Tag Taxonomy & Usage-Driven Pricing Overhaul — Progress
 
 ## Status
-- **Current Wave:** `M2` (Waves `M0`–`M1` complete)
+- **Current Wave:** `M3` (Waves `M0`–`M2` complete)
 - **Overall State:** `IN PROGRESS`
 
 ## Baseline Snapshot (Wave M0 — 2026-12-26)
@@ -27,8 +27,8 @@
 ## Wave Log
 - **M0:** Completed live `AGENTS.md` reads, git/test/lint/audit baselines, and created minimal job docs.
 - **M1:** Completed dynamic Mod Origin Registry (`MS_ModOriginResolver.lua`, `MS_ModHints.lua`, `catalog.mods` PZS1 schema v7, `MarketSense.RegisterModHints`/`GetCatalogMods`), Debug Catalog + Economy Studio Tab 4 `Origin` dropdown, composable search tokens (`origin:`, `craft:`, `trade:`, `tier:`, `rarity:`, `role:`, `theme:`, `model:`, `flag:`), per-mod health strip, readable math-trail footer, `MS_ParityExport.lua`/`parity_verify.py` updates, and harness CLI (`--export-audit-slices`, `--record-ledger-batch`, `--verify-invariants`). Verified 18/18 lua, 2/2 python, 35/35 self-test, 0 pz-verify warnings.
-- **M2:** In progress.
-- **M3:** Pending.
+- **M2:** Completed 50-tag, 7-axis orthogonal taxonomy (`MS_filter_Craft.lua`, `MS_filter_Trade.lua`, `MS_filter_Tier.lua`, `MS_filter_Role.lua`, `MS_filter_Facets.lua`, upgraded `MS_filter_Rarity.lua`, pruned 12-tag `MS_filter_Theme.lua` + `MS_filter_Theme_Rules.lua`), deleted `MS_filter_Quality.lua` (zero shims), scrubbed `MS_MarketModifiers_Data.lua`, added lazy per-revision inverted indexes (`byOrigin`, `byTradeClass`) and multi-axis filtering to `MS_ItemsRegistry_Query.lua`, bumped `SIGNATURE_VERSION = "market-sense-v28-50tag-7axis"`. Verified 18/18 lua, 2/2 python, 35/35 self-test, 0 pz-verify warnings.
+- **M3:** In progress.
 - **M4:** Pending.
 - **M5:** Pending.
 - **M6:** Pending.

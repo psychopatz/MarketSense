@@ -136,13 +136,21 @@ local function displayTags(row)
             "Category") .. ": " .. category
     end
 
-    local quality = Taxonomy.labeledDescriptor(row, "Quality", "quality",
-        "UI_MarketSenseCatalog_DescriptionQuality", "Quality")
-    if quality then values[#values + 1] = quality end
+    local craft = Taxonomy.labeledDescriptor(row, "Craft", "craft",
+        "UI_MarketSenseCatalog_DescriptionCraft", "Craft")
+    if craft then values[#values + 1] = craft end
 
     local rarity = Taxonomy.labeledDescriptor(row, "Rarity", "rarity",
         "UI_MarketSenseCatalog_DescriptionRarity", "Rarity")
     if rarity then values[#values + 1] = rarity end
+
+    local tier = Taxonomy.labeledDescriptor(row, "Tier", "tier",
+        "UI_MarketSenseCatalog_DescriptionTier", "Tier")
+    if tier then values[#values + 1] = tier end
+
+    local trade = Taxonomy.labeledDescriptor(row, "Trade", "trade",
+        "UI_MarketSenseCatalog_DescriptionTrade", "Trade")
+    if trade then values[#values + 1] = trade end
 
     local theme = Taxonomy.labeledDescriptor(row, "Theme", "themes",
         "UI_MarketSenseCatalog_DescriptionTheme", "Theme")

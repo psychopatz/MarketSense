@@ -56,7 +56,8 @@ function Stock.calculate(fullType, ctx, details, options)
 
     local tags = { details.primary }
     if details.rarity  then table.insert(tags, "Rarity."  .. details.rarity) end
-    if details.quality and details.quality ~= "" then table.insert(tags, "Quality." .. details.quality) end
+    if details.craft   and details.craft   ~= "" then table.insert(tags, "Craft."   .. details.craft)   end
+    if details.tier    and details.tier    ~= "" then table.insert(tags, "Tier."    .. details.tier)    end
     if details.theme   and details.theme   ~= "" then table.insert(tags, "Theme."   .. details.theme)   end
     if details.origin  and details.origin  ~= "" then table.insert(tags, "Origin."  .. details.origin)  end
 

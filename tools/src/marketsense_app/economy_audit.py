@@ -96,10 +96,10 @@ def audit_economy(
             f"{label} (${p_low:g} vs ${p_high:g})",
         )
 
-    # 2. Rarity & Quality tier median ordering
+    # 2. Rarity & Trade tier median ordering
     common_prices: list[float] = []
     rare_prices: list[float] = []
-    standard_prices: list[float] = []
+    staple_prices: list[float] = []
     luxury_prices: list[float] = []
     by_category: dict[str, list[float]] = defaultdict(list)
 
@@ -113,9 +113,9 @@ def audit_economy(
             common_prices.append(price)
         if "Rarity.Rare" in tags or "Rarity.UltraRare" in tags:
             rare_prices.append(price)
-        if "Quality.Standard" in tags:
-            standard_prices.append(price)
-        if "Quality.Luxury" in tags:
+        if "Trade.Staple" in tags:
+            staple_prices.append(price)
+        if "Trade.Luxury" in tags:
             luxury_prices.append(price)
 
     if len(common_prices) >= 5 and len(rare_prices) >= 5:
@@ -129,14 +129,14 @@ def audit_economy(
             severity="warn",
         )
 
-    if len(standard_prices) >= 5 and len(luxury_prices) >= 5:
-        s_med = statistics.median(standard_prices)
+    if len(staple_prices) >= 5 and len(luxury_prices) >= 5:
+        s_med = statistics.median(staple_prices)
         l_med = statistics.median(luxury_prices)
         record_invariant(
-            "tier:quality_standard<=luxury",
+            "tier:trade_staple<=luxury",
             s_med <= l_med,
-            f"Quality.Standard median (${s_med:.1f}, n={len(standard_prices)}) <= "
-            f"Quality.Luxury median (${l_med:.1f}, n={len(luxury_prices)})",
+            f"Trade.Staple median (${s_med:.1f}, n={len(staple_prices)}) <= "
+            f"Trade.Luxury median (${l_med:.1f}, n={len(luxury_prices)})",
             severity="warn",
         )
 

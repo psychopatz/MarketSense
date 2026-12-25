@@ -33,10 +33,14 @@ local function resetIndex()
         byCategory = {},
         bySubcategory = {},
         byTag = {},
+        byOrigin = {},
+        byTradeClass = {},
         obtainable = {},
         obtainableByCategory = {},
         obtainableBySubcategory = {},
         obtainableByTag = {},
+        obtainableByOrigin = {},
+        obtainableByTradeClass = {},
         modded = {},
         obtainableModded = {},
         moddedByCategory = {},
@@ -128,13 +132,28 @@ local function entryHasTag(entry, wantTag)
     return false
 end
 
+local function entryMatchesAxis(entry, prefix, wantValue)
+    if type(wantValue) ~= "string" or wantValue == "" then return true end
+    if string.find(wantValue, ".", 1, true) then
+        return entryHasTag(entry, wantValue)
+    end
+    return entryHasTag(entry, prefix .. wantValue)
+end
+
 local function entryMatchesRarity(entry, wantRarity)
     if type(wantRarity) ~= "string" or wantRarity == "" then return true end
     if tostring(entry.rarity or "") == wantRarity then return true end
-    if string.find(wantRarity, ".", 1, true) then
-        return entryHasTag(entry, wantRarity)
+    return entryMatchesAxis(entry, "Rarity.", wantRarity)
+end
+
+local function entryHasAnyExcludedTag(entry, excludeTags)
+    if type(excludeTags) ~= "table" then return false end
+    for i = 1, #excludeTags do
+        if entryHasTag(entry, tostring(excludeTags[i])) then
+            return true
+        end
     end
-    return entryHasTag(entry, "Rarity." .. wantRarity)
+    return false
 end
 
 local function buildIndex()
@@ -178,6 +197,20 @@ local function buildIndex()
             indexTagList(index.byTag, tagSeen, entry.expandedTags, fullType)
             indexTagList(index.byTag, tagSeen, entry.tags, fullType)
 
+            local originId = tostring(entry.origin or entry.sourceModId or "Vanilla")
+            if originId == "" then originId = "Vanilla" end
+            index.byOrigin[originId] = index.byOrigin[originId] or {}
+            add(index.byOrigin[originId], fullType)
+
+            for tIdx = 1, #(entry.tags or {}) do
+                local t = tostring(entry.tags[tIdx] or "")
+                if string.sub(t, 1, 6) == "Trade." then
+                    local tradeKey = string.sub(t, 7)
+                    index.byTradeClass[tradeKey] = index.byTradeClass[tradeKey] or {}
+                    add(index.byTradeClass[tradeKey], fullType)
+                end
+            end
+
             local isModded = tostring(entry.sourceModId or "")
                 ~= "Vanilla"
                 and tostring(entry.sourceModId or "") ~= ""
@@ -194,6 +227,16 @@ local function buildIndex()
                 for k in pairs(tagSeen) do tagSeen[k] = nil end
                 indexTagList(index.obtainableByTag, tagSeen, entry.expandedTags, fullType)
                 indexTagList(index.obtainableByTag, tagSeen, entry.tags, fullType)
+                index.obtainableByOrigin[originId] = index.obtainableByOrigin[originId] or {}
+                add(index.obtainableByOrigin[originId], fullType)
+                for tIdx = 1, #(entry.tags or {}) do
+                    local t = tostring(entry.tags[tIdx] or "")
+                    if string.sub(t, 1, 6) == "Trade." then
+                        local tradeKey = string.sub(t, 7)
+                        index.obtainableByTradeClass[tradeKey] = index.obtainableByTradeClass[tradeKey] or {}
+                        add(index.obtainableByTradeClass[tradeKey], fullType)
+                    end
+                end
                 if isModded then
                     add(index.obtainableModded, fullType)
                     if category ~= "" then
@@ -228,6 +271,8 @@ local function buildIndex()
     for _, rows in pairs(index.byCategory) do PC_Util.sort(rows) end
     for _, rows in pairs(index.bySubcategory) do PC_Util.sort(rows) end
     for _, rows in pairs(index.byTag) do PC_Util.sort(rows) end
+    for _, rows in pairs(index.byOrigin) do PC_Util.sort(rows) end
+    for _, rows in pairs(index.byTradeClass) do PC_Util.sort(rows) end
     for _, rows in pairs(index.obtainableByCategory) do
         PC_Util.sort(rows)
     end
@@ -235,6 +280,12 @@ local function buildIndex()
         PC_Util.sort(rows)
     end
     for _, rows in pairs(index.obtainableByTag) do
+        PC_Util.sort(rows)
+    end
+    for _, rows in pairs(index.obtainableByOrigin) do
+        PC_Util.sort(rows)
+    end
+    for _, rows in pairs(index.obtainableByTradeClass) do
         PC_Util.sort(rows)
     end
     for _, rows in pairs(index.moddedByCategory) do
@@ -398,6 +449,19 @@ function Query.sample(options)
     if tag == "" then tag = nil end
     local rarity = options.rarity and tostring(options.rarity) or nil
     if rarity == "" then rarity = nil end
+    local origin = options.origin and tostring(options.origin) or nil
+    if origin == "" then origin = nil end
+    local craft = options.craft and tostring(options.craft) or nil
+    if craft == "" then craft = nil end
+    local trade = options.trade and tostring(options.trade) or nil
+    if trade == "" then trade = nil end
+    local tier = options.tier and tostring(options.tier) or nil
+    if tier == "" then tier = nil end
+    local role = options.role and tostring(options.role) or nil
+    if role == "" then role = nil end
+    local theme = options.theme and tostring(options.theme) or nil
+    if theme == "" then theme = nil end
+    local excludeTags = type(options.excludeTags) == "table" and options.excludeTags or nil
 
     local obtainableOnly = options.obtainableOnly == nil and true or (options.obtainableOnly == true)
     local moddedOnly = options.moddedOnly == true
@@ -467,7 +531,9 @@ function Query.sample(options)
 
     local hasPostFilter = needCategoryCheck or needSubcategoryCheck or needTagCheck
         or needObtainableCheck or needModdedCheck or vanillaOnly
-        or rarity ~= nil or minPrice ~= nil or maxPrice ~= nil
+        or rarity ~= nil or origin ~= nil or craft ~= nil or trade ~= nil
+        or tier ~= nil or role ~= nil or theme ~= nil or excludeTags ~= nil
+        or minPrice ~= nil or maxPrice ~= nil
 
     local catalog = Registry.state.catalog
     local output = {}
@@ -498,6 +564,28 @@ function Query.sample(options)
                     ok = false
                 end
                 if ok and rarity ~= nil and not entryMatchesRarity(entry, rarity) then
+                    ok = false
+                end
+                if ok and origin ~= nil then
+                    local entryOrigin = tostring(entry.origin or entry.sourceModId or "Vanilla")
+                    if string.lower(entryOrigin) ~= string.lower(origin) then ok = false end
+                end
+                if ok and craft ~= nil and not entryMatchesAxis(entry, "Craft.", craft) then
+                    ok = false
+                end
+                if ok and trade ~= nil and not entryMatchesAxis(entry, "Trade.", trade) then
+                    ok = false
+                end
+                if ok and tier ~= nil and not entryMatchesAxis(entry, "Tier.", tier) then
+                    ok = false
+                end
+                if ok and role ~= nil and not entryMatchesAxis(entry, "Role.", role) then
+                    ok = false
+                end
+                if ok and theme ~= nil and not entryMatchesAxis(entry, "Theme.", theme) then
+                    ok = false
+                end
+                if ok and excludeTags ~= nil and entryHasAnyExcludedTag(entry, excludeTags) then
                     ok = false
                 end
                 if ok and (minPrice ~= nil or maxPrice ~= nil) then

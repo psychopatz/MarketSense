@@ -68,24 +68,16 @@ T.falsy(hasTag(noBackpackResult.tags, "Theme.Survival"),
 
 local jacket = context("Base.CamoDenimLeatherJacket", "Camo Denim Leather Jacket", 0.85, 0.90)
 local jacketResult = theme.apply(jacket, { tags = {} })
-T.truthy(hasTag(jacketResult.tags, "Theme.Camouflage"), "camo theme")
-T.truthy(hasTag(jacketResult.tags, "Theme.Denim"), "denim theme")
-T.truthy(hasTag(jacketResult.tags, "Theme.Leather"), "leather theme")
-T.truthy(hasTag(jacketResult.tags, "Theme.Thermal"), "thermal theme")
+T.falsy(hasTag(jacketResult.tags, "Theme.Camouflage"), "retired camo theme is not emitted")
+T.falsy(hasTag(jacketResult.tags, "Theme.Denim"), "retired denim theme is not emitted")
+T.falsy(hasTag(jacketResult.tags, "Theme.Leather"), "retired leather theme is not emitted")
+T.falsy(hasTag(jacketResult.tags, "Theme.Thermal"), "retired thermal theme is not emitted")
 T.truthy(hasTag(jacketResult.tags, "Theme.Winter"), "high-insulation clothing is winter gear")
-T.falsy(hasTag(jacketResult.tags, "Theme.Summer"), "winter jacket is not summer gear")
+T.falsy(hasTag(jacketResult.tags, "Theme.Summer"), "retired summer theme is not emitted")
 
 local summerShirt = context("Base.TShirt", "T-Shirt", 0.15, 0.10)
 local summerShirtResult = theme.apply(summerShirt, { tags = {} })
-T.truthy(hasTag(summerShirtResult.tags, "Theme.Summer"), "low-insulation shirt is summer gear")
-T.falsy(hasTag(summerShirtResult.tags, "Theme.Winter"), "summer shirt is not winter gear")
-
-local missingProtection = context("Base.GenericShirt", "Generic Shirt", 0, 0)
-missingProtection.insulationAvailable = false
-missingProtection.windResistanceAvailable = false
-local missingProtectionResult = theme.apply(missingProtection, { tags = {} })
-T.falsy(hasTag(missingProtectionResult.tags, "Theme.Summer"),
-    "missing insulation is not treated as low insulation")
+T.falsy(hasTag(summerShirtResult.tags, "Theme.Winter"), "light shirt is not winter gear")
 
 local raincoat = context("Base.Raincoat", "Rain Coat", 0.40, 0.20)
 local raincoatResult = theme.apply(raincoat, { tags = {} })
@@ -97,34 +89,12 @@ local waterproofResult = theme.apply(waterproofJacket, { tags = {} })
 T.truthy(hasTag(waterproofResult.tags, "Theme.Rain"),
     "measured water resistance identifies rain gear")
 
-local overrideResult = theme.apply(jacket, {
-    tags = { "Theme.Police" }, details = { source = "item_override" },
-})
-T.truthy(hasTag(overrideResult.tags, "Theme.Police"), "explicit theme override")
-T.truthy(hasTag(overrideResult.tags, "Theme.Denim"),
-    "explicit theme still receives material facet")
-T.truthy(hasTag(overrideResult.tags, "Theme.Thermal"),
-    "explicit theme still receives numeric facet")
-
 local nutrientFood = foodContext("Base.NutrientMeal", "Nutrient Meal", 500, 25, 30, 45, -0.20)
 local nutrientResult = theme.apply(nutrientFood, { tags = {} })
-T.truthy(hasTag(nutrientResult.tags, "Theme.HighCalorie"), "high-calorie theme")
-T.truthy(hasTag(nutrientResult.tags, "Theme.HighFat"), "high-fat theme")
-T.truthy(hasTag(nutrientResult.tags, "Theme.HighProtein"), "high-protein theme")
-T.truthy(hasTag(nutrientResult.tags, "Theme.HighCarbohydrate"),
-    "high-carbohydrate theme")
-T.truthy(hasTag(nutrientResult.tags, "Theme.Hydrating"), "hydrating theme")
-T.falsy(hasTag(nutrientResult.tags, "Theme.ThirstInducing"),
-    "hydrating food is not thirst-inducing")
-T.equal(nutrientResult.details.descriptorEvidence[1].source, "theme_heuristic",
-    "numeric descriptor evidence source")
-
-local thirstyFood = foodContext("Base.SaltyMeal", "Salty Meal", 250, 10, 8, 20, 0.25)
-local thirstyResult = theme.apply(thirstyFood, { tags = {} })
-T.truthy(hasTag(thirstyResult.tags, "Theme.ThirstInducing"),
-    "thirst-inducing theme")
-T.falsy(hasTag(thirstyResult.tags, "Theme.Hydrating"),
-    "thirst-inducing food is not hydrating")
+T.falsy(hasTag(nutrientResult.tags, "Theme.HighCalorie"), "retired macro theme HighCalorie not emitted")
+T.falsy(hasTag(nutrientResult.tags, "Theme.HighFat"), "retired macro theme HighFat not emitted")
+T.falsy(hasTag(nutrientResult.tags, "Theme.HighProtein"), "retired macro theme HighProtein not emitted")
+T.falsy(hasTag(nutrientResult.tags, "Theme.HighCarbohydrate"), "retired macro theme HighCarbohydrate not emitted")
 
 local radioContext = context("Base.WalkieTalkie", "Walkie Talkie", 0, 0)
 radioContext.displayCategoryLower = "electronics"
@@ -132,90 +102,51 @@ radioContext.itemTypeLower = "electronics"
 radioContext.bodyLocationLower = ""
 local radioResult = theme.apply(radioContext, { tags = {} })
 T.truthy(hasTag(radioResult.tags, "Theme.Communication"),
-    "name fallback identifies walkie-talkie communication")
+    "walkie-talkie receives Theme.Communication")
 
 local verifiedRadio = radioContext
 verifiedRadio.deviceDataAvailable = true
 verifiedRadio.deviceData = { isTwoWay = true }
 local verifiedRadioResult = theme.apply(verifiedRadio, { tags = {} })
 T.truthy(hasTag(verifiedRadioResult.tags, "Theme.Communication"),
-    "runtime two-way flag identifies communication")
+    "deviceData identifies Theme.Communication")
+T.truthy(hasTag(verifiedRadioResult.tags, "Theme.Power"),
+    "deviceData identifies Theme.Power")
 
-local oneWayRadio = context("Base.WalkieTalkieReceiver", "Walkie Talkie Receiver", 0, 0)
-oneWayRadio.displayCategoryLower = "electronics"
-oneWayRadio.itemTypeLower = "electronics"
-oneWayRadio.bodyLocationLower = ""
-oneWayRadio.deviceDataAvailable = true
-oneWayRadio.deviceData = { isTwoWay = false }
-local oneWayResult = theme.apply(oneWayRadio, { tags = {} })
-T.falsy(hasTag(oneWayResult.tags, "Theme.Communication"),
-    "explicit one-way device data blocks name fallback")
+-- Verify new orthogonal axes (Craft, Trade, Tier, Role, Facets)
+local craftFilter = assert(T.load("MarketSense/signatures/TagFilters/MS_filter_Craft.lua"))
+local tradeFilter = assert(T.load("MarketSense/signatures/TagFilters/MS_filter_Trade.lua"))
+local tierFilter = assert(T.load("MarketSense/signatures/TagFilters/MS_filter_Tier.lua"))
+local roleFilter = assert(T.load("MarketSense/signatures/TagFilters/MS_filter_Role.lua"))
+local facetsFilter = assert(T.load("MarketSense/signatures/TagFilters/MS_filter_Facets.lua"))
 
-local swimsuit = context("Base.Swimsuit", "Swimsuit", 0.10, 0.10)
-local swimsuitResult = theme.apply(swimsuit, { tags = {} })
-T.truthy(hasTag(swimsuitResult.tags, "Theme.Swimwear"),
-    "swimsuit name identifies swimwear")
+local m16Ctx = context("Base.AssaultRifle", "M16 Assault Rifle", 0, 0)
+m16Ctx.magazineType = "Base.556Clip"
+m16Ctx.maxDamage = 1.6
+m16Ctx.maxRange = 22
+m16Ctx.isRanged = true
+local m16Res = { category = "Weapon", primary = "FirearmRifle", tags = { "FirearmRifle" } }
+facetsFilter.apply(m16Ctx, m16Res)
+craftFilter.apply(m16Ctx, m16Res)
+tradeFilter.apply(m16Ctx, m16Res)
+roleFilter.apply(m16Ctx, m16Res)
+tierFilter.apply(m16Ctx, m16Res)
+T.truthy(hasTag(m16Res.tags, "FireMode.Auto"), "M16 gets FireMode.Auto")
+T.truthy(hasTag(m16Res.tags, "Feed.DetachableMag"), "M16 gets Feed.DetachableMag")
+T.truthy(hasTag(m16Res.tags, "Craft.Military"), "M16 gets Craft.Military")
+T.truthy(hasTag(m16Res.tags, "Trade.Specialty"), "M16 gets Trade.Specialty")
+T.truthy(hasTag(m16Res.tags, "Role.WeaponCapable"), "M16 gets Role.WeaponCapable")
 
-local goggles = context("Base.DivingGoggles", "Diving Goggles", 0, 0)
-goggles.displayCategoryLower = "accessory"
-goggles.itemTypeLower = "normal"
-goggles.bodyLocationLower = ""
-goggles.displayCategoryToken = "accessory"
-local gogglesResult = theme.apply(goggles, { tags = { "Swimwear" } })
-T.truthy(hasTag(gogglesResult.tags, "Theme.Swimwear"),
-    "resolved swimwear tag identifies goggles")
+local plushCtx = context("Base.SpiffoPlushie", "Spiffo Plushie", 0, 0)
+local plushRes = { category = "Misc", primary = "Memento", tags = { "Memento" } }
+tradeFilter.apply(plushCtx, plushRes)
+T.truthy(hasTag(plushRes.tags, "Trade.Novelty"), "Spiffo plushie gets Trade.Novelty")
 
-local seed = context("Base.TomatoSeeds", "Tomato Seeds", 0, 0)
-seed.displayCategoryLower = "gardening"
-seed.itemTypeLower = "normal"
-seed.bodyLocationLower = ""
-seed.displayCategoryToken = "gardening"
-local seedResult = theme.apply(seed, { tags = { "GardeningSeed" } })
-T.truthy(hasTag(seedResult.tags, "Theme.GrowingSeason"),
-    "gardening seed identifies growing-season goods")
-
-local trap = context("Base.TrapSnare", "Trap Snare", 0, 0)
-trap.displayCategoryLower = "trapping"
-trap.itemTypeLower = "normal"
-trap.bodyLocationLower = ""
-trap.displayCategoryToken = "trapping"
-local trapResult = theme.apply(trap, { tags = { "MiscTrapping" } })
-T.truthy(hasTag(trapResult.tags, "Theme.HuntingSeason"),
-    "trapping tag identifies hunting-season goods")
-
-local genericAmmo = context("Base.223Bullets", "223 Bullets", 0, 0)
-genericAmmo.displayCategoryLower = "ammo"
-genericAmmo.itemTypeLower = "ammo"
-genericAmmo.bodyLocationLower = ""
-genericAmmo.displayCategoryToken = "ammo"
-local genericAmmoResult = theme.apply(genericAmmo, { tags = {} })
-T.falsy(hasTag(genericAmmoResult.tags, "Theme.HuntingSeason"),
-    "generic ammunition is not assumed to be hunting ammunition")
-
-local fishingRod = context("Base.FishingRod", "Fishing Rod", 0, 0)
-fishingRod.displayCategoryLower = "fishing"
-fishingRod.itemTypeLower = "normal"
-fishingRod.bodyLocationLower = ""
-fishingRod.displayCategoryToken = "fishing"
-local fishingResult = theme.apply(fishingRod, { tags = { "MiscFishing" } })
-T.truthy(hasTag(fishingResult.tags, "Theme.FishingSeason"),
-    "fishing tag identifies fishing-season goods")
-
-local bait = foodContext("Base.Bait", "Bait", 20, 1, 2, 3, 0)
-bait.isFishingLure = true
-local baitResult = theme.apply(bait, { tags = {} })
-T.truthy(hasTag(baitResult.tags, "Theme.FishingSeason"),
-    "fishing-lure runtime flag identifies fishing-season goods")
-
-local holiday = context("Base.HalloweenMask", "Halloween Mask", 0.10, 0.10)
-local holidayResult = theme.apply(holiday, { tags = {} })
-T.truthy(hasTag(holidayResult.tags, "Theme.Holiday"),
-    "holiday name identifies holiday goods")
-
-local taggedHoliday = context("Base.SeasonalDecoration", "Seasonal Decoration", 0, 0)
-local taggedHolidayResult = theme.apply(taggedHoliday, { tags = { "Halloween" } })
-T.truthy(hasTag(taggedHolidayResult.tags, "Theme.Holiday"),
-    "resolved holiday tag identifies holiday goods")
+T.equal(tierFilter.tierFromRatio(0.40), "Tier.1", "ratio < 0.55 -> Tier.1")
+T.equal(tierFilter.tierFromRatio(0.75), "Tier.2", "ratio 0.55-0.95 -> Tier.2")
+T.equal(tierFilter.tierFromRatio(1.10), "Tier.3", "ratio 0.95-1.45 -> Tier.3")
+T.equal(tierFilter.tierFromRatio(1.80), "Tier.4", "ratio 1.45-2.20 -> Tier.4")
+T.equal(tierFilter.tierFromRatio(2.60), "Tier.5", "ratio > 2.20 -> Tier.5")
 
 availability.state = {
     built = true,

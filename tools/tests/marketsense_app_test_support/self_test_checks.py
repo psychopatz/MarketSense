@@ -83,16 +83,19 @@ def run_catalog_checks(
         f"{len(rows)}/{len(expected_types)} rows, errors={sum(1 for row in rows if row.get('error'))}",
     )
     food_low = by_type.get("MarketSenseFixture.FoodLow", {})
+    food_tags = set(food_low.get("tags") or [])
     check(
         "descriptor metadata is emitted",
         (
-            food_low.get("quality") == "Standard"
+            any(t.startswith("Craft.") for t in food_tags)
+            and any(t.startswith("Tier.") for t in food_tags)
+            and not any(t.startswith("Quality.") for t in food_tags)
             and food_low.get("rarity") == "Common"
             and food_low.get("origin") == "MarketSenseFixture"
             and isinstance(food_low.get("metadata"), dict)
         ),
-        f"quality={food_low.get('quality', '?')} rarity={food_low.get('rarity', '?')} "
-        f"origin={food_low.get('origin', '?')}",
+        f"craft={next((t for t in food_tags if t.startswith('Craft.')), '?')} "
+        f"rarity={food_low.get('rarity', '?')} origin={food_low.get('origin', '?')}",
     )
     expected_categories = {
         "MarketSenseFixture.FoodLow": "Food",
