@@ -17,7 +17,7 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "electronics_v2", anchor = 28.0, floor = 1.0,
+    model = "electronics_v2", anchor = 8.0, floor = 1.0,
     capabilityWeight = 2.0, lightStrengthWeight = 1.0, lightDistanceWeight = 0.12,
     radioRangeWeight = 0.08, radioAnchor = 2.0, highTierAnchor = 2.0,
     portableAnchor = 1.5, weightPenalty = 0.8, powerPenalty = 2.0,

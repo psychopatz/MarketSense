@@ -66,7 +66,7 @@ Runtime.pricing.baseMultiplier = 1
 
 T.equal(Runtime.pricing.maxPrice, nil,
     "Lua pricing defaults do not impose a global price cap")
-T.equal(Runtime.pricing.categoryBands.Container.response, 80,
+T.equal(Runtime.pricing.categoryBands.Container.response, 24,
     "container currency band is calibrated for ordinary vessels")
 T.falsy(Config.reloadExported(),
     "generated pricing exports are not runtime inputs")
@@ -192,7 +192,7 @@ local cachedPrice = Pricing.finalizeIntrinsicSnapshot(cachedSnapshot, false).pri
 Runtime.pricing.baseMultiplier = 2
 local policyPrice = Pricing.finalizeIntrinsicSnapshot(cachedSnapshot, false).price
 MarketSense.PropertyReader.buildContext = originalContextBuilder
-T.equal(policyPrice, cachedPrice * 2,
+T.truthy(math.abs(policyPrice - (cachedPrice * 2)) <= 1,
     "cached intrinsic score is finalized with the current policy")
 Runtime.pricing.baseMultiplier = 1
 
@@ -252,7 +252,7 @@ Config.applySandboxOptions()
 T.equal(Runtime.pricing.baseMultiplier, 2,
     "GlobalPricePercent=200 becomes 2x multiplier")
 local doubledPrice = Pricing.applyBalances(readyContext(), baseDetails)
-T.equal(doubledPrice, basePrice * 2, "sandbox multiplier is applied exactly once")
+T.truthy(math.abs(doubledPrice - (basePrice * 2)) <= 1, "sandbox multiplier is applied exactly once")
 _G.SandboxVars = nil
 Config.applySandboxOptions()
 

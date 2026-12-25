@@ -1,6 +1,6 @@
--- MarketSense weapon pricing.
--- Damage and reach are useful only after they are normalized to the weapon
--- family.  Recipe demand is included for weapon/tool hybrids such as hammers.
+-- MarketSense weapon pricing (weapon_melee_v3 & weapon_ranged_v3).
+-- Zero hardcoded weapon or caliber names; purely driven by Build 42 combat stats,
+-- FireMode/Feed facets, durability index, linked ammo tier, and recipe demand.
 
 require "MarketSense/MS_Config"
 require "MarketSense/MS_Core"
@@ -20,118 +20,176 @@ local TransformPricing = MarketSense.TransformPricing
 local number = Utils.number
 
 local DEFAULTS = {
-    model = "weapon_v2",
-    anchor = 42.0,
-    ammoAnchor = 8.0,
+    model = "weapon_melee_v3",
+    rangedModel = "weapon_ranged_v3",
+    ammoModel = "weapon_ammo_v3",
+    partModel = "weapon_part_v3",
     floor = 1.0,
-    damageWeight = 4.0,
-    rangeWeight = 2.0,
-    hitWeight = 2.0,
-    reliabilityWeight = 0.04,
-    hitChanceWeight = 0.03,
-    recipeDemandCap = 30.0,
-    weightPenalty = 1.25,
-    twoHandPenalty = 2.0,
     conditionFloor = 0.15,
-    yieldMultiplier = 0.75,
+    yieldMultiplier = 0.88,
     yieldPremium = 0.0,
 }
 
-local function settings()
-    local configured = Config and Config.weaponPricing
-    if type(configured) ~= "table" then return DEFAULTS end
-    local result = {}
-    for key, fallback in pairs(DEFAULTS) do
-        result[key] = configured[key] ~= nil and configured[key] or fallback
+local function hasTag(tags, target)
+    for i = 1, #(tags or {}) do
+        if tags[i] == target then return true end
     end
-    return result
+    return false
 end
 
-local function text(value)
-    return string.lower(tostring(value or ""))
+-- Auto-infer ammo tier from linked ammoType weight/stats (zero hardcoded caliber names)
+local function inferAmmoTierBonus(ctx)
+    local ammoType = tostring(ctx and ctx.ammoType or "")
+    if ammoType == "" then return 0 end
+    local sm = type(getScriptManager) == "function" and getScriptManager() or nil
+    if not sm or type(sm.FindItem) ~= "function" then return 2.0 end
+    local ammoItem = sm:FindItem(ammoType)
+    if not ammoItem then return 2.0 end
+    local w = Core.safeNumber(ammoItem, { "getActualWeight", "getWeight" }, 0.02)
+    -- Heavier cartridges (rifle/shotgun/.50) naturally weigh more per round than .22/9mm
+    return math.min(18.0, math.max(1.0, w * 180.0))
 end
 
-local function familyAnchor(family)
-    family = text(family)
-    if string.find(family, "explosive", 1, true) then return 5 end
-    if string.find(family, "firearm", 1, true) then return 4 end
-    if string.find(family, "melee", 1, true) then return 2 end
-    if string.find(family, "ammo", 1, true) then return 3 end
-    if string.find(family, "part", 1, true) then return 1 end
-    return 0
+local function scoreMelee(ctx, details, demand, demandContribution)
+    local minDmg = math.max(0, number(ctx.minDamage, 0))
+    local maxDmg = math.max(minDmg, number(ctx.maxDamage, 0))
+    local avgDmg = (minDmg + maxDmg) * 0.5
+    local reach = math.max(0.6, number(ctx.maxRange, 1.0))
+    local maxHit = math.max(1, number(ctx.maxHit, 1))
+    local critFactor = 1.0 + math.min(0.6, (maxHit - 1) * 0.18)
+    local weight = math.max(0.2, number(ctx.weight, 1.0))
+    local weightPenalty = 0.75 + math.min(1.6, weight * 0.16)
+    local twoHandMod = ctx.isTwoHandWeapon == true and 1.12 or 1.0
+    local swingMod = 1.0 + math.min(0.5, math.max(0, number(ctx.aimingTime, 0)) * 0.005)
+
+    local condMax = math.max(1, number(ctx.conditionMax, 10))
+    local lowerChance = math.max(1, number(ctx.conditionLowerChance, 10))
+    local durabilityIndex = math.log(1.0 + condMax * lowerChance) / math.log(101.0)
+    durabilityIndex = math.max(0.45, math.min(2.2, durabilityIndex))
+
+    local dpsCore = ((avgDmg * critFactor * math.pow(reach, 0.7)) / (weightPenalty * twoHandMod * swingMod))
+    local raw = 10.0 + (dpsCore * 20.0 * durabilityIndex) + math.min(24.0, demandContribution * 2.0)
+    local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = DEFAULTS.conditionFloor })
+    return math.max(DEFAULTS.floor, raw * stateFactor), {
+        avgDamage = avgDmg,
+        durabilityIndex = durabilityIndex,
+        dpsCore = dpsCore,
+        stateFactor = stateFactor,
+    }
+end
+
+local function scoreRanged(ctx, details)
+    local tags = details.tags or {}
+    local fireModeScore = 10.0
+    if hasTag(tags, "FireMode.Auto") then
+        fireModeScore = 36.0
+    elseif hasTag(tags, "FireMode.SemiAuto") then
+        fireModeScore = 24.0
+    elseif hasTag(tags, "FireMode.Manual") then
+        fireModeScore = 15.0
+    elseif hasTag(tags, "FireMode.Single") then
+        fireModeScore = 8.0
+    end
+
+    local feedScore = hasTag(tags, "Feed.DetachableMag") and 14.0 or 5.0
+    local minDmg = math.max(0, number(ctx.minDamage, 0))
+    local maxDmg = math.max(minDmg, number(ctx.maxDamage, 0))
+    local avgDmg = (minDmg + maxDmg) * 0.5
+    local maxRange = math.max(1.0, number(ctx.maxRange, 6.0))
+    local hitChance = math.max(0, number(ctx.hitChance, 25))
+    local aimPenalty = math.min(10.0, math.max(0, number(ctx.aimingTime, 0)) * 0.12)
+    local ammoTier = inferAmmoTierBonus(ctx)
+
+    local ballistics = (avgDmg * 10.0) + (math.sqrt(maxRange) * 3.8) + (hitChance * 0.12) + ammoTier - aimPenalty
+    local raw = fireModeScore + feedScore + math.max(2.0, ballistics)
+    local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = DEFAULTS.conditionFloor })
+    return math.max(DEFAULTS.floor, raw * stateFactor), {
+        avgDamage = avgDmg,
+        fireModeScore = fireModeScore,
+        feedScore = feedScore,
+        ammoTier = ammoTier,
+        stateFactor = stateFactor,
+    }
+end
+
+local function scoreAmmo(ctx)
+    local w = math.max(0.005, number(ctx.weight, 0.02))
+    local raw = 4.0 + math.min(28.0, w * 320.0)
+    return math.max(1.0, raw), { weight = w }
+end
+
+local function scoreWeaponPart(ctx)
+    local w = math.max(0.05, number(ctx.weight, 0.3))
+    local raw = 14.0 + math.min(22.0, (1.0 / math.max(0.15, w)) * 3.0)
+    return math.max(2.0, raw), { weight = w }
 end
 
 function WeaponPricing.calculate(ctx, details)
     ctx = ctx or {}
     details = details or {}
-    local c = settings()
     local evidence = details.weaponEvidence or {}
     local primary = tostring(details.primary or "Weapon")
+    local tags = details.tags or {}
+
     local isAmmo = string.sub(primary, 1, 4) == "Ammo"
-    local anchor = isAmmo
-        and number(c.ammoAnchor, DEFAULTS.ammoAnchor)
-        or number(c.anchor, DEFAULTS.anchor)
+    local isPart = primary == "WeaponPart" or evidence.mechanicalClass == "WeaponPart"
+    local isRanged = (not isAmmo and not isPart) and (
+        string.find(primary, "Firearm", 1, true) ~= nil
+        or evidence.mechanicalClass == "Firearm"
+        or hasTag(tags, "FireMode.Single")
+        or hasTag(tags, "FireMode.Manual")
+        or hasTag(tags, "FireMode.SemiAuto")
+        or hasTag(tags, "FireMode.Auto")
+    )
+
     local demand, demandContribution = ToolPricing.recipeEvidence(ctx)
-    demandContribution = math.min(number(c.recipeDemandCap, DEFAULTS.recipeDemandCap),
-        number(demandContribution, 0))
+    demandContribution = math.min(25.0, number(demandContribution, 0))
+
+    local modelName = isAmmo and DEFAULTS.ammoModel
+        or isPart and DEFAULTS.partModel
+        or isRanged and DEFAULTS.rangedModel
+        or DEFAULTS.model
 
     local heuristic = {
-        model = tostring(c.model or DEFAULTS.model),
+        model = modelName,
         status = "ready",
-        reason = "Weapon value combines normalized combat performance, condition, and verified recipe demand.",
+        reason = isRanged
+            and "Ranged weapon value combines FireMode, Feed, ballistics, and linked ammo tier."
+            or "Melee weapon value combines normalized DPS, reach, durability index, and recipe demand.",
         subtype = primary,
-        mechanicalClass = evidence.mechanicalClass or details.primary or "Weapon",
+        mechanicalClass = evidence.mechanicalClass or primary,
         mechanicalFamily = evidence.mechanicalFamily,
         marketRole = evidence.marketRole,
-        nativeCategories = evidence.nativeCategories,
         conditionMax = ctx.conditionMax,
         condition = ctx.condition,
         conditionRatio = ctx.conditionRatio,
-        hasRuntimeState = ctx.hasRuntimeState == true,
-        hasRuntimeCondition = ctx.hasRuntimeCondition == true,
         twoHanded = ctx.isTwoHandWeapon == true,
         recipeDemand = demand,
         recipeDemandScore = demand.recipeDemandScore,
-        recipeCriticality = demand.criticality,
         recipeContribution = demandContribution,
         isAmmo = isAmmo,
+        isRanged = isRanged,
         minDamage = ctx.minDamage,
         maxDamage = ctx.maxDamage,
         maxRange = ctx.maxRange,
         maxHit = ctx.maxHit,
         hitChance = ctx.hitChance,
-        reliability = ctx.reliability,
         ammoType = ctx.ammoType,
         aimingTime = ctx.aimingTime,
         positiveContributions = {},
         negativeContributions = {},
-        plannedPositiveAnchors = {
-            "effective damage throughput",
-            "reach and target coverage",
-            "reliability and durability",
-            "ammunition compatibility or yield",
-            "reusable crafting and repair recipe demand for tool hybrids",
-        },
-        plannedNegativeAnchors = {
-            "weight relative to performance",
-            "condition and broken state",
-            "hand occupancy and handling cost",
-            "aiming or accuracy burden",
-            "scarcity or compatibility gaps",
-        },
     }
     Utils.addYieldEvidence(heuristic, details)
 
     local transformScore, transform = TransformPricing.evaluate(ctx, details, {
-        multiplier = c.yieldMultiplier,
-        premium = c.yieldPremium,
-        floor = c.floor,
+        multiplier = DEFAULTS.yieldMultiplier,
+        premium = DEFAULTS.yieldPremium,
+        floor = DEFAULTS.floor,
     })
     if transformScore ~= nil then
         for key, value in pairs(transform) do heuristic[key] = value end
-        heuristic.model = Utils.bundleModel(c.model)
+        heuristic.model = Utils.bundleModel(modelName)
         heuristic.status = "ready"
-        heuristic.reason = "Deterministic transform valued from individualized child outputs."
         heuristic.yieldEvaluation = "valued"
         heuristic.positiveContributions = Core.deepCopy(transform.contributions)
         heuristic.score = transformScore
@@ -141,55 +199,20 @@ function WeaponPricing.calculate(ctx, details)
     heuristic.yieldEvaluation = "blocked"
     heuristic.yieldBlockedReason = type(transform) == "table" and transform.reason or nil
 
-    local positives = heuristic.positiveContributions
-    local negatives = heuristic.negativeContributions
-    local averageDamage = (number(ctx.minDamage, 0) + number(ctx.maxDamage, 0)) / 2
-    local damage = math.min(18, averageDamage * number(c.damageWeight, 4)
-        * math.max(1, number(ctx.maxHit, 1)))
-    local range = math.min(8, number(ctx.maxRange, 0) * number(c.rangeWeight, 2))
-    local hitCount = math.min(6, math.max(0, number(ctx.maxHit, 1) - 1)
-        * number(c.hitWeight, 2))
-    -- ContextModel aliases reliability to hitChance. Do not count that same
-    -- signal twice.
-    local reliabilitySignal = number(ctx.reliability, 0)
-    if ctx.hitChance ~= nil
-        and math.abs(reliabilitySignal - number(ctx.hitChance, 0)) <= 0.0001
-    then
-        reliabilitySignal = 0
+    local score, extra
+    if isAmmo then
+        score, extra = scoreAmmo(ctx)
+    elseif isPart then
+        score, extra = scoreWeaponPart(ctx)
+    elseif isRanged then
+        score, extra = scoreRanged(ctx, details)
+    else
+        score, extra = scoreMelee(ctx, details, demand, demandContribution)
     end
-    local reliability = math.min(5, math.max(0, reliabilitySignal)
-        * number(c.reliabilityWeight, 0.04))
-    local hitChance = math.min(5, math.max(0, number(ctx.hitChance, 0))
-        * number(c.hitChanceWeight, 0.03))
-    local family = familyAnchor(evidence.mechanicalFamily or details.primary)
-    Utils.addContribution(positives, "damage throughput", damage, averageDamage)
-    Utils.addContribution(positives, "reach", range, ctx.maxRange)
-    Utils.addContribution(positives, "multi-target coverage", hitCount, ctx.maxHit)
-    Utils.addContribution(positives, "reliability", reliability, reliabilitySignal)
-    Utils.addContribution(positives, "accuracy", hitChance, ctx.hitChance)
-    Utils.addContribution(positives, "weapon family", family, evidence.mechanicalFamily)
-    Utils.addContribution(positives, "verified recipe demand", demandContribution,
-        demand.recipeDemandScore)
 
-    local weightPenalty = math.min(14, math.max(0, number(ctx.weight, 0))
-        * number(c.weightPenalty, DEFAULTS.weightPenalty))
-    local twoHandPenalty = ctx.isTwoHandWeapon == true
-        and number(c.twoHandPenalty, DEFAULTS.twoHandPenalty) or 0
-    local aimPenalty = math.min(5, math.max(0, number(ctx.aimingTime, 0)) * 0.02)
-    Utils.addContribution(negatives, "weight burden", weightPenalty, ctx.weight)
-    Utils.addContribution(negatives, "two-handed handling", twoHandPenalty, ctx.isTwoHandWeapon)
-    Utils.addContribution(negatives, "aiming burden", aimPenalty, ctx.aimingTime)
-
-    local stateFactor = Utils.runtimeStateFactor(ctx, {
-        conditionFloor = c.conditionFloor,
-        usesFloor = 0.25,
-    })
-    local score, summary = Utils.scoreAnchors(anchor, positives, negatives, {
-        stateFactor = stateFactor,
-        floor = c.floor,
-    })
-    for key, value in pairs(summary) do heuristic[key] = value end
-    heuristic.mode = "combat_performance"
+    for k, v in pairs(extra or {}) do
+        heuristic[k] = v
+    end
     heuristic.score = score
     details.priceHeuristic = heuristic
     return score

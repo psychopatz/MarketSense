@@ -22,12 +22,44 @@ local UNSELLABLE_NEEDLES = {
 }
 
 local LUXURY_NEEDLES = {
-    "gold", "silver", "platinum", "diamond", "emerald", "ruby", "sapphire",
+    "platinum", "diamond", "emerald", "ruby", "sapphire",
     "pearl", "amethyst", "gemstone", "jewelry", "jewellery", "necklace",
     "earring", "bracelet", "brooch", "locket", "tiara", "crown", "signet",
-    "pocketwatch", "luxury", "antique", "finewine", "champagne", "cigar",
+    "pocketwatch", "luxury", "antique", "finewine", "champagne",
     "bourbon", "whiskey", "scotch", "brandy", "cognac", "caviar", "truffle",
 }
+
+local WORD_LUXURY_NEEDLES = {
+    "gold", "silver", "cigar",
+}
+
+local function matchesWordToken(text, word)
+    local s = string.find(text, word, 1, true)
+    while s do
+        local before = s > 1 and string.sub(text, s - 1, s - 1) or ""
+        local after = string.sub(text, s + #word, s + #word)
+        local beforeOk = before == "" or string.match(before, "[^a-z]") ~= nil
+        local afterOk = after == "" or string.match(after, "[^a-z]") ~= nil
+        if beforeOk and afterOk then
+            return true
+        end
+        s = string.find(text, word, s + 1, true)
+    end
+    return false
+end
+
+local function matchesWordAny(ctx, words)
+    if not ctx then return false end
+    local idL = tostring(ctx.idLower or "")
+    local nameL = tostring(ctx.displayNameLower or "")
+    for i = 1, #words do
+        local w = words[i]
+        if matchesWordToken(idL, w) or matchesWordToken(nameL, w) then
+            return true
+        end
+    end
+    return false
+end
 
 local NOVELTY_NEEDLES = {
     "spiffo", "plush", "teddy", "doll", "toy", "actionfigure", "yoyo",
@@ -120,6 +152,7 @@ function Filter.apply(ctx, result)
 
     -- 3. Trade.Luxury (jewelry, fine watches, precious metals, rare antiques/fine spirits)
     local isLuxury = textMatchesAny(ctx, LUXURY_NEEDLES)
+        or (cat ~= "Food" and cat ~= "Medical" and matchesWordAny(ctx, WORD_LUXURY_NEEDLES))
         or string.find(prim, "Jewelry", 1, true) ~= nil
         or TagEvidence.has(ctx, "jewelry")
     if isLuxury then

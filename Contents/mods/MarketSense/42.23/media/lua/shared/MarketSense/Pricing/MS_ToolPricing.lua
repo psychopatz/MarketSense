@@ -19,7 +19,7 @@ local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
     model = "tool_v2",
-    anchor = 26.0,
+    anchor = 8.0,
     floor = 1.0,
     conditionWeight = 8.0,
     conditionScale = 10.0,

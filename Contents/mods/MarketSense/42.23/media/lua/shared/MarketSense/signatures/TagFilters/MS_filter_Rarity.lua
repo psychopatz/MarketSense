@@ -72,8 +72,11 @@ local function matchTerm(text, term)
     term = string.lower(tostring(term or ""))
     local start = string.find(text, term, 1, true)
     while start do
-        local before = string.sub(text, start - 1, start - 1)
-        if start == 1 or string.match(before, "[^a-z]") or #term >= 5 then
+        local before = start > 1 and string.sub(text, start - 1, start - 1) or ""
+        local after = string.sub(text, start + #term, start + #term)
+        local beforeOk = start == 1 or string.match(before, "[^a-z]") ~= nil
+        local afterOk = after == "" or string.match(after, "[^a-z]") ~= nil
+        if beforeOk and (afterOk or #term >= 6) then
             return true
         end
         start = string.find(text, term, start + 1, true)

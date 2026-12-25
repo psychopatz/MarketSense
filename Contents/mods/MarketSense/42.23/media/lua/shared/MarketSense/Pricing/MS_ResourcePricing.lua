@@ -18,7 +18,7 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "resource_v2", anchor = 12.0, floor = 1.0,
+    model = "resource_v2", anchor = 4.0, floor = 1.0,
     familyWeight = 2.0, formWeight = 1.5, quantityWeight = 1.2,
     useWeight = 0.7, recipeWeight = 1.5, weightPenalty = 0.45,
     processingPenalty = 2.0, unknownPenalty = 0.8, harmfulPenalty = 3.0,

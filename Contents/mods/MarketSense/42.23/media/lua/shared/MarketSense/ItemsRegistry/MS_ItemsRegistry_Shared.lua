@@ -14,7 +14,7 @@ local Registry = MarketSense.ItemsRegistry
 
 Registry.SCHEMA_VERSION = 7
 Registry.GENERATOR_VERSION = 6
-Registry.PRICING_HEURISTIC_VERSION = 33
+Registry.PRICING_HEURISTIC_VERSION = 34
 Registry.SIGNATURE_VERSION = "market-sense-v28-50tag-7axis"
 Registry.STORE_ID = "marketsense.catalog"
 Registry.STORE_NAMESPACE = "marketsense"

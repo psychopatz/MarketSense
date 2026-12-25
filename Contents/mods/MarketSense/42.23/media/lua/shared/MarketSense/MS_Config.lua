@@ -56,22 +56,19 @@ local defaults = {
         -- rarity, condition, scarcity, and exceptional utility may carry an
         -- item above the configured reference maximum.
         categoryBands = {
-            Food = { min = 50, max = 500, response = 55, exponent = 0.85 },
-            Beverage = { min = 25, max = 350, response = 35, exponent = 0.85 },
-            Liquid = { min = 15, max = 400, response = 35, exponent = 0.85 },
-            Weapon = { min = 40, max = 2000, response = 55, exponent = 0.85 },
-            Medical = { min = 40, max = 1200, response = 35, exponent = 0.85 },
-            Tool = { min = 25, max = 1000, response = 40, exponent = 0.85 },
-            -- A normal pot/bowl/bottle should occupy the lower-middle of the
-            -- container band; high-capacity bags and specialized storage can
-            -- still overflow the normal reference maximum.
-            Container = { min = 20, max = 700, response = 80, exponent = 0.85 },
-            Clothing = { min = 10, max = 500, response = 25, exponent = 0.85 },
-            Electronics = { min = 25, max = 750, response = 35, exponent = 0.85 },
-            Literature = { min = 10, max = 300, response = 20, exponent = 0.85 },
-            Resource = { min = 10, max = 700, response = 25, exponent = 0.85 },
-            Building = { min = 20, max = 800, response = 35, exponent = 0.85 },
-            Misc = { min = 5, max = 300, response = 20, exponent = 0.85 },
+            Food        = { min = 2,   max = 36,   response = 22, exponent = 0.85 },
+            Beverage    = { min = 2,   max = 32,   response = 18, exponent = 0.85 },
+            Liquid      = { min = 2,   max = 42,   response = 18, exponent = 0.85 },
+            Weapon      = { min = 12,  max = 360,  response = 28, exponent = 0.90 },
+            Medical     = { min = 3,   max = 180,  response = 22, exponent = 0.90 },
+            Tool        = { min = 5,   max = 165,  response = 22, exponent = 0.85 },
+            Container   = { min = 4,   max = 110,  response = 24, exponent = 0.85 },
+            Clothing    = { min = 4,   max = 75,   response = 20, exponent = 0.85 },
+            Electronics = { min = 8,   max = 260,  response = 24, exponent = 0.85 },
+            Literature  = { min = 3,   max = 24,   response = 16, exponent = 0.85 },
+            Resource    = { min = 2,   max = 58,   response = 18, exponent = 0.85 },
+            Building    = { min = 4,   max = 110,  response = 22, exponent = 0.85 },
+            Misc        = { min = 2,   max = 42,   response = 16, exponent = 0.85 },
         },
     },
     foodPricing = {

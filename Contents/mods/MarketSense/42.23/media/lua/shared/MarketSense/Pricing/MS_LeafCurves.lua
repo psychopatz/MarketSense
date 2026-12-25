@@ -1,0 +1,267 @@
+-- MS_LeafCurves.lua
+-- Stage 2: Hierarchical Leaf -> Subcategory -> Category asymptotic pricing curves
+-- anchored to K_vanilla on the Grounded 1993 Kentucky Survival Economy Scale.
+--
+-- Formula:
+--   ratio = S / K_vanilla
+--   BasePrice = Floor + (Ceiling - Floor) * (S / (S + K_vanilla))^gamma
+--   If ratio > 2.5 (OP modded gear beyond vanilla ceiling):
+--     BasePrice = BasePrice * (1 + 0.35 * ln(1 + (ratio - 2.5)))
+--   IntrinsicPrice = BasePrice * M_craft * M_rarity * M_trade
+--
+-- Zero hardcoded item IDs. Re-anchors Tier.1..Tier.5 strictly from S / K_vanilla.
+
+local TierFilter = require "MarketSense/signatures/TagFilters/MS_filter_Tier"
+
+MarketSense = MarketSense or {}
+MarketSense.LeafCurves = MarketSense.LeafCurves or {}
+
+local Curves = MarketSense.LeafCurves
+
+-- Category-level fallback curves (Grounded 1993 Kentucky Survival Scale)
+Curves.CATEGORIES = {
+    Food        = { min = 2,   max = 32,   kVanilla = 55, gamma = 0.85 },
+    Beverage    = { min = 2,   max = 28,   kVanilla = 18, gamma = 0.85 },
+    Liquid      = { min = 2,   max = 38,   kVanilla = 18, gamma = 0.85 },
+    Medical     = { min = 2,   max = 135,  kVanilla = 34, gamma = 0.90 },
+    Weapon      = { min = 12,  max = 320,  kVanilla = 30, gamma = 0.90 },
+    Tool        = { min = 4,   max = 145,  kVanilla = 26, gamma = 0.85 },
+    Clothing    = { min = 4,   max = 65,   kVanilla = 22, gamma = 0.85 },
+    Container   = { min = 4,   max = 95,   kVanilla = 24, gamma = 0.85 },
+    Electronics = { min = 6,   max = 240,  kVanilla = 26, gamma = 0.85 },
+    Literature  = { min = 2,   max = 18,   kVanilla = 22, gamma = 0.85 },
+    Resource    = { min = 1.5, max = 52,   kVanilla = 20, gamma = 0.85 },
+    Building    = { min = 4,   max = 95,   kVanilla = 24, gamma = 0.85 },
+    Misc        = { min = 1.5, max = 36,   kVanilla = 18, gamma = 0.85 },
+}
+
+-- Subcategory-level curves (override Category)
+Curves.SUBCATEGORIES = {
+    ["Food.NonPerishable"]    = { min = 5,   max = 36,   kVanilla = 55, gamma = 0.85 },
+    ["Food.Perishable"]       = { min = 2,   max = 24,   kVanilla = 50, gamma = 0.85 },
+    ["Beverage.Alcohol"]      = { min = 8,   max = 68,   kVanilla = 18, gamma = 0.85 },
+    ["Liquid.Water"]          = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
+    ["Liquid.Fuel"]           = { min = 10,  max = 85,   kVanilla = 18, gamma = 0.85 },
+    ["Liquid.Alcohol"]        = { min = 8,   max = 65,   kVanilla = 18, gamma = 0.85 },
+    ["Medical.FirstAid"]      = { min = 6,   max = 195,  kVanilla = 22, gamma = 0.90 },
+    ["Weapon.Ranged"]         = { min = 220, max = 1450, kVanilla = 42, gamma = 0.90 },
+    ["Weapon.Ammo"]           = { min = 1,   max = 6,    kVanilla = 12, gamma = 0.85 },
+    ["Weapon.Part"]           = { min = 15,  max = 210,  kVanilla = 22, gamma = 0.85 },
+    ["Weapon.Melee"]          = { min = 14,  max = 340,  kVanilla = 28, gamma = 0.90 },
+    ["Container.Bag"]         = { min = 28,  max = 520,  kVanilla = 34, gamma = 0.90 },
+    ["Literature.SkillBook"]  = { min = 22,  max = 145,  kVanilla = 22, gamma = 0.85 },
+    ["Literature.Recipe"]     = { min = 45,  max = 310,  kVanilla = 24, gamma = 0.85 },
+    ["Resource.Fuel"]         = { min = 5,   max = 75,   kVanilla = 18, gamma = 0.85 },
+    ["Resource.Hardware"]     = { min = 1,   max = 18,   kVanilla = 14, gamma = 0.85 },
+    ["Resource.Material"]     = { min = 2,   max = 55,   kVanilla = 18, gamma = 0.85 },
+    ["Building.Survival"]     = { min = 25,  max = 320,  kVanilla = 24, gamma = 0.88 },
+    ["Building.Gardening"]    = { min = 3,   max = 32,   kVanilla = 16, gamma = 0.85 },
+}
+
+-- Leaf / Primary-level curves (highest specificity)
+Curves.LEAVES = {
+    FirearmHandgun       = { min = 160, max = 520,  kVanilla = 38, gamma = 0.90 },
+    FirearmPistol        = { min = 160, max = 520,  kVanilla = 38, gamma = 0.90 },
+    FirearmRevolver      = { min = 150, max = 480,  kVanilla = 36, gamma = 0.90 },
+    FirearmShotgun       = { min = 300, max = 950,  kVanilla = 44, gamma = 0.90 },
+    FirearmRifle         = { min = 380, max = 1350, kVanilla = 48, gamma = 0.90 },
+    FirearmAssaultRifle  = { min = 850, max = 1850, kVanilla = 54, gamma = 0.90 },
+    FirearmSMG           = { min = 560, max = 1450, kVanilla = 48, gamma = 0.90 },
+    FirearmSniper        = { min = 800, max = 1950, kVanilla = 54, gamma = 0.90 },
+    WeaponPart           = { min = 14,  max = 190,  kVanilla = 24, gamma = 0.85 },
+    WeaponImprovised     = { min = 6,   max = 75,   kVanilla = 22, gamma = 0.85 },
+    WeaponLongBlade      = { min = 32,  max = 420,  kVanilla = 32, gamma = 0.90 },
+    WeaponAxe            = { min = 26,  max = 290,  kVanilla = 30, gamma = 0.90 },
+    Ammo                 = { min = 0.6, max = 5.0,  kVanilla = 14, gamma = 0.85 },
+    AmmoBullets          = { min = 0.6, max = 5.0,  kVanilla = 14, gamma = 0.85 },
+    AmmoMag              = { min = 14,  max = 75,   kVanilla = 20, gamma = 0.85 },
+    MaterialHardware     = { min = 0.35, max = 5.5, kVanilla = 20, gamma = 0.85 },
+    MaterialWood         = { min = 2.5, max = 14,   kVanilla = 16, gamma = 0.85 },
+    MaterialStone        = { min = 2.0, max = 12,   kVanilla = 16, gamma = 0.85 },
+    MaterialTailoring    = { min = 1.5, max = 16,   kVanilla = 18, gamma = 0.85 },
+    MaterialMetalworking = { min = 8,   max = 58,   kVanilla = 22, gamma = 0.85 },
+    ToolSmoking          = { min = 0.8, max = 12,   kVanilla = 20, gamma = 0.85 },
+    ElectronicsBattery   = { min = 3,   max = 22,   kVanilla = 20, gamma = 0.85 },
+    ElectronicsLight     = { min = 2,   max = 18,   kVanilla = 20, gamma = 0.85 },
+    LiteratureSkillBook  = { min = 22,  max = 135,  kVanilla = 24, gamma = 0.85 },
+    LiteratureRecipe     = { min = 45,  max = 280,  kVanilla = 26, gamma = 0.85 },
+    LiteratureOrJunk     = { min = 2,   max = 10,   kVanilla = 14, gamma = 0.85 },
+    LiteratureFlier      = { min = 2,   max = 8,    kVanilla = 14, gamma = 0.85 },
+    ContainerBagBackpack = { min = 65,  max = 480,  kVanilla = 34, gamma = 0.90 },
+    ContainerBagDuffel   = { min = 45,  max = 240,  kVanilla = 28, gamma = 0.88 },
+    ContainerBagSatchel  = { min = 30,  max = 155,  kVanilla = 24, gamma = 0.88 },
+    ContainerBagFanny    = { min = 18,  max = 90,   kVanilla = 20, gamma = 0.85 },
+    ContainerLiquid      = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
+    ContainerMedicalKit  = { min = 45,  max = 175,  kVanilla = 24, gamma = 0.88 },
+    Memento              = { min = 2,   max = 22,   kVanilla = 16, gamma = 0.85 },
+}
+
+-- Special structural overrides (armored clothing, infrastructure fixtures)
+Curves.ARMORED_CLOTHING = { min = 140, max = 640, kVanilla = 30, gamma = 0.90 }
+Curves.WINTER_RAIN_CLOTHING = { min = 22, max = 145, kVanilla = 22, gamma = 0.85 }
+Curves.INFRASTRUCTURE_FIXTURE = { min = 120, max = 850, kVanilla = 32, gamma = 0.90 }
+
+Curves.CRAFT_MULTIPLIERS = {
+    ["Craft.Improvised"]   = 0.42,
+    ["Craft.Handcrafted"]  = 0.78,
+    ["Craft.Forged"]       = 0.95,
+    ["Craft.Manufactured"] = 1.00,
+    ["Craft.Military"]     = 1.38,
+}
+
+Curves.RARITY_MULTIPLIERS = {
+    ["Rarity.Common"]    = 1.00,
+    ["Rarity.Uncommon"]  = 1.15,
+    ["Rarity.Rare"]      = 1.40,
+    ["Rarity.UltraRare"] = 1.75,
+}
+
+local function hasTag(tags, target)
+    for i = 1, #(tags or {}) do
+        if tags[i] == target then return true end
+    end
+    return false
+end
+
+local function findTagWithPrefix(tags, prefix)
+    local pLen = #prefix
+    for i = 1, #(tags or {}) do
+        local t = tostring(tags[i] or "")
+        if string.sub(t, 1, pLen) == prefix then
+            return t
+        end
+    end
+    return nil
+end
+
+function Curves.resolveBand(details)
+    details = details or {}
+    local cat = tostring(details.category or "Misc")
+    local sub = tostring(details.subcategory or "General")
+    local leaf = tostring(details.leaf or "")
+    local prim = tostring(details.primary or "")
+    local tags = details.tags or {}
+
+    -- Structural domain-scoped overrides (no item IDs!)
+    if cat == "Clothing" then
+        if hasTag(tags, "Protection.Armored") then
+            return Curves.ARMORED_CLOTHING, "Clothing.Armored"
+        elseif hasTag(tags, "Theme.Winter") or hasTag(tags, "Theme.Rain") then
+            return Curves.WINTER_RAIN_CLOTHING, "Clothing.Weather"
+        end
+    end
+
+    local heur = details.priceHeuristic
+    if type(heur) == "table" and heur.isInfrastructure == true then
+        return Curves.INFRASTRUCTURE_FIXTURE, "Building.Infrastructure"
+    end
+
+    if prim ~= "" and Curves.LEAVES[prim] then
+        return Curves.LEAVES[prim], prim
+    end
+    if leaf ~= "" and Curves.LEAVES[leaf] then
+        return Curves.LEAVES[leaf], leaf
+    end
+    local subKey = cat .. "." .. sub
+    if Curves.SUBCATEGORIES[subKey] then
+        return Curves.SUBCATEGORIES[subKey], subKey
+    end
+    return Curves.CATEGORIES[cat] or Curves.CATEGORIES.Misc, cat
+end
+
+function Curves.getCraftMultiplier(tags)
+    local tag = findTagWithPrefix(tags, "Craft.")
+    return (tag and Curves.CRAFT_MULTIPLIERS[tag]) or 1.00, tag or "Craft.Manufactured"
+end
+
+function Curves.getRarityMultiplier(tags, rareScale)
+    local tag = findTagWithPrefix(tags, "Rarity.")
+    local raw = (tag and Curves.RARITY_MULTIPLIERS[tag]) or 1.00
+    local scale = tonumber(rareScale) or 1.0
+    if raw > 1.0 and scale ~= 1.0 then
+        raw = 1.0 + (raw - 1.0) * math.max(0, scale)
+    end
+    return raw, tag or "Rarity.Common"
+end
+
+function Curves.getTradeMultiplier(tags)
+    local mult = 1.00
+    if hasTag(tags, "Trade.Unsellable") then
+        return 0.20
+    end
+    if hasTag(tags, "Trade.Novelty") then
+        mult = mult * 0.55
+    end
+    if hasTag(tags, "Trade.Perishable") then
+        mult = mult * 0.85
+    end
+    if hasTag(tags, "Trade.Luxury") then
+        mult = mult * 2.40
+    elseif hasTag(tags, "Trade.Specialty") then
+        mult = mult * 1.10
+    end
+    return mult
+end
+
+-- Evaluate asymptotic curve for a raw mechanical score S.
+-- Returns intrinsicDollarPrice, bandSummary.
+function Curves.evaluate(score, details, rareScale)
+    local band, bandKey = Curves.resolveBand(details)
+    local floorV = math.max(0.25, tonumber(band.min) or 1)
+    local ceilV = math.max(floorV, tonumber(band.max) or floorV)
+    local kVanilla = math.max(0.1, tonumber(band.kVanilla) or 20)
+    local gamma = math.max(0.25, math.min(2.0, tonumber(band.gamma) or 0.85))
+    local s = math.max(0, tonumber(score) or 0)
+
+    local ratio = s / kVanilla
+    local progress = (s / (s + kVanilla)) ^ gamma
+    local basePrice = floorV + (ceilV - floorV) * progress
+
+    -- Smooth asymptotic tail beyond vanilla ceiling for OP modded gear
+    if ratio > 2.5 then
+        local tail = 1.0 + 0.35 * math.log(1.0 + (ratio - 2.5))
+        basePrice = basePrice * tail
+    end
+
+    local tags = details and details.tags or {}
+    local craftMult, craftTag = Curves.getCraftMultiplier(tags)
+    local rarityMult, rarityTag = Curves.getRarityMultiplier(tags, rareScale)
+    local tradeMult = Curves.getTradeMultiplier(tags)
+
+    -- Re-anchor Tier.1..Tier.5 strictly from S / K_vanilla
+    if type(details) == "table" and type(details.tags) == "table" then
+        local tierTag = TierFilter.applyRatioToTags(details.tags, ratio)
+        details.tier = tierTag and string.sub(tierTag, 6) or details.tier
+        if type(details.expandedTags) == "table" then
+            TierFilter.applyRatioToTags(details.expandedTags, ratio)
+        end
+    end
+
+    local intrinsicPrice = math.max(0.25, basePrice * craftMult * rarityMult * tradeMult)
+    local saturated = (ratio <= 2.5) and (basePrice >= ceilV * 0.97)
+
+    local summary = {
+        bandKey = bandKey,
+        category = details and details.category or "Misc",
+        min = floorV,
+        max = ceilV,
+        kVanilla = kVanilla,
+        response = kVanilla,
+        exponent = gamma,
+        score = s,
+        ratio = ratio,
+        progress = progress,
+        basePrice = basePrice,
+        craftMultiplier = craftMult,
+        craftTag = craftTag,
+        rarityMultiplier = rarityMult,
+        rarityTag = rarityTag,
+        tradeMultiplier = tradeMult,
+        saturated = saturated,
+        overflow = ratio > 2.5,
+    }
+
+    return intrinsicPrice, summary
+end
+
+return Curves

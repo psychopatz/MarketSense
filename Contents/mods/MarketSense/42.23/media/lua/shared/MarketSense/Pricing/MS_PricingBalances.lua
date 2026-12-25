@@ -212,9 +212,14 @@ function Pricing.applyBalances(ctx, details, audit)
     end
 
     -- Typed category/tag/item modifiers are applied exactly once before the
-    -- global controls. Bundle scores are already aggregate yield scores, so
-    -- the seed variation is applied once to that aggregate here.
-    working = MarketModifiers.apply(ctx, details, working, audit)
+    -- global controls. Resolved bundles already conserved their child dollar
+    -- prices (including child tag/subcategory multipliers), so they skip flat
+    -- additive tag/subcategory modifiers to prevent bundle inversion.
+    if details._conservedBundlePrice ~= nil then
+        working = MarketModifiers.apply(ctx, details, working, audit, false, { rawOnly = true })
+    else
+        working = MarketModifiers.apply(ctx, details, working, audit)
+    end
 
     local catMults = Config and Config.pricing and Config.pricing.categoryMultipliers
     local categoryMult = tonumber(catMults and catMults[details and details.category or "Misc"]) or 1.0

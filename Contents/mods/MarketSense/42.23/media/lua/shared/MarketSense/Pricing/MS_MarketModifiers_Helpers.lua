@@ -7,6 +7,7 @@ require "MarketSense/Pricing/MS_PricingUtils"
 local Config = MarketSense.ItemRuntimeConfig
 local TagMapper = MarketSense.TagMapper
 local Utils = require "MarketSense/Pricing/MS_PricingUtils"
+local LeafCurves = require "MarketSense/Pricing/MS_LeafCurves"
 local addAudit = Utils.addAudit
 
 local H = {}
@@ -15,8 +16,7 @@ H.RARE_PREMIUM_TAGS = {
     ["Rarity.Uncommon"] = true,
     ["Rarity.Rare"] = true,
     ["Rarity.UltraRare"] = true,
-    ["Rarity.Legendary"] = true,
-    ["Quality.Luxury"] = true,
+    ["Trade.Luxury"] = true,
 }
 
 function H.number(value, fallback)
@@ -151,30 +151,50 @@ end
 function H.applyCategoryBand(value, details, audit, summary)
     summary = summary or {}
     local pricing = Config and Config.pricing or {}
-    local bands = pricing.categoryBands or {}
-    local category = details and details.category or "Misc"
-    local band = bands[category]
-    if type(band) ~= "table" then return value end
-
-    local minimum = math.max(0, H.number(band.min, 0))
-    local maximum = math.max(minimum, H.number(band.max, minimum))
-    local response = math.max(0.01, H.number(band.response, 1))
-    local exponent = H.clamp(H.number(band.exponent, 1), 0.25, 2.0)
-    local score = math.max(0, H.number(value, 0))
-    local progress = (score / response) ^ exponent
+    local rareScale = H.number(pricing.rarePremiumMultiplier, 1.0)
     local before = value
-    value = minimum + ((maximum - minimum) * progress)
-    summary.categoryBand = {
-        category = category,
-        min = minimum,
-        max = maximum,
-        response = response,
-        exponent = exponent,
-        progress = progress,
-        overflow = progress > 1,
-    }
-    addAudit(audit, "category price band", before, value, summary.categoryBand)
-    return value
+
+    -- Stage 3 Bundle <-> Unit conservation: resolved bundles bypass the leaf curve
+    -- and inherit exact round(UnitIntrinsic * Yield * 0.88).
+    local conserved = details and tonumber(details._conservedBundlePrice) or nil
+    if conserved ~= nil and conserved > 0 then
+        value = conserved
+        summary.categoryBand = {
+            category = details and details.category or "Misc",
+            bandKey = "bundle_conserved",
+            min = conserved,
+            max = conserved,
+            kVanilla = 1,
+            response = 1,
+            exponent = 1,
+            progress = 1,
+            basePrice = conserved,
+            craftMultiplier = 1,
+            rarityMultiplier = 1,
+            saturated = false,
+            overflow = false,
+        }
+        addAudit(audit, "bundle conservation", before, value, summary.categoryBand)
+        return value
+    end
+
+    local intrinsicPrice, curveSummary = LeafCurves.evaluate(value, details, rareScale)
+    summary.categoryBand = curveSummary
+    if type(details) == "table" then
+        details.intrinsicDollarPrice = intrinsicPrice
+        details.saturated = curveSummary.saturated == true
+        if type(details.priceHeuristic) == "table" then
+            details.priceHeuristic.leafBand = curveSummary
+            details.priceHeuristic.kVanilla = curveSummary.kVanilla
+            details.priceHeuristic.basePrice = curveSummary.basePrice
+            details.priceHeuristic.craftMultiplier = curveSummary.craftMultiplier
+            details.priceHeuristic.rarityMultiplier = curveSummary.rarityMultiplier
+            details.priceHeuristic.tradeMultiplier = curveSummary.tradeMultiplier
+            details.priceHeuristic.saturated = curveSummary.saturated == true
+        end
+    end
+    addAudit(audit, "leaf asymptotic curve", before, intrinsicPrice, curveSummary)
+    return intrinsicPrice
 end
 
 function H.applyVariation(value, ctx, details, audit, summary)

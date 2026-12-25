@@ -500,7 +500,7 @@ T.equal(medicalDetails.priceHeuristic.model, "medical_v2",
     "medical pricing model is exposed")
 T.equal(medicalDetails.priceHeuristic.status, "ready",
     "medical pricing model is ready")
-T.truthy(medicalScore > 18, "medical treatment raises its anchor")
+T.truthy(medicalScore > 5, "medical treatment raises its anchor")
 T.equal(medicalDetails.priceHeuristic.bandagePower, 1.0,
     "medical heuristic exposes treatment evidence")
 T.equal(medicalDetails.priceHeuristic.yieldOutputCount, 1,
@@ -570,7 +570,7 @@ local buildingDetails = {
     },
 }
 local buildingScore = MarketSense.Pricing.calculateRawScore(buildingContext, buildingDetails)
-T.equal(buildingDetails.priceHeuristic.model, "building_v2",
+T.equal(buildingDetails.priceHeuristic.model, "building_usage_v2",
     "building pricing model is exposed")
 T.equal(buildingDetails.priceHeuristic.status, "ready",
     "building pricing model is ready")
@@ -594,7 +594,7 @@ local staleBuilding = MarketSense.Pricing.applyOverridesOnly(buildingContext, {
     rawScore = 999,
     price = 999,
 }, true)
-T.equal(staleBuilding.priceHeuristic.model, "building_v2",
+T.equal(staleBuilding.priceHeuristic.model, "building_usage_v2",
     "cached legacy building score is rebuilt")
 T.truthy(staleBuilding.price < 999,
     "cached legacy building dollars are discarded")
@@ -816,7 +816,7 @@ T.equal(toolDetails.priceHeuristic.recipeDemand.reusableRecipeCount, 2,
     "tool recipe demand counts reusable recipes")
 T.equal(toolDetails.priceHeuristic.recipeCriticality, "low",
     "small recipe demand remains low criticality")
-T.truthy(toolScore > 14, "recipe demand raises tool score")
+T.truthy(toolScore > 8, "recipe demand raises tool score")
 T.equal(toolDetails.priceHeuristic.maxUses, 16,
     "tool heuristic exposes total drainable uses")
 T.equal(toolDetails.priceHeuristic.remainingUsesRatio, 0.75,
@@ -893,7 +893,7 @@ local brokenCondition = assert(api.GetPriceDetailsForInstance(
 ))
 T.equal(fullCondition.primary, "WeaponSpear", "instance pricing keeps spear leaf")
 T.equal(fullCondition.weaponEvidence.mechanicalClass, "WeaponSpear", "instance exposes melee evidence")
-T.equal(fullCondition.priceHeuristic.model, "weapon_v2", "weapon pricing model is exposed")
+T.equal(fullCondition.priceHeuristic.model, "weapon_melee_v3", "weapon pricing model is exposed")
 T.equal(fullCondition.priceHeuristic.status, "ready", "weapon pricing model is ready")
 T.truthy(fullCondition.price > halfCondition.price, "weapon condition affects price")
 T.truthy(halfCondition.price > brokenCondition.price, "broken weapon condition reduces price")
@@ -910,7 +910,7 @@ local staleWeapon = MarketSense.Pricing.applyOverridesOnly(weaponScriptItem.full
     rawScore = 999,
     price = 999,
 }, true)
-T.equal(staleWeapon.priceHeuristic.model, "weapon_v2",
+T.equal(staleWeapon.priceHeuristic.model, "weapon_melee_v3",
     "cached legacy weapon score is rebuilt")
 T.truthy(staleWeapon.price > 0 and staleWeapon.price ~= 999,
     "cached legacy weapon dollars are discarded")

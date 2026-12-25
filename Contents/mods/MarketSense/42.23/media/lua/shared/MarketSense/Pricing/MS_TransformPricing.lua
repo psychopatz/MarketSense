@@ -66,6 +66,8 @@ function TransformPricing.evaluate(ctx, details, options)
     if sourceFullType ~= "" then path[sourceFullType] = true end
 
     local total = 0
+    local conservedDollarTotal = 0
+    local maxUnitDollar = 0
     local totalQuantity = 0
     local contributions = {}
     local hasMultiQuantity = false
@@ -141,6 +143,14 @@ function TransformPricing.evaluate(ctx, details, options)
         local pricedQuantity = quantity <= 1 and quantity or quantity ^ quantityExponent
         local value = unitValue * pricedQuantity
         total = total + value
+        local rawIntrinsic = number(childDetails.intrinsicDollarPrice, number(childDetails.price, 1))
+        local unitDollar = rawIntrinsic < 1.0 and rawIntrinsic or number(childDetails.price, rawIntrinsic)
+        if unitDollar > maxUnitDollar then maxUnitDollar = unitDollar end
+        if quantity > 1 then
+            conservedDollarTotal = conservedDollarTotal + (unitDollar * quantity * 0.88)
+        else
+            conservedDollarTotal = conservedDollarTotal + unitDollar
+        end
         totalQuantity = totalQuantity + quantity
         contributions[#contributions + 1] = {
             fullType = fullType,
@@ -173,6 +183,12 @@ function TransformPricing.evaluate(ctx, details, options)
     score = math.max(floor, score)
     if ceiling ~= nil then
         score = math.min(ceiling, score)
+    end
+    if conservedDollarTotal > 0 then
+        if hasMultiQuantity and conservedDollarTotal <= maxUnitDollar then
+            conservedDollarTotal = maxUnitDollar + math.max(1, math.floor(maxUnitDollar * 0.25))
+        end
+        details._conservedBundlePrice = math.max(1, math.floor(conservedDollarTotal + 0.5))
     end
     return score, {
         status = "valued",

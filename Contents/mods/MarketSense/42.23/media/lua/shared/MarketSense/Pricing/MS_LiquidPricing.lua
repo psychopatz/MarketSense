@@ -20,10 +20,10 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "liquid_v2", anchor = 20.0, floor = 1.0,
-    amountWeight = 2.0, thirstWeight = 6.0, hungerWeight = 3.0,
+    model = "liquid_v2", anchor = 8.0, floor = 1.0,
+    amountWeight = 6.0, thirstWeight = 6.0, hungerWeight = 3.0,
     moodWeight = 0.04, medicalWeight = 2.0, fuelWeight = 2.0,
-    waterAnchor = 5.0, mixturePenalty = 2.0, emptyPenalty = 8.0,
+    waterAnchor = 3.0, mixturePenalty = 2.0, emptyPenalty = 8.0,
     poisonPenalty = 6.0, weightPenalty = 0.55, conditionFloor = 0.20,
     yieldMultiplier = 0.90, yieldPremium = 0.0,
 }

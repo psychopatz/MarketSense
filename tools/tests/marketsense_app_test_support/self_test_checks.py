@@ -463,14 +463,14 @@ def run_domain_checks(
 ) -> None:
     model_prefixes = {
         "Food": "food_v2",
-        "Weapon": "weapon_v2",
+        "Weapon": "weapon_",
         "Literature": "literature_v2",
         "Clothing": "clothing_v2",
         "Container": "container_v2",
         "Tool": "tool_v2",
         "Electronics": "electronics_v2",
         "Medical": "medical_v2",
-        "Building": "building_v2",
+        "Building": "building_",
         "Liquid": "liquid_v2",
         "Resource": "resource_v2",
         "Misc": "misc_v2",

@@ -18,12 +18,12 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "medical_v2", anchor = 30.0, floor = 1.0,
-    bandageWeight = 6.0, infectionWeight = 7.0, alcoholWeight = 3.0,
-    painWeight = 0.08, fluWeight = 0.08, sicknessReliefWeight = 0.08,
+    model = "medical_v2", anchor = 5.0, floor = 1.0,
+    bandageWeight = 4.0, infectionWeight = 12.0, alcoholWeight = 5.0,
+    painWeight = 0.12, fluWeight = 0.12, sicknessReliefWeight = 0.12,
     medicalLootAnchor = 1.5, useWeight = 0.8, weightPenalty = 0.8,
     harmfulPenalty = 4.0, conditionFloor = 0.20,
-    yieldMultiplier = 0.85, yieldPremium = 0.0,
+    yieldMultiplier = 0.88, yieldPremium = 0.0,
 }
 
 local function number(value, fallback)

@@ -15,6 +15,7 @@ require "MarketSense/Pricing/MS_ToolPricing"
 require "MarketSense/MS_Core"
 require "MarketSense/Pricing/MS_PricingUtils"
 require "MarketSense/Pricing/MS_PricingRegistry"
+local UsageGraph = require "MarketSense/Pricing/MS_UsageGraph"
 
 MarketSense = MarketSense or {}
 MarketSense.Pricing = MarketSense.Pricing or {}
@@ -52,6 +53,7 @@ end
 function Pricing.calculateRawScore(ctx, details)
     ctx = ctx or {}
     details = details or {}
+    details.usageStats = details.usageStats or UsageGraph.analyze(ctx, details)
     local category = details.category or "Misc"
     local cc = Config.categories and Config.categories[category] or {}
     local base = cc.base or CATEGORY_BASE_SCORES[category] or CATEGORY_BASE_SCORES.Misc
@@ -66,6 +68,18 @@ function Pricing.calculateRawScore(ctx, details)
     local score, heuristic = Pricing.EvaluateCategory(handlerKey, ctx, details, base, fallbackScore)
     if handler and handler.assignHeuristic == true and heuristic ~= nil then
         details.priceHeuristic = heuristic
+    end
+    if type(details.priceHeuristic) == "table" and type(details.usageStats) == "table" then
+        if details.usageStats.isInfrastructure == true then
+            details.priceHeuristic.isInfrastructure = true
+        end
+    end
+
+    -- Apply renewability source factor to raw Resource scores so renewable forage/logs/stones
+    -- stay grounded relative to industrial hardware.
+    if category == "Resource" and type(details.usageStats) == "table" and details._conservedBundlePrice == nil then
+        local mSource = tonumber(details.usageStats.mSource) or 1.0
+        score = score * mSource
     end
 
     return math.max(score, Config.pricing.minPrice or 1)
