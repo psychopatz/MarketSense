@@ -72,6 +72,7 @@ function Filter.apply(ctx, result)
     end
 
     -- Text/evidence rules for the 12 lean themes
+    local idLower = tostring(ctx and ctx.idLower or "")
     for _, rule in ipairs(Rules.TEXT_RULES) do
         local matched, field, term = H.hasTerm(ctx, rule.terms, Rules.TEXT_FIELDS)
         if matched and rule.tag == "Theme.Survival" and term == "backpack" then
@@ -82,6 +83,18 @@ function Filter.apply(ctx, result)
                     "explicit no-backpack variant")
                 matched = false
             end
+        elseif matched and rule.tag == "Theme.Combat" and term == "magazine" and cat == "Literature" then
+            matched = false
+        elseif matched and rule.tag == "Theme.Medical" and term == "splint" and cat == "Resource" then
+            matched = false
+        elseif matched and rule.tag == "Theme.Alcohol" and term == "scotch"
+            and string.find(idLower, "tape", 1, true) ~= nil
+        then
+            matched = false
+        elseif matched and rule.tag == "Theme.Toolcraft" and cat == "Clothing"
+            and term ~= "welding" and term ~= "blacksmith"
+        then
+            matched = false
         end
         if matched then
             addTheme(result, tags, rule.tag, field, term, 0.85)

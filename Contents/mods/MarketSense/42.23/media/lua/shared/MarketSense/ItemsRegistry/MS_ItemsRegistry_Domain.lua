@@ -85,7 +85,7 @@ function Domain.shouldSkipSyntheticContext(ctx)
     local displayCategory = tostring(ctx.displayCategoryLower or "")
     local bodyLocation = tostring(ctx.bodyLocationLower or "")
 
-    if string.sub(fullType, 1, 12) == "Base.ZedDmg_" or string.sub(itemLower, 1, 7) == "zeddmg_" then
+    if string.sub(itemLower, 1, 7) == "zeddmg_" then
         return true, "zeddmg"
     end
     if displayCategory == "zeddmg" then

@@ -19,11 +19,11 @@ local TagEvidence = MarketSense.TagEvidence
 local Availability = MarketSense.ItemAvailability
 
 local IMPROVISED_NEEDLES = {
-    "improvised", "makeshift", "crafted", "crudely", "crudewood", "sharpened",
+    "improvised", "makeshift", "crafted", "crude", "sharpened",
     "stoneblade", "stoneaxe", "stonehammer", "stoneknife", "stonemace", "stonespear",
-    "flint", "boneclub", "boneknife", "bonespear", "bonehook", "scrapweapon",
-    "scrapblade", "scrapclub", "scrapmace", "scrapspear", "spikedclub", "nailed",
-    "plank_nail", "bat_nail", "spear_", "branch", "twigs", "rags", "rippedsheet",
+    "_stone", "flint", "boneclub", "boneknife", "bonespear", "bonehook", "_bone",
+    "scrapweapon", "scrapblade", "scrapclub", "scrapmace", "scrapspear", "spikedclub",
+    "nailed", "plank_nail", "bat_nail", "spear_", "branch", "twigs", "rags", "rippedsheet",
     "zipgun", "pipeshotgun", "pipebomb", "molotov", "aerosolbomb", "flamebomb",
     "smokebomb", "firehardened", "whittled", "tied", "knapped",
 }
@@ -31,7 +31,7 @@ local IMPROVISED_NEEDLES = {
 local FORGED_NEEDLES = {
     "forged", "handforged", "smithed", "blacksmith", "anvil", "castiron",
     "wroughtiron", "machined", "welded", "tempered", "swordblade", "katana_forged",
-    "metalhead", "ironingot", "steelingot", "smelted", "crucible", "tongs",
+    "metalhead", "ironingot", "steelingot", "smelted", "crucible",
 }
 
 local HANDCRAFTED_NEEDLES = {
@@ -167,11 +167,15 @@ local function resolveCraft(ctx, result)
     end
 
     -- 3. Forged / smithed / machined metalcraft
-    if textMatchesAny(ctx, FORGED_NEEDLES)
+    local idLower = tostring(ctx and ctx.idLower or "")
+    local isDecorPlant = (cat == "Building" or cat == "Misc")
+        and (string.find(idLower, "plant", 1, true) ~= nil or string.find(idLower, "flower", 1, true) ~= nil)
+    if not isDecorPlant and (
+        textMatchesAny(ctx, FORGED_NEEDLES)
         or TagEvidence.has(ctx, "forged")
         or TagEvidence.has(ctx, "blacksmith")
-        or TagEvidence.has(ctx, "metalworking") and isCraftOnly
-    then
+        or (TagEvidence.has(ctx, "metalworking") and isCraftOnly)
+    ) then
         return "Craft.Forged", "forged_evidence"
     end
 

@@ -41,8 +41,12 @@ local SEMIAUTO_NEEDLES = {
 
 local EXPLOSIVE_NEEDLES = {
     "grenade", "pipebomb", "molotov", "aerosolbomb", "flamebomb", "smokebomb",
-    "dynamite", "c4", "landmine", "claymore", "explosive", "firework", "mortar",
-    "rpg", "bazooka", "rocketlauncher", "tnt", "detonator", "flashbang",
+    "dynamite", "landmine", "claymore", "explosive", "firework", "mortarshell",
+    "bazooka", "rocketlauncher", "detonator", "flashbang",
+}
+
+local WORD_EXPLOSIVE_NEEDLES = {
+    "c4", "tnt", "rpg",
 }
 
 local BROKEN_NEEDLES = {
@@ -51,10 +55,39 @@ local BROKEN_NEEDLES = {
 }
 
 local ARMOR_NEEDLES = {
-    "bulletproof", "kevlar", "ballistic", "riot", "platecarrier", "flak",
-    "militaryhelmet", "swat", "armor", "armour", "chainmail", "cuirass",
-    "pauldrons", "greaves", "gorget", "tacticalvest",
+    "bulletproof", "kevlar", "ballistic", "riothelmet", "platecarrier", "flak",
+    "militaryhelmet", "vest_bullet", "bodyarmour", "chainmail", "cuirass_metal",
+    "cuirass_coatofplates", "fullmetal", "metalarmour", "metalhelmet",
+    "tacticalvest", "hat_swat", "hat_army",
 }
+
+local function matchesWordToken(text, word)
+    local s = string.find(text, word, 1, true)
+    while s do
+        local before = s > 1 and string.sub(text, s - 1, s - 1) or ""
+        local after = string.sub(text, s + #word, s + #word)
+        local beforeOk = before == "" or string.match(before, "[^a-z]") ~= nil
+        local afterOk = after == "" or string.match(after, "[^a-z]") ~= nil
+        if beforeOk and afterOk then
+            return true
+        end
+        s = string.find(text, word, s + 1, true)
+    end
+    return false
+end
+
+local function matchesWordAny(ctx, words)
+    if not ctx then return false end
+    local idL = tostring(ctx.idLower or "")
+    local nameL = tostring(ctx.displayNameLower or "")
+    for i = 1, #words do
+        local w = words[i]
+        if matchesWordToken(idL, w) or matchesWordToken(nameL, w) then
+            return true
+        end
+    end
+    return false
+end
 
 local function hasTag(tags, target)
     for i = 1, #(tags or {}) do
@@ -129,7 +162,9 @@ function Filter.apply(ctx, result)
         local bite = tonumber(ctx and ctx.biteDefense) or 0
         local scratch = tonumber(ctx and ctx.scratchDefense) or 0
         local bullet = tonumber(ctx and ctx.bulletDefense) or 0
-        if bullet >= 15 or bite >= 35 or (bite + scratch) >= 70 or textMatchesAny(ctx, ARMOR_NEEDLES) then
+        local isFootwear = tostring(result.leaf or "") == "Footwear"
+            or string.find(tostring(ctx and ctx.bodyLocationLower or ""), "shoes", 1, true) ~= nil
+        if bullet >= 20 or (not isFootwear and bite >= 50 and scratch >= 65) or textMatchesAny(ctx, ARMOR_NEEDLES) then
             addUnique(tags, "Protection.Armored")
         elseif bite >= 10 or scratch >= 15 or (bite + scratch) >= 20 then
             addUnique(tags, "Protection.Light")
@@ -137,8 +172,13 @@ function Filter.apply(ctx, result)
     end
 
     -- 3. Safety Quarantine facets
-    if textMatchesAny(ctx, EXPLOSIVE_NEEDLES) or TagEvidence.has(ctx, "explosive") then
-        addUnique(tags, "Hazard.Explosive")
+    if cat ~= "Literature" and cat ~= "Food" then
+        if textMatchesAny(ctx, EXPLOSIVE_NEEDLES)
+            or matchesWordAny(ctx, WORD_EXPLOSIVE_NEEDLES)
+            or TagEvidence.has(ctx, "explosive")
+        then
+            addUnique(tags, "Hazard.Explosive")
+        end
     end
 
     local cond = tonumber(ctx and ctx.currentCondition)

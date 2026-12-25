@@ -26,7 +26,7 @@ Curves.CATEGORIES = {
     Medical     = { min = 2,   max = 135,  kVanilla = 34, gamma = 0.90 },
     Weapon      = { min = 12,  max = 320,  kVanilla = 30, gamma = 0.90 },
     Tool        = { min = 4,   max = 145,  kVanilla = 26, gamma = 0.85 },
-    Clothing    = { min = 4,   max = 65,   kVanilla = 22, gamma = 0.85 },
+    Clothing    = { min = 6,   max = 38,   kVanilla = 22, gamma = 0.85 },
     Container   = { min = 4,   max = 95,   kVanilla = 24, gamma = 0.85 },
     Electronics = { min = 6,   max = 240,  kVanilla = 26, gamma = 0.85 },
     Literature  = { min = 2,   max = 18,   kVanilla = 22, gamma = 0.85 },
@@ -43,12 +43,12 @@ Curves.SUBCATEGORIES = {
     ["Liquid.Water"]          = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
     ["Liquid.Fuel"]           = { min = 10,  max = 85,   kVanilla = 18, gamma = 0.85 },
     ["Liquid.Alcohol"]        = { min = 8,   max = 65,   kVanilla = 18, gamma = 0.85 },
-    ["Medical.FirstAid"]      = { min = 6,   max = 195,  kVanilla = 22, gamma = 0.90 },
+    ["Medical.FirstAid"]      = { min = 2,   max = 165,  kVanilla = 36, gamma = 0.90 },
     ["Weapon.Ranged"]         = { min = 220, max = 1450, kVanilla = 42, gamma = 0.90 },
     ["Weapon.Ammo"]           = { min = 1,   max = 6,    kVanilla = 12, gamma = 0.85 },
     ["Weapon.Part"]           = { min = 15,  max = 210,  kVanilla = 22, gamma = 0.85 },
     ["Weapon.Melee"]          = { min = 14,  max = 340,  kVanilla = 28, gamma = 0.90 },
-    ["Container.Bag"]         = { min = 28,  max = 520,  kVanilla = 34, gamma = 0.90 },
+    ["Container.Bag"]         = { min = 18,  max = 140,  kVanilla = 28, gamma = 0.88 },
     ["Literature.SkillBook"]  = { min = 22,  max = 145,  kVanilla = 22, gamma = 0.85 },
     ["Literature.Recipe"]     = { min = 45,  max = 310,  kVanilla = 24, gamma = 0.85 },
     ["Resource.Fuel"]         = { min = 5,   max = 75,   kVanilla = 18, gamma = 0.85 },
@@ -80,10 +80,14 @@ Curves.LEAVES = {
     MaterialStone        = { min = 2.0, max = 12,   kVanilla = 16, gamma = 0.85 },
     MaterialTailoring    = { min = 1.5, max = 16,   kVanilla = 18, gamma = 0.85 },
     MaterialMetalworking = { min = 8,   max = 58,   kVanilla = 22, gamma = 0.85 },
-    ToolSmoking          = { min = 0.8, max = 12,   kVanilla = 20, gamma = 0.85 },
+    ToolSmoking          = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
+    Smoking              = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
+    Cooking              = { min = 2,   max = 22,   kVanilla = 18, gamma = 0.85 },
+    Cutlery              = { min = 2,   max = 14,   kVanilla = 16, gamma = 0.85 },
     ElectronicsBattery   = { min = 3,   max = 22,   kVanilla = 20, gamma = 0.85 },
     ElectronicsLight     = { min = 2,   max = 18,   kVanilla = 20, gamma = 0.85 },
     LiteratureSkillBook  = { min = 22,  max = 135,  kVanilla = 24, gamma = 0.85 },
+    SkillBook            = { min = 22,  max = 135,  kVanilla = 24, gamma = 0.85 },
     LiteratureRecipe     = { min = 45,  max = 280,  kVanilla = 26, gamma = 0.85 },
     LiteratureOrJunk     = { min = 2,   max = 10,   kVanilla = 14, gamma = 0.85 },
     LiteratureFlier      = { min = 2,   max = 8,    kVanilla = 14, gamma = 0.85 },
@@ -91,15 +95,18 @@ Curves.LEAVES = {
     ContainerBagDuffel   = { min = 45,  max = 240,  kVanilla = 28, gamma = 0.88 },
     ContainerBagSatchel  = { min = 30,  max = 155,  kVanilla = 24, gamma = 0.88 },
     ContainerBagFanny    = { min = 18,  max = 90,   kVanilla = 20, gamma = 0.85 },
+    ContainerBagUtility  = { min = 2,   max = 28,   kVanilla = 20, gamma = 0.85 },
+    ContainerBag         = { min = 18,  max = 140,  kVanilla = 28, gamma = 0.88 },
     ContainerLiquid      = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
     ContainerMedicalKit  = { min = 45,  max = 175,  kVanilla = 24, gamma = 0.88 },
     Memento              = { min = 2,   max = 22,   kVanilla = 16, gamma = 0.85 },
 }
 
--- Special structural overrides (armored clothing, infrastructure fixtures)
-Curves.ARMORED_CLOTHING = { min = 140, max = 640, kVanilla = 30, gamma = 0.90 }
-Curves.WINTER_RAIN_CLOTHING = { min = 22, max = 145, kVanilla = 22, gamma = 0.85 }
+-- Special structural overrides (armored clothing, infrastructure fixtures, novelty toys)
+Curves.ARMORED_CLOTHING = { min = 160, max = 620, kVanilla = 32, gamma = 0.90 }
+Curves.WINTER_RAIN_CLOTHING = { min = 28, max = 140, kVanilla = 24, gamma = 0.85 }
 Curves.INFRASTRUCTURE_FIXTURE = { min = 120, max = 850, kVanilla = 32, gamma = 0.90 }
+Curves.NOVELTY_TOY = { min = 3, max = 18, kVanilla = 18, gamma = 0.85 }
 
 Curves.CRAFT_MULTIPLIERS = {
     ["Craft.Improvised"]   = 0.42,
@@ -143,6 +150,12 @@ function Curves.resolveBand(details)
     local tags = details.tags or {}
 
     -- Structural domain-scoped overrides (no item IDs!)
+    if cat == "Weapon" and hasTag(tags, "Trade.Novelty") then
+        return Curves.NOVELTY_TOY, "Weapon.NoveltyToy"
+    end
+    if cat == "Literature" and hasTag(tags, "Trade.Novelty") then
+        return Curves.LEAVES.LiteratureOrJunk, "Literature.Novelty"
+    end
     if cat == "Clothing" then
         if hasTag(tags, "Protection.Armored") then
             return Curves.ARMORED_CLOTHING, "Clothing.Armored"
@@ -159,7 +172,7 @@ function Curves.resolveBand(details)
     if prim ~= "" and Curves.LEAVES[prim] then
         return Curves.LEAVES[prim], prim
     end
-    if leaf ~= "" and Curves.LEAVES[leaf] then
+    if leaf ~= "" and Curves.LEAVES[leaf] and (leaf ~= "Ammo" or cat == "Weapon") then
         return Curves.LEAVES[leaf], leaf
     end
     local subKey = cat .. "." .. sub

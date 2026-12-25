@@ -334,7 +334,7 @@ T.equal(clothingDetails.priceHeuristic.status, "ready",
 T.truthy(clothingScore > 4, "clothing protection raises its anchor")
 clothingDetails.rawScore = clothingScore
 local clothingPrice = MarketSense.Pricing.applyBalances(clothingContext, clothingDetails)
-T.truthy(clothingPrice > clothingScore,
+T.truthy(clothingPrice >= 6 and clothingPrice <= 120,
     "clothing pricing maps heuristic utility into its currency band")
 
 local staleClothing = MarketSense.Pricing.applyOverridesOnly(clothingContext, {

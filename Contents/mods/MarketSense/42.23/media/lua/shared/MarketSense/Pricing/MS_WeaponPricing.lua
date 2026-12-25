@@ -68,7 +68,13 @@ local function scoreMelee(ctx, details, demand, demandContribution)
     durabilityIndex = math.max(0.45, math.min(2.2, durabilityIndex))
 
     local dpsCore = ((avgDmg * critFactor * math.pow(reach, 0.7)) / (weightPenalty * twoHandMod * swingMod))
-    local raw = 10.0 + (dpsCore * 20.0 * durabilityIndex) + math.min(24.0, demandContribution * 2.0)
+    local baseFloor = 10.0
+    if avgDmg <= 0.50 and demandContribution <= 1.0 then
+        local nonCombatScale = math.pow(math.max(0.05, avgDmg / 0.55), 1.6)
+        dpsCore = dpsCore * nonCombatScale
+        baseFloor = 2.0
+    end
+    local raw = baseFloor + (dpsCore * 20.0 * durabilityIndex) + math.min(24.0, demandContribution * 2.0)
     local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = DEFAULTS.conditionFloor })
     return math.max(DEFAULTS.floor, raw * stateFactor), {
         avgDamage = avgDmg,

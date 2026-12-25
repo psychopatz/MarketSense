@@ -235,11 +235,26 @@ function Filter.apply(ctx, result)
         return result
     end
 
-    -- Improvised / unsellable items never inflate to Rare/UltraRare via name cues.
+    -- Improvised / unsellable / degraded-state items never inflate to Rare/UltraRare.
     if hasTag(tags, "Trade.Unsellable") then
         tags[#tags + 1] = "Rarity.Common"
         result.rarity = "Common"
         setEvidence(result, { status = "structural", rarity = "Common", source = "unsellable_cap", confidence = 0.90 })
+        result.tags = tags
+        return result
+    end
+
+    local idL = tostring(ctx and ctx.idLower or "")
+    local isDegradedState = string.find(idL, "open", 1, true) ~= nil
+        and (string.find(idL, "canned", 1, true) ~= nil or string.find(idL, "wine", 1, true) ~= nil or string.find(idL, "can", 1, true) ~= nil)
+        or string.find(idL, "melted", 1, true) ~= nil
+        or string.find(idL, "dirty", 1, true) ~= nil
+        or string.find(idL, "_empty", 1, true) ~= nil
+        or string.find(idL, "empty$", 1) ~= nil
+    if isDegradedState then
+        tags[#tags + 1] = "Rarity.Common"
+        result.rarity = "Common"
+        setEvidence(result, { status = "structural", rarity = "Common", source = "degraded_state_cap", confidence = 0.85 })
         result.tags = tags
         return result
     end

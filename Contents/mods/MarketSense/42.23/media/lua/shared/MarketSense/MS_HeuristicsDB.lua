@@ -121,11 +121,6 @@ DB.registerTag("ElectronicsGenerator", {
     minRatio = 0
 })
 
--- Item overrides (flat tokens in tags)
-DB.registerItem("Base.Katana", {
-    price = 450,
-    tags = { "WeaponLongBlade", "Rarity.Rare" },
-    stock = { min = 0, max = 1 }
-})
+-- Zero hardcoded item-ID overrides: all items are priced and tagged structurally.
 
 return DB

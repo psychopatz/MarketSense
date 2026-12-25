@@ -38,7 +38,8 @@ Rules.TEXT_RULES = {
             "tactical", "military", "army", "swat", "combat", "holster", "ammo",
             "bullet", "magazine", "firearm", "rifle", "shotgun", "pistol", "revolver",
             "grenade", "kevlar", "bulletproof", "ballistic", "riot", "bayonet",
-            "suppressor", "silencer", "scope", "holosight", "reddot", "katana", "machete",
+            "suppressor", "silencer", "riflescope", "x2scope", "x4scope", "x8scope",
+            "holosight", "reddot", "katana", "machete",
         },
     },
     {
@@ -55,8 +56,8 @@ Rules.TEXT_RULES = {
         terms = {
             "camping", "tent", "sleepingbag", "canteen", "compass", "waterpurif",
             "campfire", "kindling", "flint", "tarp", "poncho", "backpack", "rucksack",
-            "mre", "ration", "snare", "trap", "fishingrod", "fishingline", "hook",
-            "forage", "survival", "bushcraft", "paracord", "flare",
+            "mre", "fieldration", "combatration", "wiresnare", "snaretrap", "fishingrod",
+            "fishingline", "fishhook", "forage", "survival", "bushcraft", "paracord", "flare",
         },
     },
     {

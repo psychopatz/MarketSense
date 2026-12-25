@@ -54,18 +54,16 @@ pricing.variationEnabled = false
 local noVariation = evaluate("Base.NoVariation")
 T.equal(noVariation, 20, "variation can be disabled without changing the raw score")
 
--- RareItemPremiumPercent scales Rarity.* and Quality.Luxury semantic premiums.
-pricing.rarePremiumMultiplier = 1.0
-local rareDefault = evaluate("Base.RareItem", { "Rarity.Rare" })
-pricing.rarePremiumMultiplier = 2.0
-local rareSteep = evaluate("Base.RareItem", { "Rarity.Rare" })
+-- RareItemPremiumPercent scales Rarity.* multiplicative premiums via MS_LeafCurves.
+local LeafCurves = require "MarketSense/Pricing/MS_LeafCurves"
+local rareDefault = LeafCurves.evaluate(20, { category = "Tool", tags = { "Rarity.Rare" } }, 1.0)
+local rareSteep = LeafCurves.evaluate(20, { category = "Tool", tags = { "Rarity.Rare" } }, 2.0)
 T.truthy(rareSteep > rareDefault,
     "RareItemPremiumPercent scales rare/luxury semantic premiums")
-pricing.rarePremiumMultiplier = 0.0
-local rareFlat = evaluate("Base.RareItem", { "Rarity.Rare" })
-T.equal(rareFlat, 20,
+local rareFlat = LeafCurves.evaluate(20, { category = "Tool", tags = { "Rarity.Rare" } }, 0.0)
+local commonFlat = LeafCurves.evaluate(20, { category = "Tool", tags = { "Rarity.Common" } }, 1.0)
+T.equal(math.floor(rareFlat + 0.5), math.floor(commonFlat + 0.5),
     "RareItemPremiumPercent=0 flattens positive rarity premiums")
-pricing.rarePremiumMultiplier = 1.0
 
 -- Programmatic modifier registration remains available for modders/consumers.
 Modifiers.registerTag("Theme.Swimwear", { add = 7, mult = 1.5, reason = "test seasonal" })

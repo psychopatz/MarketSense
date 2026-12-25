@@ -103,16 +103,22 @@ end
 
 function UsageGraph.isInfrastructureFixture(ctx, details)
     local cat = tostring(details and details.category or "")
-    if cat ~= "Building" and cat ~= "Electronics" and cat ~= "Tool" then
+    local idL = tostring(ctx and ctx.idLower or "")
+    if string.find(idL, "forged", 1, true) ~= nil
+        or string.find(idL, "hairdryer", 1, true) ~= nil
+    then
         return false
     end
-    if textMatchesAny(ctx, INFRASTRUCTURE_NEEDLES) then
-        return true
+    if cat == "Building" then
+        return textMatchesAny(ctx, INFRASTRUCTURE_NEEDLES)
     end
-    local capData = ctx and ctx.capabilities or nil
-    local caps = type(capData) == "table" and capData.capabilities or nil
-    if type(caps) == "table" and #caps >= 2 then
-        return true
+    if cat == "Electronics" then
+        return string.find(idL, "generator", 1, true) ~= nil
+            or string.find(idL, "solarpanel", 1, true) ~= nil
+            or string.find(idL, "windturbine", 1, true) ~= nil
+    end
+    if cat == "Tool" then
+        return string.find(idL, "anvil", 1, true) ~= nil
     end
     return false
 end

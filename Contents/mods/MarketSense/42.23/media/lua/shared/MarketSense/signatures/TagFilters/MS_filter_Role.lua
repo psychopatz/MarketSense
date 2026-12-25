@@ -32,7 +32,8 @@ local LIGHT_NEEDLES = {
 }
 
 local REPAIR_NEEDLES = {
-    "woodglue", "glue", "epoxy", "ducttape", "scotch", "tape", "solder",
+    "woodglue", "glue", "epoxy", "ducttape", "scotchtape", "fiberglasstape",
+    "adhesivetape", "maskingtape", "electricaltape", "solder",
     "weldingrod", "thread", "twine", "denimstrips", "leatherstrips", "patch",
     "whetstone", "sharpening", "guncleaning", "nails", "screws", "bolts",
     "tirepatch", "sealant", "caulk", "putty", "brazing", "rivet",

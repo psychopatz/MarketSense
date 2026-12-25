@@ -23,12 +23,13 @@ function H.matchTerm(text, term)
         local beforeBoundary = start == 1 or not isLetter(before)
         local afterBoundary = after == "" or not isLetter(after)
 
-        -- `camo` accepts CamoPants but rejects Guacamole; `fur` requires both boundaries.
+        -- `camo` accepts CamoPants but rejects Guacamole; short terms (<= 4 chars)
+        -- require both word boundaries to avoid gin/ginger, saw/sawfly, jack/jacket.
         if term == "camo" then
             if beforeBoundary then return start end
-        elseif term == "fur" then
+        elseif #term <= 4 then
             if beforeBoundary and afterBoundary then return start end
-        elseif beforeBoundary or #term >= 5 then
+        elseif beforeBoundary or #term >= 6 then
             return start
         end
         start = string.find(text, term, start + 1, true)

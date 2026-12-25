@@ -23,14 +23,14 @@ local UNSELLABLE_NEEDLES = {
 
 local LUXURY_NEEDLES = {
     "platinum", "diamond", "emerald", "ruby", "sapphire",
-    "pearl", "amethyst", "gemstone", "jewelry", "jewellery", "necklace",
+    "amethyst", "gemstone", "jewelry", "jewellery", "necklace",
     "earring", "bracelet", "brooch", "locket", "tiara", "crown", "signet",
     "pocketwatch", "luxury", "antique", "finewine", "champagne",
-    "bourbon", "whiskey", "scotch", "brandy", "cognac", "caviar", "truffle",
+    "bourbon", "whiskey", "brandy", "cognac", "caviar", "truffle",
 }
 
 local WORD_LUXURY_NEEDLES = {
-    "gold", "silver", "cigar",
+    "gold", "silver", "cigar", "pearl", "scotch",
 }
 
 local function matchesWordToken(text, word)
@@ -70,7 +70,8 @@ local NOVELTY_NEEDLES = {
     "ornament", "statue", "plaque", "memento", "novelty", "costume", "partyhat",
     "balloon", "confetti", "souvenir", "snowglobe", "bobblehead", "gnome",
     "flamingo", "pictureframe", "photo", "postcard", "polaroid", "doodle",
-    "crayon", "chalk", "marbles", "cube", "pinbadge", "keychain", "sticker",
+    "crayon", "chalk", "marbles", "rubik", "pinbadge", "keychain", "sticker",
+    "capgun",
 }
 
 local SPECIALTY_MED_NEEDLES = {
@@ -151,16 +152,41 @@ function Filter.apply(ctx, result)
     end
 
     -- 3. Trade.Luxury (jewelry, fine watches, precious metals, rare antiques/fine spirits)
-    local isLuxury = textMatchesAny(ctx, LUXURY_NEEDLES)
+    local idLower = tostring(ctx and ctx.idLower or "")
+    local isDecorSurface = (cat == "Building") and (
+        string.find(idLower, "wallpaper", 1, true) ~= nil
+        or string.find(idLower, "paint", 1, true) ~= nil
+        or string.find(idLower, "curtain", 1, true) ~= nil
+    )
+    local isNonJewelryGarment = (cat == "Clothing")
+        and string.find(prim, "Jewelry", 1, true) == nil
+        and not TagEvidence.has(ctx, "jewelry")
+        and string.find(idLower, "ring_", 1, true) == nil
+        and string.find(idLower, "necklace", 1, true) == nil
+        and string.find(idLower, "earring", 1, true) == nil
+        and string.find(idLower, "bracelet", 1, true) == nil
+        and string.find(idLower, "watch", 1, true) == nil
+        and string.find(idLower, "glasses_", 1, true) == nil
+        and string.find(idLower, "crown", 1, true) == nil
+        and string.find(idLower, "tiara", 1, true) == nil
+        and string.find(idLower, "locket", 1, true) == nil
+    local isTape = string.find(idLower, "tape", 1, true) ~= nil
+    local isLuxury = (not isDecorSurface and not isNonJewelryGarment and not isTape) and (
+        textMatchesAny(ctx, LUXURY_NEEDLES)
         or (cat ~= "Food" and cat ~= "Medical" and matchesWordAny(ctx, WORD_LUXURY_NEEDLES))
         or string.find(prim, "Jewelry", 1, true) ~= nil
         or TagEvidence.has(ctx, "jewelry")
+    )
     if isLuxury then
         addUnique(tags, "Trade.Luxury")
     end
 
     -- 4. Trade.Novelty (cosmetics, toys, plushies, pet items, purely decorative props/paint/wallpaper)
+    local isEmptySeedPacket = (cat == "Literature")
+        and string.find(idLower, "seed", 1, true) ~= nil
+        and string.find(idLower, "empty", 1, true) ~= nil
     local isNovelty = textMatchesAny(ctx, NOVELTY_NEEDLES)
+        or isEmptySeedPacket
         or prim == "Memento"
         or prim == "LiteratureOrJunk"
         or prim == "LiteratureFlier"
