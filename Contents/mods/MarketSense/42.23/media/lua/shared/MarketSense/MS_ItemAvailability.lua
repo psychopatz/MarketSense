@@ -4,10 +4,6 @@ require "MarketSense/MS_Core"
 local Records = require "MarketSense/MS_ItemAvailability_Records"
 local Scanners = require "MarketSense/MS_ItemAvailability_Scanners"
 
-local function _sortAsc(left, right)
-    return left < right
-end
-
 MarketSense = MarketSense or {}
 MarketSense.ItemAvailability = MarketSense.ItemAvailability or {}
 
@@ -238,10 +234,10 @@ function Availability.get(fullType)
     else
         recordRarity, raritySource, rarityConfidence, rarityEvidence = Records.lootRarity(nil)
     end
-    PC_Util.sort(channels, _sortAsc)
-    PC_Util.sort(references, _sortAsc)
-    PC_Util.sort(exclusions, _sortAsc)
-    PC_Util.sort(engineSignals, _sortAsc)
+    PC_Util.sort(channels)
+    PC_Util.sort(references)
+    PC_Util.sort(exclusions)
+    PC_Util.sort(engineSignals)
 
     local status = #exclusions > 0 and "excluded"
         or #channels > 0 and "obtainable" or "uncertain"

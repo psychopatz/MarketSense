@@ -3,10 +3,6 @@ local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 
 local Sanitize = {}
 
-local function _sortAsc(a, b)
-    return a < b
-end
-
 function Sanitize.trim(value)
     return (string.gsub(tostring(value or ""), "^%s*(.-)%s*$", "%1"))
 end
@@ -130,7 +126,7 @@ local function sanitizeTagList(raw)
         end
     end
     if #out == 0 then return nil end
-    PC_Util.sort(out, _sortAsc)
+    PC_Util.sort(out)
     return out
 end
 
@@ -213,7 +209,7 @@ local function sanitizeStringSetList(raw, maxLen)
             out[#out + 1] = candidate
         end
     end
-    PC_Util.sort(out, _sortAsc)
+    PC_Util.sort(out)
     return out
 end
 

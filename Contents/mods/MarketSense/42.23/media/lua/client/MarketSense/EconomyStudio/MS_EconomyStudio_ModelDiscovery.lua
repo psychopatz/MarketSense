@@ -26,9 +26,7 @@ local function _sortNameRows(a, b)
     return tostring(a.key or "") < tostring(b.key or "")
 end
 
-local function trim(value)
-    return (string.gsub(tostring(value or ""), "^%s*(.-)%s*$", "%1"))
-end
+local trim = PC_Util.trim
 
 local function activeModSet()
     local set = { Vanilla = true, Base = true }

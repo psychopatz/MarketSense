@@ -7,9 +7,6 @@ require "MarketSense/signatures/tags/MS_TagMapper"
 require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Text"
 
 MarketSense = MarketSense or {}
-local function _sortAsc(left, right)
-    return left < right
-end
 
 local Domain = {}
 local Core = MarketSense.Core
@@ -125,7 +122,7 @@ function Domain.buildSourceManifestHash(itemsByFullType, activeState)
         }, "|")
     end
 
-    PC_Util.sort(parts, _sortAsc)
+    PC_Util.sort(parts)
 
     if activeState and activeState.gameVersion then
         parts[#parts + 1] = "game|" .. tostring(activeState.gameVersion)

@@ -3,9 +3,6 @@ require "MarketSense/MS_Core"
 require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Text"
 
 MarketSense = MarketSense or {}
-local function _sortAsc(left, right)
-    return left < right
-end
 
 local State = {}
 local Text = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Text"
@@ -108,7 +105,7 @@ function State.getActiveModsList()
         end
     end
 
-    PC_Util.sort(active, _sortAsc)
+    PC_Util.sort(active)
     return active
 end
 
@@ -176,8 +173,8 @@ function State.diffActiveMods(previous, current)
         end
     end
 
-    PC_Util.sort(added, _sortAsc)
-    PC_Util.sort(removed, _sortAsc)
+    PC_Util.sort(added)
+    PC_Util.sort(removed)
     return added, removed
 end
 

@@ -91,14 +91,6 @@ local INTRINSIC_POLICY_KEYS = {
     marketModifiers = true,
 }
 
-local function _sortAsc(left, right)
-    return left < right
-end
-
-local function _sortKeyStr(left, right)
-    return tostring(left) < tostring(right)
-end
-
 local function appendConfigSignature(parts, prefix, value, seen, excluded)
     local valueType = type(value)
     if valueType == "function" or valueType == "userdata" or valueType == "thread" then
@@ -113,7 +105,7 @@ local function appendConfigSignature(parts, prefix, value, seen, excluded)
 
     local keys = {}
     for key in pairs(value) do keys[#keys + 1] = key end
-    PC_Util.sort(keys, _sortKeyStr)
+    PC_Util.sort(keys, PC_Util.compareStringAsc)
     for _, key in ipairs(keys) do
         local keyText = tostring(key)
         if keyText ~= "MasterList" and keyText ~= "ItemRegistryRevision"
@@ -127,7 +119,7 @@ end
 function Shared.buildPricingConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {})
-    PC_Util.sort(parts, _sortAsc)
+    PC_Util.sort(parts)
     return Text.stableHash(parts)
 end
 
@@ -137,7 +129,7 @@ end
 function Shared.buildIntrinsicConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {}, INTRINSIC_POLICY_KEYS)
-    PC_Util.sort(parts, _sortAsc)
+    PC_Util.sort(parts)
     return Text.stableHash(parts)
 end
 

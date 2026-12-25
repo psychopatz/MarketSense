@@ -11,10 +11,6 @@ local addAudit = Utils.addAudit
 
 local H = {}
 
-local function _sortAsc(left, right)
-    return left < right
-end
-
 H.RARE_PREMIUM_TAGS = {
     ["Rarity.Uncommon"] = true,
     ["Rarity.Rare"] = true,
@@ -122,7 +118,7 @@ function H.uniqueTags(details)
     end
     for _, tag in ipairs(details and details.tags or {}) do append(tag) end
     for _, tag in ipairs(details and details.expandedTags or {}) do append(tag) end
-    PC_Util.sort(values, _sortAsc)
+    PC_Util.sort(values)
     return values
 end
 

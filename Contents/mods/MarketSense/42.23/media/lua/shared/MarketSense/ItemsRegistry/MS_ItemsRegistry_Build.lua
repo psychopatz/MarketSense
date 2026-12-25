@@ -6,10 +6,6 @@ local Availability = require "MarketSense/MS_ItemAvailability"
 local Audit = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_BuildAudit"
 local Entries = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_BuildEntries"
 
-local function _sortAsc(left, right)
-    return left < right
-end
-
 local function _sortGroupItem(left, right)
     return tostring(left.item) < tostring(right.item)
 end
@@ -302,7 +298,7 @@ function Build.writeCatalog(grouped, activeState, sourceManifestHash)
         for groupKey in pairs(payload.groups or {}) do
             keys[#keys + 1] = groupKey
         end
-        PC_Util.sort(keys, _sortAsc)
+        PC_Util.sort(keys)
 
         for _, groupKey in ipairs(keys) do
             local group = payload.groups[groupKey]

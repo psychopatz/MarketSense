@@ -25,10 +25,6 @@ local JSON_LIMITS = {
     maxCollection = 250000,
 }
 
-local function _sortAsc(a, b)
-    return tostring(a) < tostring(b)
-end
-
 local function copyTags(tags)
     local out = {}
     if type(tags) ~= "table" then return out end
@@ -92,7 +88,7 @@ function Export.BuildSnapshot()
     for fullType in pairs(itemsMap) do
         keys[#keys + 1] = tostring(fullType)
     end
-    PC_Util.sort(keys, _sortAsc)
+    PC_Util.sort(keys, PC_Util.compareStringAsc)
 
     local rows = {}
     for i = 1, #keys do
