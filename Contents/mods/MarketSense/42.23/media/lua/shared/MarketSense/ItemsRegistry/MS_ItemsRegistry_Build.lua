@@ -1,7 +1,10 @@
+-- MarketSense ItemsRegistry build facade: generation stepping, merge, and catalog write.
 local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
 local Availability = require "MarketSense/MS_ItemAvailability"
+local Audit = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_BuildAudit"
+local Entries = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_BuildEntries"
 
 local function _sortAsc(left, right)
     return left < right
@@ -18,321 +21,8 @@ local TagUtils = Shared.TagUtils
 local Config = Shared.Config
 local Pricing = Shared.Pricing
 
-local GENERIC_FOOD_TAGS = {
-    Food = true,
-    FoodPerishable = true,
-    FoodNonPerishable = true,
-}
-
-local function jsonBool(value)
-    return value and "true" or "false"
-end
-
-local function jsonNumber(value)
-    return tostring(tonumber(value) or 0)
-end
-
-local function jsonArray(values)
-    local parts = {}
-    for _, value in ipairs(values or {}) do
-        parts[#parts + 1] = Shared.jsonString(value)
-    end
-    return "[" .. table.concat(parts, ", ") .. "]"
-end
-
-local function jsonField(lines, name, value, suffix)
-    lines[#lines + 1] = "      " .. Shared.jsonString(name) .. ": " .. value .. (suffix or ",")
-end
-
-local function collectFoodAuditEntry(ctx, tagInfo, primary, fileEntry)
-    if not GENERIC_FOOD_TAGS[tostring(primary or "")] then
-        return nil
-    end
-
-    local details = tagInfo and tagInfo.details or {}
-    return {
-        fullType = ctx.fullType,
-        primary = primary,
-        path = fileEntry and fileEntry.path or "",
-        stage = details.stage or "",
-        source = details.source or "",
-        reason = details.reason or "",
-        displayCategory = ctx.displayCategory,
-        itemType = ctx.itemType,
-        description = ctx.description,
-        foodType = ctx.foodType,
-        lootType = ctx.lootType,
-        eatType = ctx.eatType,
-        isDung = ctx.isDung == true,
-        doubleClickRecipe = ctx.doubleClickRecipe,
-        replaceOnUse = ctx.replaceOnUse,
-        replaceOnCooked = ctx.replaceOnCooked,
-        onCooked = ctx.onCooked,
-        evolvedRecipe = ctx.evolvedRecipe,
-        evolvedRecipeName = ctx.evolvedRecipeName,
-        customEatSound = ctx.customEatSound,
-        hunger = ctx.hunger,
-        thirst = ctx.thirst,
-        calories = ctx.calories,
-        carbohydrates = ctx.carbohydrates,
-        lipids = ctx.lipids,
-        proteins = ctx.proteins,
-        foodVariantEvidence = ctx.foodVariantEvidence,
-        daysFresh = ctx.daysFresh,
-        daysRotten = ctx.daysRotten,
-        foodDaysFresh = ctx.foodDaysFresh,
-        foodDaysRotten = ctx.foodDaysRotten,
-        hasFoodNutritionEvidence = ctx.hasFoodNutritionEvidence == true,
-        hasFoodSpoilageEvidence = ctx.hasFoodSpoilageEvidence == true,
-        hasFoodRecipeEvidence = ctx.hasFoodRecipeEvidence == true,
-        isCannedFood = ctx.isCannedFood == true,
-        isPackaged = ctx.isPackaged == true,
-        isCantEat = ctx.isCantEat == true,
-        isCookable = ctx.isCookable == true,
-        canAge = ctx.canAge == true,
-        instanceCreated = ctx.instanceCreated == true,
-        isFoodInstance = ctx.isFoodInstance == true,
-        admissionAccepted = details.admissionAccepted == true,
-        admissionReason = details.admissionReason or "",
-        admissionVetoHits = Shared.copyArray(details.admissionVetoHits or {}),
-        admissionSignalHits = Shared.copyArray(details.admissionSignalHits or {}),
-        labelCorrectionAction = details.labelCorrectionAction or "",
-        labelCorrectionFrom = details.labelCorrectionFrom or "",
-        labelCorrectionTo = details.labelCorrectionTo or "",
-        labelCorrectionReason = details.labelCorrectionReason or "",
-        labelCorrectionHits = Shared.copyArray(details.labelCorrectionHits or {}),
-        tags = Shared.copyArray(ctx.normalizedTagList or {}),
-    }
-end
-
-local function serializeFoodAudit(entries)
-    local lines = {
-        "{",
-        "  \"generatedAt\": " .. Shared.jsonString(Shared.getTimestamp()) .. ",",
-        "  \"signatureVersion\": " .. Shared.jsonString(Registry.SIGNATURE_VERSION) .. ",",
-        "  \"genericFoodCount\": " .. tostring(#(entries or {})) .. ",",
-        "  \"entries\": [",
-    }
-
-    for index, entry in ipairs(entries or {}) do
-        lines[#lines + 1] = "    {"
-        jsonField(lines, "fullType", Shared.jsonString(entry.fullType))
-        jsonField(lines, "primary", Shared.jsonString(entry.primary))
-        jsonField(lines, "path", Shared.jsonString(entry.path))
-        jsonField(lines, "stage", Shared.jsonString(entry.stage))
-        jsonField(lines, "source", Shared.jsonString(entry.source))
-        jsonField(lines, "reason", Shared.jsonString(entry.reason))
-        jsonField(lines, "displayCategory", Shared.jsonString(entry.displayCategory))
-        jsonField(lines, "itemType", Shared.jsonString(entry.itemType))
-        jsonField(lines, "description", Shared.jsonString(entry.description))
-        jsonField(lines, "foodType", Shared.jsonString(entry.foodType))
-        jsonField(lines, "lootType", Shared.jsonString(entry.lootType))
-        jsonField(lines, "eatType", Shared.jsonString(entry.eatType))
-        jsonField(lines, "isDung", jsonBool(entry.isDung))
-        jsonField(lines, "doubleClickRecipe", Shared.jsonString(entry.doubleClickRecipe))
-        jsonField(lines, "replaceOnUse", Shared.jsonString(entry.replaceOnUse))
-        jsonField(lines, "replaceOnCooked", Shared.jsonString(entry.replaceOnCooked))
-        jsonField(lines, "onCooked", Shared.jsonString(entry.onCooked))
-        jsonField(lines, "evolvedRecipe", Shared.jsonString(entry.evolvedRecipe))
-        jsonField(lines, "evolvedRecipeName", Shared.jsonString(entry.evolvedRecipeName))
-        jsonField(lines, "customEatSound", Shared.jsonString(entry.customEatSound))
-        jsonField(lines, "hunger", jsonNumber(entry.hunger))
-        jsonField(lines, "thirst", jsonNumber(entry.thirst))
-        jsonField(lines, "calories", jsonNumber(entry.calories))
-        jsonField(lines, "carbohydrates", jsonNumber(entry.carbohydrates))
-        jsonField(lines, "lipids", jsonNumber(entry.lipids))
-        jsonField(lines, "proteins", jsonNumber(entry.proteins))
-        local variantEvidence = entry.foodVariantEvidence or {}
-        jsonField(lines, "foodVariantStatus", Shared.jsonString(variantEvidence.status))
-        jsonField(lines, "foodVariantSource", Shared.jsonString(variantEvidence.sourceFullType))
-        jsonField(lines, "foodVariantRelation", Shared.jsonString(variantEvidence.relation))
-        jsonField(lines, "foodVariantConfidence", jsonNumber(variantEvidence.confidence))
-        jsonField(lines, "foodVariantFields", jsonArray(variantEvidence.fields))
-        jsonField(lines, "foodVariantCandidateCount", jsonNumber(#(variantEvidence.candidates or {})))
-        jsonField(lines, "foodVariantConflictCount", jsonNumber(#(variantEvidence.conflicts or {})))
-        jsonField(lines, "daysFresh", jsonNumber(entry.daysFresh))
-        jsonField(lines, "daysRotten", jsonNumber(entry.daysRotten))
-        jsonField(lines, "foodDaysFresh", jsonNumber(entry.foodDaysFresh))
-        jsonField(lines, "foodDaysRotten", jsonNumber(entry.foodDaysRotten))
-        jsonField(lines, "hasFoodNutritionEvidence", jsonBool(entry.hasFoodNutritionEvidence))
-        jsonField(lines, "hasFoodSpoilageEvidence", jsonBool(entry.hasFoodSpoilageEvidence))
-        jsonField(lines, "hasFoodRecipeEvidence", jsonBool(entry.hasFoodRecipeEvidence))
-        jsonField(lines, "isCannedFood", jsonBool(entry.isCannedFood))
-        jsonField(lines, "isPackaged", jsonBool(entry.isPackaged))
-        jsonField(lines, "isCantEat", jsonBool(entry.isCantEat))
-        jsonField(lines, "isCookable", jsonBool(entry.isCookable))
-        jsonField(lines, "canAge", jsonBool(entry.canAge))
-        jsonField(lines, "instanceCreated", jsonBool(entry.instanceCreated))
-        jsonField(lines, "isFoodInstance", jsonBool(entry.isFoodInstance))
-        jsonField(lines, "admissionAccepted", jsonBool(entry.admissionAccepted))
-        jsonField(lines, "admissionReason", Shared.jsonString(entry.admissionReason))
-        jsonField(lines, "admissionVetoHits", jsonArray(entry.admissionVetoHits))
-        jsonField(lines, "admissionSignalHits", jsonArray(entry.admissionSignalHits))
-        jsonField(lines, "labelCorrectionAction", Shared.jsonString(entry.labelCorrectionAction))
-        jsonField(lines, "labelCorrectionFrom", Shared.jsonString(entry.labelCorrectionFrom))
-        jsonField(lines, "labelCorrectionTo", Shared.jsonString(entry.labelCorrectionTo))
-        jsonField(lines, "labelCorrectionReason", Shared.jsonString(entry.labelCorrectionReason))
-        jsonField(lines, "labelCorrectionHits", jsonArray(entry.labelCorrectionHits))
-        jsonField(lines, "tags", jsonArray(entry.tags), "")
-        lines[#lines + 1] = "    }" .. (index < #entries and "," or "")
-    end
-
-    lines[#lines + 1] = "  ]"
-    lines[#lines + 1] = "}"
-    return table.concat(lines, "\n")
-end
-
-function Build.applyRuntimeOverride(fullType, data, runtimeRules)
-    local intrinsicScore = tonumber(data.intrinsicScore or data.basePrice)
-        or (Config.pricing.minPrice or 1)
-    local liveData = {
-        item = fullType,
-        intrinsicScore = intrinsicScore,
-        basePrice = intrinsicScore,
-        rawScore = intrinsicScore,
-        tags = Shared.copyArray(data.tags or {}),
-        stockRange = {
-            min = math.max(0, tonumber(data.stockRange and data.stockRange.min) or 0),
-            max = math.max(0, tonumber(data.stockRange and data.stockRange.max) or 0),
-        },
-        vesselPricing = Core.deepCopy(data.vesselPricing),
-        isActualLiquid = data.isActualLiquid == true,
-        foodState = data.foodState,
-        exactPrice = data.exactPrice,
-    }
-
-    if not runtimeRules or type(runtimeRules.getOverride) ~= "function" then
-        return liveData
-    end
-
-    local override = runtimeRules.getOverride(fullType)
-    if type(override) ~= "table" then
-        return liveData
-    end
-
-    if type(override.tags) == "table" and #override.tags > 0 then
-        liveData.tags = TagUtils.unique(override.tags)
-    else
-        local merged = Shared.copyArray(liveData.tags)
-        if type(override.addTags) == "table" and #override.addTags > 0 then
-            for _, tag in ipairs(override.addTags) do
-                merged[#merged + 1] = tostring(tag)
-            end
-        end
-
-        if type(override.removeTags) == "table" and #override.removeTags > 0 then
-            local removeSet = {}
-            for _, tag in ipairs(override.removeTags) do
-                local text = tostring(tag or "")
-                if text ~= "" then
-                    removeSet[text] = true
-                end
-            end
-
-            local filtered = {}
-            for _, tag in ipairs(merged) do
-                if not removeSet[tostring(tag or "")] then
-                    filtered[#filtered + 1] = tag
-                end
-            end
-            merged = filtered
-        end
-
-        liveData.tags = TagUtils.unique(merged)
-    end
-
-    if type(override.price) == "number" then
-        -- An exact runtime rule is final policy, not intrinsic item value.
-        -- Keep the persisted score intact so removing the rule or changing a
-        -- sandbox multiplier cannot permanently bake the override into the
-        -- definition cache.
-        liveData.exactPrice = math.max(Config.pricing.minPrice or 1, Core.round(override.price))
-    end
-
-    if type(override.stock) == "table" then
-        if override.stock.min ~= nil then
-            liveData.stockRange.min = math.max(0, math.floor(tonumber(override.stock.min) or 0))
-        end
-        if override.stock.max ~= nil then
-            liveData.stockRange.max = math.max(0, math.floor(tonumber(override.stock.max) or 0))
-        end
-        if liveData.stockRange.min > liveData.stockRange.max then
-            liveData.stockRange.min = liveData.stockRange.max
-        end
-    end
-
-    return liveData
-end
-
-function Build.buildLiveEntry(fullType, itemData, sourceOrigin, category, primary, sharedTags, sharedExpandedTags, sharedHierarchy)
-    local moduleName, typeName = Core.splitFullType(fullType)
-    local intrinsicScore = tonumber(itemData.intrinsicScore or itemData.basePrice)
-        or (Config.pricing.minPrice or 1)
-
-    local tags = sharedTags or Shared.copyArray(itemData.tags or {})
-    local resolvedPrimary = primary or Shared.getPrimaryTag(tags)
-    local resolvedCategory = category or TagUtils.categoryFromPrimary(resolvedPrimary)
-    local expandedTags = sharedExpandedTags or TagUtils.expandHierarchy(tags)
-    local hierarchy = sharedHierarchy
-    if not hierarchy and MarketSense.TagMapper and MarketSense.TagMapper.getDefinition then
-        hierarchy = MarketSense.TagMapper.getDefinition(resolvedPrimary)
-    end
-
-    local stockRange = itemData.stockRange
-    local baseMin = math.max(0, tonumber(stockRange and stockRange.min) or 0)
-    local baseMax = math.max(baseMin, tonumber(stockRange and stockRange.max) or 0)
-    local stockMult = tonumber(Config and Config.stock and Config.stock.globalMultiplier) or 1.0
-    local stockCap = tonumber(Config and Config.stock and Config.stock.maxCap) or 100
-    local scaledMax = math.min(stockCap, math.max(0, math.floor((baseMax * stockMult) + 0.5)))
-    local scaledMin = math.min(scaledMax, math.max(0, math.floor((baseMin * stockMult) + 0.5)))
-
-    local entry = {
-        fullType = fullType,
-        moduleName = moduleName,
-        typeName = typeName,
-        sourceModId = sourceOrigin or moduleName,
-        sourceModName = sourceOrigin == "Vanilla" and "Project Zomboid (Vanilla)" or tostring(sourceOrigin or moduleName),
-        category = resolvedCategory,
-        primary = resolvedPrimary,
-        tags = tags,
-        expandedTags = expandedTags,
-        subcategory = (type(hierarchy) == "table" and hierarchy.subcategory) or itemData.subcategory or "General",
-        leaf = (type(hierarchy) == "table" and hierarchy.leaf) or itemData.leaf or resolvedPrimary,
-        primaryPrefix = (type(hierarchy) == "table" and hierarchy.primaryPrefix) or itemData.primaryPrefix,
-        intrinsicScore = intrinsicScore,
-        basePrice = intrinsicScore,
-        price = Config.pricing.minPrice or 1,
-        rawScore = intrinsicScore,
-        exactPrice = itemData.exactPrice,
-        foodState = itemData.foodState,
-        confidence = 1,
-        baseStock = { min = baseMin, max = baseMax },
-        stock = { min = scaledMin, max = scaledMax },
-        vesselPricing = itemData.vesselPricing,
-        isActualLiquid = itemData.isActualLiquid == true,
-        pricingSource = itemData.exactPrice ~= nil and "override" or "intrinsic-cache",
-        availability = itemData.availability or Availability.get(fullType),
-        source = "pzs1-cache",
-    }
-
-    if Pricing and type(Pricing.finalizeCatalogEntryPrice) == "function" then
-        local effectivePrice, sourceLabel = Pricing.finalizeCatalogEntryPrice(entry)
-        entry.price = effectivePrice or (Config.pricing.minPrice or 1)
-        entry.pricingSource = sourceLabel or entry.pricingSource
-    elseif Pricing and type(Pricing.finalizeIntrinsicSnapshot) == "function" then
-        local finalized = Pricing.finalizeIntrinsicSnapshot(entry, false)
-        if type(finalized) == "table" then
-            entry.price = tonumber(finalized.price) or entry.price
-            entry.subcategory = finalized.subcategory or entry.subcategory
-            entry.leaf = finalized.leaf or entry.leaf
-            entry.primaryPrefix = finalized.primaryPrefix or entry.primaryPrefix
-        end
-    end
-    if MarketSense.PolicyEngine and type(MarketSense.PolicyEngine.IsEntryBlocked) == "function" then
-        entry.policyBlocked = MarketSense.PolicyEngine.IsEntryBlocked(entry) == true
-    end
-    return entry
-end
+Build.applyRuntimeOverride = Entries.applyRuntimeOverride
+Build.buildLiveEntry = Entries.buildLiveEntry
 
 local function liveItems()
     if type(getAllItems) ~= "function" then return nil end
@@ -466,15 +156,13 @@ local function collectOneItem(job, scriptItem)
     local intrinsicFileEntry = Shared.toFileEntry(intrinsicPrimary, snapshot.tags)
     local origin = Shared.getOriginFromContext(ctx)
     if job.foodAudit then
-        local auditEntry = collectFoodAuditEntry(ctx, tagInfo, primary, fileEntry)
+        local auditEntry = Audit.collectFoodAuditEntry(ctx, tagInfo, primary, fileEntry)
         if auditEntry then job.foodAudit[#job.foodAudit + 1] = auditEntry end
     end
 
     job.generated[ctx.fullType] = {
         item = ctx.fullType,
-        -- Persist only the definition-derived snapshot. Runtime rules are
-        -- reapplied when the lean files are loaded, so policy edits are not
-        -- baked into the next intrinsic cache generation.
+        -- Persist only the definition-derived snapshot; runtime rules reapply on load.
         intrinsicScore = snapshot.intrinsicScore,
         basePrice = snapshot.intrinsicScore,
         rawScore = snapshot.rawScore,
@@ -524,7 +212,7 @@ function Build.stepGeneration(job, maxItems, maxMs)
         end
         if job.index < job.total then return false end
         if job.foodAudit then
-            IO.writeFile(Registry.AUDIT_PATH, serializeFoodAudit(job.foodAudit))
+            IO.writeFile(Registry.AUDIT_PATH, Audit.serializeFoodAudit(job.foodAudit))
         end
         job.phase = "done"
         job.done = true

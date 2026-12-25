@@ -1,432 +1,11 @@
--- MS_TagMapper.lua
--- Flat token taxonomy for MarketSense.
--- Each item is classified into a flat display token (e.g. "WeaponAxe", "FoodPerishableMeat").
--- TOKEN_TO_ROOT maps each token to its root category (the top-level grouping).
--- TOKEN_PARENTS maps each token to its immediate parents for pricing hierarchy expansion.
+-- Flat token taxonomy facade for MarketSense TagMapper.
+local TOKEN_TO_ROOT = require "MarketSense/signatures/tags/MS_TagMapper_Roots"
+local TOKEN_PARENTS = require "MarketSense/signatures/tags/MS_TagMapper_Parents"
 
 MarketSense = MarketSense or {}
 MarketSense.TagMapper = MarketSense.TagMapper or {}
 
 local TagMapper = MarketSense.TagMapper
-
--- ============================================================
--- Root category lookup: flat token → top-level category name
--- ============================================================
-local TOKEN_TO_ROOT = {
-    -- Weapon
-    Weapon = "Weapon",
-    Ammo = "Weapon", AmmoBox = "Weapon", AmmoCarton = "Weapon", AmmoMag = "Weapon",
-    WeaponAxe = "Weapon", WeaponBlunt = "Weapon", WeaponSmallBlunt = "Weapon",
-    WeaponLongBlade = "Weapon", WeaponSmallBlade = "Weapon",
-    WeaponSpear = "Weapon", WeaponCrafted = "Weapon", WeaponImprovised = "Weapon",
-    WeaponUnarmed = "Weapon", BrokenWeapon = "Weapon",
-    WeaponMelee = "Weapon", WeaponRanged = "Weapon",
-    Firearm = "Weapon", FirearmHandgun = "Weapon", FirearmRifle = "Weapon", FirearmShotgun = "Weapon",
-    Explosive = "Weapon", WeaponExplosive = "Weapon", WeaponPart = "Weapon",
-    -- Beverage (filed under Food for registry output)
-    Beverage = "Food",
-    BeverageWater = "Food", BeverageMilk = "Food", BeverageDairy = "Food", BeverageCoffee = "Food",
-    BeverageTea = "Food", BeverageSoftDrink = "Food", BeverageJuice = "Food",
-    BeverageBeer = "Food", BeverageWine = "Food", BeverageAlcohol = "Food", BeverageSoda = "Food",
-    BeverageCocktail = "Food", BeverageEnergyDrink = "Food", BeverageBox = "Food",
-    -- Liquid contents (the vessel remains Container/ContainerLiquid only
-    -- when no primary fluid is present at runtime)
-    Liquid = "Liquid", LiquidBeverage = "Liquid", LiquidWater = "Liquid",
-    LiquidTaintedWater = "Liquid", LiquidCarbonatedWater = "Liquid",
-    LiquidSoda = "Liquid", LiquidJuice = "Liquid", LiquidSyrup = "Liquid", LiquidMilk = "Liquid",
-    LiquidCoffee = "Liquid", LiquidTea = "Liquid", LiquidBeer = "Liquid",
-    LiquidWine = "Liquid", LiquidAlcohol = "Liquid", LiquidBlood = "Liquid",
-    LiquidAnimalBlood = "Liquid", LiquidAnimalGrease = "Liquid",
-    LiquidFuel = "Liquid", LiquidDye = "Liquid", LiquidHairDye = "Liquid",
-    LiquidChemical = "Liquid", LiquidMedical = "Liquid", LiquidIndustrial = "Liquid",
-    LiquidUnknown = "Liquid",
-    -- Clothing
-    Clothing = "Clothing",
-    ClothingFullBody = "Clothing", ClothingOuterwear = "Clothing", ClothingVest = "Clothing",
-    ClothingTop = "Clothing", ClothingBottom = "Clothing", ClothingFootwear = "Clothing",
-    ClothingSocks = "Clothing", ClothingHead = "Clothing", ClothingHands = "Clothing",
-    ClothingUnderwear = "Clothing",
-    Accessory = "Clothing", AccessoryNeck = "Clothing", AccessoryLegs = "Clothing",
-    AccessoryTop = "Clothing", AccessoryArms = "Clothing", AccessoryHands = "Clothing",
-    AccessoryHead = "Clothing", AccessoryFace = "Clothing", AccessoryJewelry = "Clothing",
-    ProtectiveGear = "Clothing", ProtectiveGearLegs = "Clothing", ProtectiveGearTop = "Clothing",
-    ProtectiveGearArms = "Clothing", ProtectiveGearHands = "Clothing",
-    ProtectiveGearHead = "Clothing", ProtectiveGearFace = "Clothing",
-    ProtectiveGearNeck = "Clothing", ProtectiveGearUnderwear = "Clothing",
-    ProtectiveGearBottom = "Clothing", ProtectiveGearOuterwear = "Clothing",
-    -- Container
-    Container = "Container", ContainerBag = "Container", ContainerBagBackpack = "Container",
-    ContainerBagBandolier = "Container", ContainerBagDuffel = "Container",
-    ContainerBagFanny = "Container", ContainerBagSatchel = "Container",
-    ContainerBagUtility = "Container", ContainerMedicalKit = "Container",
-    ContainerCooler = "Container", ContainerToolRoll = "Container",
-    ContainerSeedBag = "Container", ContainerWallet = "Container",
-    ContainerPersonal = "Container", ContainerParcel = "Container",
-    ContainerGift = "Container", ContainerUtility = "Container",
-    ContainerWearable = "Container", ContainerWearableAmmo = "Container",
-    ContainerAmmo = "Container", ContainerLiquid = "Container", ContainerBox = "Container",
-    KeyRing = "Container", MementoOrContainer = "Container",
-    -- Food root tokens
-    Food = "Food", FoodNonPerishable = "Food", FoodPerishable = "Food",
-    -- Food non-perishable
-    FoodBaking = "Food", FoodCandy = "Food", FoodCheese = "Food", FoodCoffee = "Food",
-    FoodEgg = "Food", FoodFruits = "Food", FoodHerb = "Food", FoodHotPepper = "Food",
-    FoodInsect = "Food", FoodLivestock = "Food",
-    FoodMeat = "Food", FoodMushroom = "Food", FoodNoExplicit = "Food", FoodNut = "Food",
-    FoodPetFood = "Food", FoodPreserved = "Food", FoodSeed = "Food",
-    FoodSnack = "Food", FoodSpice = "Food", FoodStaple = "Food",
-    FoodStock = "Food", FoodSugar = "Food", FoodTea = "Food", FoodVegetables = "Food",
-    FoodNonPerishableBaking = "Food", FoodNonPerishableBread = "Food", FoodNonPerishableCandy = "Food",
-    FoodNonPerishableCheese = "Food", FoodNonPerishableDairy = "Food",
-    FoodNonPerishableFruits = "Food", FoodNonPerishableMeat = "Food",
-    FoodNonPerishableDish = "Food", FoodNonPerishablePortion = "Food",
-    FoodNonPerishableSeafood = "Food", FoodNonPerishableVegetables = "Food",
-    FoodNonPerishableBoxed = "Food", FoodNonPerishableCanned = "Food",
-    FoodNonPerishableSnack = "Food",
-    FoodNonPerishableBeverage = "Food", FoodNonPerishableIngredient = "Food",
-    FoodNonPerishableSauce = "Food", FoodModSpecific = "Food",
-    -- Food perishable
-    FoodDish = "Food", FoodPortion = "Food", FoodSeafood = "Food",
-    FoodPerishableBaking = "Food", FoodPerishableCandy = "Food", FoodPerishableCheese = "Food",
-    FoodPerishableDairy = "Food", FoodPerishableBread = "Food", FoodPerishableDish = "Food",
-    FoodPerishableFruits = "Food", FoodPerishableMeat = "Food",
-    FoodPerishablePortion = "Food", FoodPerishableSeafood = "Food",
-    FoodPerishableSnack = "Food", FoodPerishableVegetables = "Food", FoodPerishableMeal = "Food",
-    FoodOrFirstAid = "Medical", FoodPreservedPickled = "Food",
-    -- Cooking (under Tool)
-    Cooking = "Tool", CookingCup = "Tool", CookingPan = "Tool",
-    CookingCutlery = "Tool", CookingUtensil = "Tool", CookingOrTool = "Tool",
-    -- Tool
-    Tool = "Tool", ToolCraft = "Tool", ToolOrJunk = "Tool",
-    ToolBlacksmith = "Tool", ToolButchering = "Tool", ToolCarpentry = "Tool",
-    ToolFlintKnapping = "Tool", ToolGardening = "Tool", ToolMaintenance = "Tool",
-    ToolMasonry = "Tool", ToolMechanics = "Tool", ToolPottery = "Tool",
-    ToolTailoring = "Tool", ToolWelding = "Tool", ToolFarming = "Tool",
-    ToolMeasurement = "Tool", ToolConstruction = "Tool", ToolUtility = "Tool",
-    ToolFireStarting = "Tool", ToolFishing = "Tool",
-    Smoking = "Tool",
-    -- Material / Resource
-    Resource = "Resource",
-    Material = "Resource", ResourceFuel = "Resource", ResourceParts = "Resource",
-    MaterialMetalworking = "Resource", MaterialTailoring = "Resource",
-    MaterialPottery = "Resource", MaterialCarpentry = "Resource",
-    MaterialMaintenance = "Resource", MaterialButchering = "Resource",
-    MaterialFireSource = "Resource", MaterialOrJunk = "Resource", MaterialBundled = "Resource",
-    MaterialHardware = "Resource", MaterialWood = "Resource", MaterialChemical = "Resource",
-    MaterialConstruction = "Resource", MaterialGlass = "Resource", MaterialStone = "Resource",
-    MaterialPaper = "Resource",
-    ResourceMetal = "Resource", ResourceFabric = "Resource", ResourceMaterial = "Resource",
-    ResourceHardware = "Resource",
-    -- Medical
-    Medical = "Medical", FirstAid = "Medical", Bandage = "Medical",
-    -- Literature
-    Literature = "Literature", SkillBook = "Literature",
-    LiteratureHardcover = "Literature", LiteratureFancyBook = "Literature",
-    LiteratureSoftcover = "Literature", LiteratureMagazine = "Literature",
-    LiteratureNewspaper = "Literature", LiteratureOrJunk = "Literature",
-    LiteratureConsumable = "Literature", LiteraturePhoto = "Literature",
-    LiteraturePictureBook = "Literature", LiteratureRecipe = "Literature",
-    LiteratureMap = "Literature",
-    LiteratureComic = "Literature", LiteratureAdult = "Literature",
-    LiteratureBrochure = "Literature", LiteratureFlier = "Literature",
-    LiteratureRpgManual = "Literature", LiteratureHollowBook = "Literature",
-    LiteratureHollowBookHandgun = "Literature", LiteratureHollowBookKids = "Literature",
-    LiteratureHollowBookPrison = "Literature", LiteratureHollowBookValuables = "Literature",
-    LiteratureHollowBookWhiskey = "Literature",
-    -- Gardening / Building seeds
-    Gardening = "Building", GardeningSeed = "Building",
-    GardeningSeedPacket = "Building", GardeningCompostable = "Building",
-    GardeningCompost = "Building", GardeningFertilizer = "Building",
-    GardeningPestControl = "Building", GardeningHarvest = "Building",
-    -- Electronics (MarketSense-specific)
-    Electronics = "Electronics",
-    ElectronicsBattery = "Electronics", ElectronicsGenerator = "Electronics",
-    ElectronicsRadio = "Electronics", ElectronicsTelevision = "Electronics",
-    ElectronicsCommunicator = "Electronics", ElectronicsTransmitter = "Electronics",
-    ElectronicsLight = "Electronics", ElectronicsFlashlight = "Electronics",
-    ElectronicsAppliance = "Electronics", ElectronicsLaundry = "Electronics",
-    ElectronicsClock = "Electronics", ElectronicsAudio = "Electronics",
-    ElectronicsControl = "Electronics", ElectronicsPower = "Electronics",
-    ElectronicsPersonal = "Electronics", ElectronicsEntertainment = "Electronics",
-    -- Building (MarketSense-specific)
-    Building = "Building",
-    BuildingFixture = "Building", BuildingFixtureAppliance = "Building",
-    BuildingFixtureLighting = "Building",
-    BuildingFixturePlumbing = "Building", BuildingFurniture = "Building",
-    BuildingFurnitureBed = "Building", BuildingFurnitureChair = "Building",
-    BuildingFurnitureStorage = "Building", BuildingFurnitureCounter = "Building",
-    BuildingFurnitureDecor = "Building", BuildingGarden = "Building",
-    BuildingGardenPlanter = "Building",
-    BuildingMoveable = "Building", BuildingSurvival = "Building",
-    BuildingSurvivalSleepingBag = "Building", BuildingSurvivalTent = "Building",
-    BuildingSurvivalTrap = "Building", BuildingVehicle = "Building",
-    BuildingFurnitureTable = "Building", BuildingFurnitureLaundry = "Building",
-    BuildingRecreation = "Building", BuildingRecreationFitness = "Building", BuildingRecreationDrum = "Building",
-    BuildingMedical = "Building", BuildingMedicalGurney = "Building", BuildingMedicalBloodbag = "Building",
-    BuildingCrafting = "Building", BuildingCraftingForge = "Building", BuildingCraftingMasonry = "Building",
-    BuildingLogistics = "Building", BuildingLogisticsPallet = "Building",
-    BuildingInfrastructure = "Building", BuildingInfrastructureTraffic = "Building",
-    BuildingFuneral = "Building", BuildingFuneralCoffin = "Building",
-    BuildingAgriculture = "Building", BuildingAgricultureHay = "Building",
-    BuildingAgricultureLivestock = "Building", BuildingAgricultureScarecrow = "Building",
-    BuildingGardenDecor = "Building", BuildingDisplay = "Building", BuildingDisplaySkeleton = "Building",
-    BuildingWallDecor = "Building",
-    BuildingWallDecorMap = "Building", BuildingWallDecorCertificate = "Building",
-    BuildingWallDecorNoticeboard = "Building",
-    -- Memento / Misc
-    Memento = "Misc", MementoPlushie = "Misc",
-    Junk = "Misc", Misc = "Misc", MiscUtility = "Misc", MiscFire = "Misc",
-    MiscFishing = "Misc", MiscSecurity = "Misc", MiscNavigation = "Misc",
-    MiscRecreation = "Misc", MiscHousehold = "Misc", MiscSafety = "Misc",
-    MiscAnimal = "Misc", MiscEntertainment = "Misc", MiscTrapping = "Misc",
-}
-
--- ============================================================
--- Parent hierarchy: flat token → ordered list of parent tokens
--- Parents listed closest-to-leaf first; root category is appended by expandPrimary.
--- ============================================================
-local TOKEN_PARENTS = {
-    -- Ammo
-    AmmoBox = { "Ammo" }, AmmoCarton = { "Ammo" }, AmmoMag = { "Ammo" },
-    -- Weapon subtypes
-    WeaponAxe = { "WeaponMelee" }, WeaponBlunt = { "WeaponMelee" },
-    WeaponSmallBlunt = { "WeaponMelee" }, WeaponLongBlade = { "WeaponMelee" },
-    WeaponSmallBlade = { "WeaponMelee" }, WeaponSpear = { "WeaponMelee" },
-    WeaponCrafted = { "WeaponMelee" }, WeaponImprovised = { "WeaponMelee" },
-    WeaponUnarmed = { "WeaponMelee" },
-    Firearm = { "WeaponRanged" },
-    FirearmHandgun = { "Firearm", "WeaponRanged" },
-    FirearmRifle = { "Firearm", "WeaponRanged" },
-    FirearmShotgun = { "Firearm", "WeaponRanged" },
-    WeaponExplosive = { "Explosive" },
-    -- Beverage
-    BeverageWater = { "Beverage" }, BeverageMilk = { "Beverage" }, BeverageDairy = { "Beverage" },
-    BeverageCoffee = { "Beverage" }, BeverageTea = { "Beverage" },
-    BeverageSoftDrink = { "Beverage" }, BeverageJuice = { "Beverage" },
-    BeverageSoda = { "BeverageSoftDrink", "Beverage" },
-    BeverageBeer = { "Beverage" }, BeverageWine = { "Beverage" },
-    BeverageAlcohol = { "Beverage" }, BeverageCocktail = { "Beverage" },
-    BeverageEnergyDrink = { "Beverage" }, BeverageBox = { "Beverage" },
-    -- Liquid hierarchy.  The special hierarchy renderer below presents
-    -- these as Liquid > branch > leaf while these flat parents preserve
-    -- useful inheritance for pricing and downstream consumers.
-    LiquidBeverage = { "Liquid" }, LiquidWater = { "LiquidBeverage", "Liquid" },
-    LiquidTaintedWater = { "LiquidWater", "LiquidBeverage", "Liquid" },
-    LiquidCarbonatedWater = { "LiquidWater", "LiquidBeverage", "Liquid" },
-    LiquidSoda = { "LiquidBeverage", "Liquid" }, LiquidJuice = { "LiquidBeverage", "Liquid" },
-    LiquidSyrup = { "LiquidBeverage", "Liquid" },
-    LiquidMilk = { "LiquidBeverage", "Liquid" }, LiquidCoffee = { "LiquidBeverage", "Liquid" },
-    LiquidTea = { "LiquidBeverage", "Liquid" }, LiquidAlcohol = { "LiquidBeverage", "Liquid" },
-    LiquidBeer = { "LiquidAlcohol", "LiquidBeverage", "Liquid" },
-    LiquidWine = { "LiquidAlcohol", "LiquidBeverage", "Liquid" },
-    LiquidBlood = { "LiquidIndustrial", "Liquid" },
-    LiquidAnimalBlood = { "LiquidBlood", "LiquidIndustrial", "Liquid" },
-    LiquidAnimalGrease = { "LiquidIndustrial", "Liquid" }, LiquidFuel = { "LiquidIndustrial", "Liquid" },
-    LiquidDye = { "LiquidIndustrial", "Liquid" }, LiquidHairDye = { "LiquidDye", "LiquidIndustrial", "Liquid" },
-    LiquidChemical = { "LiquidIndustrial", "Liquid" }, LiquidMedical = { "LiquidIndustrial", "Liquid" },
-    LiquidIndustrial = { "Liquid" }, LiquidUnknown = { "Liquid" },
-    -- Clothing
-    ClothingVest = { "ClothingOuterwear" },
-    ClothingSocks = { "ClothingFootwear" },
-    ClothingUnderwear = { "ClothingBottom" },
-    AccessoryNeck = { "Accessory" }, AccessoryLegs = { "Accessory" },
-    AccessoryTop = { "Accessory" }, AccessoryArms = { "Accessory" },
-    AccessoryHands = { "Accessory" }, AccessoryHead = { "Accessory" },
-    AccessoryFace = { "Accessory" }, AccessoryJewelry = { "Accessory" },
-    ProtectiveGearLegs = { "ProtectiveGear" }, ProtectiveGearTop = { "ProtectiveGear" },
-    ProtectiveGearArms = { "ProtectiveGear" }, ProtectiveGearHands = { "ProtectiveGear" },
-    ProtectiveGearHead = { "ProtectiveGear" }, ProtectiveGearFace = { "ProtectiveGear" },
-    ProtectiveGearNeck = { "ProtectiveGear" }, ProtectiveGearUnderwear = { "ProtectiveGear" },
-    ProtectiveGearBottom = { "ProtectiveGear" }, ProtectiveGearOuterwear = { "ProtectiveGear" },
-    -- Container
-    ContainerBag = { "Container" },
-    ContainerBagBackpack = { "ContainerBag", "Container" },
-    ContainerBagBandolier = { "ContainerBag", "Container" },
-    ContainerBagDuffel = { "ContainerBag", "Container" },
-    ContainerBagFanny = { "ContainerBag", "Container" },
-    ContainerBagSatchel = { "ContainerBag", "Container" },
-    ContainerBagUtility = { "ContainerBag", "Container" },
-    ContainerMedicalKit = { "Container" }, ContainerCooler = { "Container" },
-    ContainerToolRoll = { "Container" }, ContainerSeedBag = { "Container" },
-    ContainerWallet = { "Container" }, ContainerPersonal = { "Container" },
-    ContainerParcel = { "Container" }, ContainerGift = { "Container" },
-    ContainerUtility = { "Container" },
-    ContainerWearable = { "Container" },
-    ContainerWearableAmmo = { "ContainerWearable", "Container" },
-    ContainerAmmo = { "Container" }, ContainerLiquid = { "Container" },
-    ContainerBox = { "Container" }, KeyRing = { "Container" },
-    MementoOrContainer = { "Container" },
-    -- Food base
-    FoodNonPerishable = { "Food" }, FoodPerishable = { "Food" },
-    -- Food non-perishable
-    FoodBaking = { "FoodNonPerishable" }, FoodCandy = { "FoodNonPerishable" },
-    FoodCheese = { "FoodNonPerishable" }, FoodCoffee = { "FoodNonPerishable" },
-    FoodEgg = { "FoodNonPerishable" }, FoodFruits = { "FoodNonPerishable" },
-    FoodHerb = { "FoodNonPerishable" }, FoodHotPepper = { "FoodSpice" },
-    FoodInsect = { "FoodNonPerishable" }, FoodLivestock = { "FoodNonPerishable" },
-    FoodMeat = { "FoodNonPerishable" }, FoodMushroom = { "FoodNonPerishable" },
-    FoodNoExplicit = { "FoodNonPerishable" }, FoodNut = { "FoodNonPerishable" },
-    FoodPetFood = { "FoodNonPerishable" }, FoodPreserved = { "FoodNonPerishable" },
-    FoodSeed = { "FoodNonPerishable" }, FoodSnack = { "FoodNonPerishable" },
-    FoodSpice = { "FoodNonPerishable" }, FoodStaple = { "FoodNonPerishable" },
-    FoodStock = { "FoodNonPerishable" }, FoodSugar = { "FoodNonPerishable" },
-    FoodTea = { "FoodNonPerishable" }, FoodVegetables = { "FoodNonPerishable" },
-    FoodNonPerishableBaking = { "FoodNonPerishable", "FoodBaking" },
-    FoodNonPerishableBread = { "FoodNonPerishable" },
-    FoodNonPerishableCandy = { "FoodNonPerishable", "FoodCandy" },
-    FoodNonPerishableCheese = { "FoodNonPerishable", "FoodCheese" },
-    FoodNonPerishableDairy = { "FoodNonPerishable", "FoodCheese" },
-    FoodNonPerishableFruits = { "FoodNonPerishable", "FoodFruits" },
-    FoodNonPerishableMeat = { "FoodNonPerishable", "FoodMeat" },
-    FoodNonPerishableDish = { "FoodNonPerishable", "FoodDish" },
-    FoodNonPerishablePortion = { "FoodNonPerishable", "FoodPortion" },
-    FoodNonPerishableSeafood = { "FoodNonPerishable", "FoodSeafood" },
-    FoodNonPerishableVegetables = { "FoodNonPerishable", "FoodVegetables" },
-    FoodNonPerishableBoxed = { "FoodNonPerishable" },
-    FoodNonPerishableCanned = { "FoodNonPerishable" },
-    FoodNonPerishableSnack = { "FoodNonPerishable", "FoodSnack" },
-    FoodNonPerishableBeverage = { "FoodNonPerishable" },
-    FoodNonPerishableIngredient = { "FoodNonPerishable" },
-    FoodNonPerishableSauce = { "FoodNonPerishable" },
-    FoodModSpecific = { "FoodNonPerishable" },
-    -- Food perishable
-    FoodDish = { "FoodPerishable" }, FoodPortion = { "FoodPerishable" },
-    FoodSeafood = { "FoodPerishable" },
-    FoodPerishableBaking = { "FoodPerishable", "FoodBaking" },
-    FoodPerishableCandy = { "FoodPerishable", "FoodCandy" },
-    FoodPerishableCheese = { "FoodPerishable", "FoodCheese" },
-    FoodPerishableDairy = { "FoodPerishable" },
-    FoodPerishableBread = { "FoodPerishable" },
-    FoodPerishableDish = { "FoodPerishable", "FoodDish" },
-    FoodPerishableFruits = { "FoodPerishable", "FoodFruits" },
-    FoodPerishableMeat = { "FoodPerishable", "FoodMeat" },
-    FoodPerishablePortion = { "FoodPerishable", "FoodPortion" },
-    FoodPerishableSeafood = { "FoodPerishable", "FoodSeafood" },
-    FoodPerishableSnack = { "FoodPerishable", "FoodSnack" },
-    FoodPerishableVegetables = { "FoodPerishable", "FoodVegetables" },
-    FoodPerishableMeal = { "FoodPerishable" },
-    FoodPreservedPickled = { "FoodPreserved", "FoodNonPerishable" },
-    -- Cooking
-    CookingCup = { "Cooking" }, CookingPan = { "Cooking" },
-    CookingCutlery = { "Cooking" }, CookingUtensil = { "Cooking" },
-    CookingOrTool = { "Cooking" },
-    -- Tool
-    ToolCraft = { "Tool" }, ToolOrJunk = { "Tool" },
-    ToolBlacksmith = { "ToolCraft" }, ToolButchering = { "ToolCraft" },
-    ToolCarpentry = { "ToolCraft" }, ToolFlintKnapping = { "ToolCraft" },
-    ToolGardening = { "Tool" }, ToolMaintenance = { "Tool" },
-    ToolMasonry = { "ToolCraft" }, ToolMechanics = { "Tool" },
-    ToolPottery = { "ToolCraft" }, ToolTailoring = { "ToolCraft" },
-    ToolWelding = { "ToolCraft" }, ToolFarming = { "Tool" },
-    ToolMeasurement = { "Tool" }, ToolConstruction = { "ToolCraft" },
-    ToolUtility = { "Tool" }, ToolFireStarting = { "Tool" },
-    ToolFishing = { "Tool" },
-    -- Material
-    MaterialMetalworking = { "Material" }, MaterialTailoring = { "Material" },
-    MaterialPottery = { "Material" }, MaterialCarpentry = { "Material" },
-    MaterialMaintenance = { "Material" }, MaterialButchering = { "Material" },
-    MaterialFireSource = { "Material" }, MaterialOrJunk = { "Material" },
-    MaterialBundled = { "Material" }, MaterialHardware = { "Material" },
-    MaterialWood = { "Material" }, MaterialChemical = { "Material" },
-    MaterialConstruction = { "Material" }, MaterialGlass = { "Material" },
-    MaterialStone = { "Material" }, MaterialPaper = { "Material" },
-    ResourceFuel = { "Resource" }, ResourceParts = { "Resource" },
-    ResourceMetal = { "Material" }, ResourceFabric = { "Material" },
-    ResourceMaterial = { "Material" }, ResourceHardware = { "Material" },
-    -- Medical
-    FirstAid = { "Medical" }, Bandage = { "FirstAid", "Medical" },
-    -- Literature
-    LiteratureFancyBook = { "LiteratureHardcover" },
-    LiteratureHardcover = { "Literature" }, LiteratureSoftcover = { "Literature" },
-    LiteratureMagazine = { "Literature" }, LiteratureNewspaper = { "Literature" },
-    LiteratureOrJunk = { "Literature" }, LiteratureConsumable = { "Literature" },
-    LiteraturePhoto = { "Literature" }, LiteraturePictureBook = { "Literature" },
-    LiteratureRecipe = { "Literature" }, LiteratureMap = { "Literature" },
-    SkillBook = { "Literature" },
-    LiteratureComic = { "Literature" }, LiteratureAdult = { "Literature" },
-    LiteratureBrochure = { "Literature" }, LiteratureFlier = { "Literature" },
-    LiteratureRpgManual = { "Literature" },
-    LiteratureHollowBook = { "Literature" },
-    LiteratureHollowBookHandgun = { "LiteratureHollowBook", "Literature" },
-    LiteratureHollowBookKids = { "LiteratureHollowBook", "Literature" },
-    LiteratureHollowBookPrison = { "LiteratureHollowBook", "Literature" },
-    LiteratureHollowBookValuables = { "LiteratureHollowBook", "Literature" },
-    LiteratureHollowBookWhiskey = { "LiteratureHollowBook", "Literature" },
-    -- Gardening
-    GardeningSeed = { "Gardening" },
-    GardeningSeedPacket = { "Gardening" },
-    GardeningCompostable = { "Gardening" },
-    GardeningCompost = { "Gardening" },
-    GardeningFertilizer = { "Gardening" },
-    GardeningPestControl = { "Gardening" }, GardeningHarvest = { "Gardening" },
-    -- Electronics
-    ElectronicsBattery = { "Electronics" }, ElectronicsGenerator = { "Electronics" },
-    ElectronicsRadio = { "Electronics" }, ElectronicsTelevision = { "Electronics" },
-    ElectronicsCommunicator = { "Electronics" }, ElectronicsTransmitter = { "Electronics" },
-    ElectronicsLight = { "Electronics" }, ElectronicsFlashlight = { "ElectronicsLight" },
-    ElectronicsAppliance = { "Electronics" }, ElectronicsLaundry = { "ElectronicsAppliance", "Electronics" },
-    ElectronicsClock = { "ElectronicsAppliance", "Electronics" },
-    ElectronicsAudio = { "Electronics" }, ElectronicsControl = { "Electronics" },
-    ElectronicsPower = { "Electronics" }, ElectronicsPersonal = { "Electronics" },
-    ElectronicsEntertainment = { "Electronics" },
-    -- Building
-    BuildingFixture = { "Building" },
-    BuildingFixtureAppliance = { "BuildingFixture" },
-    BuildingFixtureLighting = { "BuildingFixture" },
-    BuildingFixturePlumbing = { "BuildingFixture" },
-    BuildingFurniture = { "Building" },
-    BuildingFurnitureBed = { "BuildingFurniture" },
-    BuildingFurnitureChair = { "BuildingFurniture" },
-    BuildingFurnitureStorage = { "BuildingFurniture" },
-    BuildingFurnitureCounter = { "BuildingFurniture" },
-    BuildingFurnitureDecor = { "BuildingFurniture" },
-    BuildingGarden = { "Building" }, BuildingGardenPlanter = { "BuildingGarden" },
-    BuildingMoveable = { "Building" },
-    BuildingSurvival = { "Building" },
-    BuildingSurvivalSleepingBag = { "BuildingSurvival" },
-    BuildingSurvivalTent = { "BuildingSurvival" },
-    BuildingSurvivalTrap = { "BuildingSurvival" },
-    BuildingVehicle = { "Building" },
-    BuildingFurnitureTable = { "BuildingFurniture" },
-    BuildingFurnitureLaundry = { "BuildingFurniture" },
-    BuildingRecreationFitness = { "BuildingRecreation" },
-    BuildingRecreationDrum = { "BuildingRecreation" },
-    BuildingRecreation = { "Building" },
-    BuildingMedicalGurney = { "BuildingMedical" },
-    BuildingMedicalBloodbag = { "BuildingMedical" },
-    BuildingMedical = { "Building" },
-    BuildingCraftingForge = { "BuildingCrafting" },
-    BuildingCraftingMasonry = { "BuildingCrafting" },
-    BuildingCrafting = { "Building" },
-    BuildingLogisticsPallet = { "BuildingLogistics" },
-    BuildingLogistics = { "Building" },
-    BuildingInfrastructureTraffic = { "BuildingInfrastructure" },
-    BuildingInfrastructure = { "Building" },
-    BuildingFuneralCoffin = { "BuildingFuneral" },
-    BuildingFuneral = { "Building" },
-    BuildingAgricultureHay = { "BuildingAgriculture" },
-    BuildingAgricultureLivestock = { "BuildingAgriculture" },
-    BuildingAgricultureScarecrow = { "BuildingAgriculture" },
-    BuildingAgriculture = { "Building" },
-    BuildingGardenDecor = { "BuildingGarden" },
-    BuildingDisplaySkeleton = { "BuildingDisplay" },
-    BuildingDisplay = { "Building" },
-    BuildingWallDecorMap = { "BuildingWallDecor" },
-    BuildingWallDecorCertificate = { "BuildingWallDecor" },
-    BuildingWallDecorNoticeboard = { "BuildingWallDecor" },
-    BuildingWallDecor = { "Building" },
-    -- Miscellaneous utility families
-    MiscUtility = { "Misc" }, MiscFire = { "Misc" }, MiscFishing = { "Misc" },
-    MiscSecurity = { "Misc" }, MiscNavigation = { "Misc" },
-    MiscRecreation = { "Misc" }, MiscHousehold = { "Misc" }, MiscSafety = { "Misc" },
-    MiscAnimal = { "Misc" }, MiscEntertainment = { "Misc" }, MiscTrapping = { "Misc" },
-    -- Memento
-    MementoPlushie = { "Memento" },
-}
-
--- ============================================================
--- Public API
--- ============================================================
 
 function TagMapper.categoryFromPrimary(token)
     local text = tostring(token or "")
@@ -490,6 +69,32 @@ function TagMapper.toTag(token)
     return token
 end
 
+local LIQUID_HIERARCHY = {
+    LiquidBeverage        = { "Beverage", "Beverage" },
+    LiquidWater           = { "Water", "Water" },
+    LiquidTaintedWater    = { "Water", "TaintedWater" },
+    LiquidCarbonatedWater = { "Water", "CarbonatedWater" },
+    LiquidSoda            = { "Soda", "Soda" },
+    LiquidJuice           = { "Juice", "Juice" },
+    LiquidSyrup           = { "Beverage", "Syrup" },
+    LiquidMilk            = { "Dairy", "Milk" },
+    LiquidCoffee          = { "Coffee", "Coffee" },
+    LiquidTea             = { "Tea", "Tea" },
+    LiquidAlcohol         = { "Alcohol", "Alcohol" },
+    LiquidBeer            = { "Alcohol", "Beer" },
+    LiquidWine            = { "Alcohol", "Wine" },
+    LiquidBlood           = { "Blood", "Blood" },
+    LiquidAnimalBlood     = { "Blood", "AnimalBlood" },
+    LiquidAnimalGrease    = { "Animal", "Grease" },
+    LiquidFuel            = { "Fuel", "Fuel" },
+    LiquidDye             = { "Industrial", "Dye" },
+    LiquidHairDye         = { "Industrial", "HairDye" },
+    LiquidChemical        = { "Industrial", "Chemical" },
+    LiquidMedical         = { "Medical", "Medical" },
+    LiquidIndustrial      = { "Industrial", "Industrial" },
+    LiquidUnknown         = { "Unknown", "Unknown" },
+}
+
 function TagMapper.getDefinition(token)
     local text = tostring(token or "")
     local root = TOKEN_TO_ROOT[text] or "Misc"
@@ -506,8 +111,7 @@ function TagMapper.getDefinition(token)
         }
     end
 
-    -- ContainerBag is a real branch token, not a leaf item subtype. Keep it
-    -- at Container/Bag so its leaf variants render as Container > Bag > X.
+    -- ContainerBag is a branch token so variants render as Container > Bag > X.
     if text == "ContainerBag" then
         return {
             root          = "Container",
@@ -541,32 +145,7 @@ function TagMapper.getDefinition(token)
     end
 
     if root == "Liquid" then
-        local hierarchy = {
-            LiquidBeverage       = { "Beverage", "Beverage" },
-            LiquidWater          = { "Water", "Water" },
-            LiquidTaintedWater   = { "Water", "TaintedWater" },
-            LiquidCarbonatedWater = { "Water", "CarbonatedWater" },
-            LiquidSoda           = { "Soda", "Soda" },
-            LiquidJuice          = { "Juice", "Juice" },
-            LiquidSyrup          = { "Beverage", "Syrup" },
-            LiquidMilk           = { "Dairy", "Milk" },
-            LiquidCoffee         = { "Coffee", "Coffee" },
-            LiquidTea            = { "Tea", "Tea" },
-            LiquidAlcohol        = { "Alcohol", "Alcohol" },
-            LiquidBeer           = { "Alcohol", "Beer" },
-            LiquidWine           = { "Alcohol", "Wine" },
-            LiquidBlood          = { "Blood", "Blood" },
-            LiquidAnimalBlood    = { "Blood", "AnimalBlood" },
-            LiquidAnimalGrease   = { "Animal", "Grease" },
-            LiquidFuel           = { "Fuel", "Fuel" },
-            LiquidDye            = { "Industrial", "Dye" },
-            LiquidHairDye        = { "Industrial", "HairDye" },
-            LiquidChemical       = { "Industrial", "Chemical" },
-            LiquidMedical        = { "Medical", "Medical" },
-            LiquidIndustrial     = { "Industrial", "Industrial" },
-            LiquidUnknown        = { "Unknown", "Unknown" },
-        }
-        local selected = hierarchy[text] or { "Unknown", "Unknown" }
+        local selected = LIQUID_HIERARCHY[text] or { "Unknown", "Unknown" }
         return {
             root          = root,
             token         = text,
@@ -586,8 +165,6 @@ function TagMapper.getDefinition(token)
         return input
     end
 
-    -- Prefer the closest parent branch as subcategory.
-    -- If unavailable, derive from the token itself so we do not create a generic bucket.
     local subcategory = "Root"
     local directParents = TOKEN_PARENTS[text]
     if directParents and directParents[1] then
@@ -602,7 +179,6 @@ function TagMapper.getDefinition(token)
         subcategory = strippedSelf ~= "" and strippedSelf or root
     end
 
-    -- Determine leaf: strip the flattened "root+subcategory" prefix when available.
     local leaf = text
     local fullPrefix = root .. (subcategory ~= "Root" and subcategory or "")
     if #fullPrefix < #text and string.sub(text, 1, #fullPrefix) == fullPrefix then
