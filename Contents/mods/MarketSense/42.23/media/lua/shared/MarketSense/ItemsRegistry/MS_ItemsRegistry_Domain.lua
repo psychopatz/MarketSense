@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_Config"
 require "MarketSense/MS_Core"
 require "MarketSense/MS_TagUtils"
@@ -124,7 +125,7 @@ function Domain.buildSourceManifestHash(itemsByFullType, activeState)
         }, "|")
     end
 
-    table.sort(parts, _sortAsc)
+    PC_Util.sort(parts, _sortAsc)
 
     if activeState and activeState.gameVersion then
         parts[#parts + 1] = "game|" .. tostring(activeState.gameVersion)

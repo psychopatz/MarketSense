@@ -11,6 +11,7 @@
 -- which rows enter the MarketSense catalog and its optional consumer bridges.
 -- ============================================================================
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_Core"
 
 local function _sortAsc(left, right)
@@ -819,10 +820,10 @@ function Availability.get(fullType)
     else
         recordRarity, raritySource, rarityConfidence, rarityEvidence = lootRarity(nil)
     end
-    table.sort(channels, _sortAsc)
-    table.sort(references, _sortAsc)
-    table.sort(exclusions, _sortAsc)
-    table.sort(engineSignals, _sortAsc)
+    PC_Util.sort(channels, _sortAsc)
+    PC_Util.sort(references, _sortAsc)
+    PC_Util.sort(exclusions, _sortAsc)
+    PC_Util.sort(engineSignals, _sortAsc)
 
     local status = #exclusions > 0 and "excluded"
         or #channels > 0 and "obtainable" or "uncertain"

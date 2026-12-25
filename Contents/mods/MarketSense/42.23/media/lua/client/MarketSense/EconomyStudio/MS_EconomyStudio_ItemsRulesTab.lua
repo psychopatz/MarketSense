@@ -1,5 +1,6 @@
 -- Tab 4: Unified Item Catalog, Per-Item Overrides (with Slider) & Live Whitelist/Blacklist.
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "ISUI/ISComboBox"
 require "PsychopatzCore/UI/PsychopatzUI"
 require "PsychopatzCore/UI/Components/PsychopatzSlider"
@@ -346,7 +347,7 @@ function ItemsRulesTab:rebuildCatalog()
             self.allItems[#self.allItems + 1] = row
         end
     end
-    table.sort(self.allItems, compareCatalogRows)
+    PC_Util.sort(self.allItems, compareCatalogRows)
 
     self.filterOptions = buildFilterOptions(self.allItems)
     self.filterCombo:clear()

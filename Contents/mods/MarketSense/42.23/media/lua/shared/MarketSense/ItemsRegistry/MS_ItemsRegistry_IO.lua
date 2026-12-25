@@ -3,6 +3,7 @@
 -- Single A/B double-buffered CRC32-verified file with string interning (zero
 -- direct getModStorage() calls).
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"
 local Backend = require "PsychopatzCore/Storage/PsychopatzStorageBackend"
@@ -52,7 +53,7 @@ local function ensureStoreRegistered()
 end
 
 function IO.sortGroupEntries(groups)
-    table.sort(groups, compareGroupEntries)
+    PC_Util.sort(groups, compareGroupEntries)
 end
 
 function IO.encodeCatalog(writer, payload)

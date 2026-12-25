@@ -4,6 +4,7 @@
 --   3. Pre-game staged policy: `local/marketsense/pending_policy.json`
 -- Zero direct getModStorage() calls; Kahlua2-safe Lua 5.1.
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Schema = require "MarketSense/Policy/MS_PolicySchema"
 local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"
 local LocalStore = require "PsychopatzCore/Storage/PsychopatzLocalStore"
@@ -281,7 +282,7 @@ function Store.ListPresets()
     for _, entry in pairs(bySlug) do
         out[#out + 1] = entry
     end
-    table.sort(out, _sortPresets)
+    PC_Util.sort(out, _sortPresets)
     return out
 end
 

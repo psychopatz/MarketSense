@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "ISUI/ISComboBox"
 require "MarketSense/MS_PublicAPI"
 require "PsychopatzCore/UI/PsychopatzUI"
@@ -259,7 +260,7 @@ function MarketSenseItemCatalogDebugWindow:refreshCatalog()
     -- the source is kept in display order.  This matters while typing into
     -- the search box: filtering remains O(n), but does not sort thousands of
     -- rows on every keystroke.
-    table.sort(self.allItems, compareCatalogRows)
+    PC_Util.sort(self.allItems, compareCatalogRows)
     self:rebuildFilterOptions()
     self:refreshVisibleItems()
     local state = MarketSense and MarketSense.ItemsRegistry

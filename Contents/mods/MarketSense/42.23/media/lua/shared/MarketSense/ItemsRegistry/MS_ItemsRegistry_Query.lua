@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 
 local function _sortAsc(left, right)
@@ -224,30 +225,30 @@ local function buildIndex()
         end
     end
 
-    table.sort(index.all, _sortAsc)
-    table.sort(index.obtainable, _sortAsc)
-    table.sort(index.modded, _sortAsc)
-    table.sort(index.obtainableModded, _sortAsc)
-    for _, rows in pairs(index.byCategory) do table.sort(rows, _sortAsc) end
-    for _, rows in pairs(index.bySubcategory) do table.sort(rows, _sortAsc) end
-    for _, rows in pairs(index.byTag) do table.sort(rows, _sortAsc) end
+    PC_Util.sort(index.all, _sortAsc)
+    PC_Util.sort(index.obtainable, _sortAsc)
+    PC_Util.sort(index.modded, _sortAsc)
+    PC_Util.sort(index.obtainableModded, _sortAsc)
+    for _, rows in pairs(index.byCategory) do PC_Util.sort(rows, _sortAsc) end
+    for _, rows in pairs(index.bySubcategory) do PC_Util.sort(rows, _sortAsc) end
+    for _, rows in pairs(index.byTag) do PC_Util.sort(rows, _sortAsc) end
     for _, rows in pairs(index.obtainableByCategory) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.obtainableBySubcategory) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.obtainableByTag) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.moddedByCategory) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.obtainableModdedByCategory) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     for _, rows in pairs(index.obtainableModdedBySubcategory) do
-        table.sort(rows, _sortAsc)
+        PC_Util.sort(rows, _sortAsc)
     end
     return index
 end

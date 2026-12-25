@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
 local Availability = require "MarketSense/MS_ItemAvailability"
@@ -613,11 +614,11 @@ function Build.writeCatalog(grouped, activeState, sourceManifestHash)
         for groupKey in pairs(payload.groups or {}) do
             keys[#keys + 1] = groupKey
         end
-        table.sort(keys, _sortAsc)
+        PC_Util.sort(keys, _sortAsc)
 
         for _, groupKey in ipairs(keys) do
             local group = payload.groups[groupKey]
-            table.sort(group.items, _sortGroupItem)
+            PC_Util.sort(group.items, _sortGroupItem)
             local rows = {}
             for i = 1, #group.items do
                 local row = group.items[i]

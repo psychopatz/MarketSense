@@ -2,6 +2,7 @@
 -- MS1:<crc32>:<json> clipboard share-code codec.
 -- Kahlua2-safe Lua 5.1: strict comparators, zero next(), zero dynamic code eval.
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Json = require "PsychopatzCore/Serialization/PsychopatzJson"
 local BinaryHash = require "PsychopatzCore/Storage/PsychopatzBinaryHash"
 
@@ -227,7 +228,7 @@ local function sanitizeTagList(raw)
         end
     end
     if #out == 0 then return nil end
-    table.sort(out, _sortAsc)
+    PC_Util.sort(out, _sortAsc)
     return out
 end
 
@@ -310,7 +311,7 @@ local function sanitizeStringSetList(raw, maxLen)
             out[#out + 1] = candidate
         end
     end
-    table.sort(out, _sortAsc)
+    PC_Util.sort(out, _sortAsc)
     return out
 end
 
@@ -675,7 +676,7 @@ function Schema.DiffSummary(policy, catalogItems, activeModSet)
         }
     end
 
-    table.sort(rows, _sortDiffEntry)
+    PC_Util.sort(rows, _sortDiffEntry)
     return rows, counts
 end
 

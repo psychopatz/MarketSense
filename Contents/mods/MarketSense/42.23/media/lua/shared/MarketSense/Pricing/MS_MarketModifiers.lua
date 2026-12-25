@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_Core"
 require "MarketSense/MS_Config"
 require "MarketSense/MS_HeuristicsDB"
@@ -225,7 +226,7 @@ local function uniqueTags(details)
     end
     for _, tag in ipairs(details and details.tags or {}) do append(tag) end
     for _, tag in ipairs(details and details.expandedTags or {}) do append(tag) end
-    table.sort(values, _sortAsc)
+    PC_Util.sort(values, _sortAsc)
     return values
 end
 

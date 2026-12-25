@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_Core"
 require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Text"
 
@@ -107,7 +108,7 @@ function State.getActiveModsList()
         end
     end
 
-    table.sort(active, _sortAsc)
+    PC_Util.sort(active, _sortAsc)
     return active
 end
 
@@ -175,8 +176,8 @@ function State.diffActiveMods(previous, current)
         end
     end
 
-    table.sort(added, _sortAsc)
-    table.sort(removed, _sortAsc)
+    PC_Util.sort(added, _sortAsc)
+    PC_Util.sort(removed, _sortAsc)
     return added, removed
 end
 

@@ -5,6 +5,7 @@
 
 require "MarketSense/MS_PublicAPI"
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local PolicySchema = require "MarketSense/Policy/MS_PolicySchema"
 local PolicyStore = require "MarketSense/Policy/MS_PolicyStore"
 local PolicyEngine = require "MarketSense/Policy/MS_PolicyEngine"
@@ -416,7 +417,7 @@ function Model:getCategoryNodes()
         n.modified = self.draft.subcategories[n.key] ~= nil
         out[#out + 1] = n
     end
-    table.sort(out, _sortCatNodes)
+    PC_Util.sort(out, _sortCatNodes)
     return out
 end
 
@@ -455,7 +456,7 @@ function Model:getTagAndModEntries(filterKind, query)
                 rows[#rows + 1] = m
             end
         end
-        table.sort(rows, _sortNameRows)
+        PC_Util.sort(rows, _sortNameRows)
         return rows
     end
 
@@ -491,7 +492,7 @@ function Model:getTagAndModEntries(filterKind, query)
             rows[#rows + 1] = row
         end
     end
-    table.sort(rows, _sortNameRows)
+    PC_Util.sort(rows, _sortNameRows)
     return rows
 end
 

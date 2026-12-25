@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local Shared = {}
 
 MarketSense = MarketSense or {}
@@ -112,7 +113,7 @@ local function appendConfigSignature(parts, prefix, value, seen, excluded)
 
     local keys = {}
     for key in pairs(value) do keys[#keys + 1] = key end
-    table.sort(keys, _sortKeyStr)
+    PC_Util.sort(keys, _sortKeyStr)
     for _, key in ipairs(keys) do
         local keyText = tostring(key)
         if keyText ~= "MasterList" and keyText ~= "ItemRegistryRevision"
@@ -126,7 +127,7 @@ end
 function Shared.buildPricingConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {})
-    table.sort(parts, _sortAsc)
+    PC_Util.sort(parts, _sortAsc)
     return Text.stableHash(parts)
 end
 
@@ -136,7 +137,7 @@ end
 function Shared.buildIntrinsicConfigHash()
     local parts = {}
     appendConfigSignature(parts, "runtime", Shared.Config or {}, {}, INTRINSIC_POLICY_KEYS)
-    table.sort(parts, _sortAsc)
+    PC_Util.sort(parts, _sortAsc)
     return Text.stableHash(parts)
 end
 

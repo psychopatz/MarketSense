@@ -1,3 +1,4 @@
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 require "MarketSense/MS_PublicAPI"
 require "PsychopatzCore/UI/PsychopatzUI"
 require "MarketSense/MS_ItemCatalogDebug_PriceFormatting"
@@ -431,7 +432,7 @@ local function buildFilterOptions(items)
         options[#options + 1] = option
     end
 
-    table.sort(options, compareFilterOptions)
+    PC_Util.sort(options, compareFilterOptions)
     return options
 end
 

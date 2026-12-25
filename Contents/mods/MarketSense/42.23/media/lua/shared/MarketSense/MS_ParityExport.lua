@@ -4,6 +4,7 @@
 -- across membership, taxonomy/tags, intrinsicScore, finalPrice, and stock.
 -- Zero direct getModStorage() calls; Kahlua2-safe Lua 5.1.
 
+local PC_Util = require "PsychopatzCore/Collections/PC_Util"
 local LocalStore = require "PsychopatzCore/Storage/PsychopatzLocalStore"
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local PolicyEngine = require "MarketSense/Policy/MS_PolicyEngine"
@@ -91,7 +92,7 @@ function Export.BuildSnapshot()
     for fullType in pairs(itemsMap) do
         keys[#keys + 1] = tostring(fullType)
     end
-    table.sort(keys, _sortAsc)
+    PC_Util.sort(keys, _sortAsc)
 
     local rows = {}
     for i = 1, #keys do
