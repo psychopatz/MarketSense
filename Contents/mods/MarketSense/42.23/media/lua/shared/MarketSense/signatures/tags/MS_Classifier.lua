@@ -22,6 +22,7 @@ require "MarketSense/signatures/tags/MS_Sig_Food"
 require "MarketSense/signatures/tags/MS_Sig_Beverage"
 require "MarketSense/signatures/tags/MS_Sig_Liquid"
 require "MarketSense/signatures/tags/MS_RootArbiter"
+local SignatureRegistry = require "MarketSense/signatures/tags/MS_SignatureRegistry"
 
 MarketSense = MarketSense or {}
 MarketSense.Classifier = MarketSense.Classifier or {}
@@ -128,6 +129,20 @@ local function runPipeline(ctx, pipeline, rootDecision)
     return nil
 end
 
+local function runRegisteredEntries(ctx, entries, rootDecision)
+    if type(entries) ~= "table" or #entries == 0 then return nil end
+    for i = 1, #entries do
+        local entry = entries[i]
+        local result = SignatureRegistry.MatchEntry(entry, ctx)
+        if result and result.matched then
+            result.signature = entry._id or entry.id
+            result.rootDecision = rootDecision
+            return result
+        end
+    end
+    return nil
+end
+
 function Classifier.classify(ctx)
     if not ctx then return nil end
 
@@ -139,7 +154,17 @@ function Classifier.classify(ctx)
     end
 
     local root = rootDecision and rootDecision.root or nil
-    local result = runPipeline(ctx, ROOT_PIPELINES[root], rootDecision)
+    local result = runRegisteredEntries(ctx, SignatureRegistry.ForRoot(root), rootDecision)
+    if result then
+        return result
+    end
+
+    result = runPipeline(ctx, ROOT_PIPELINES[root], rootDecision)
+    if result then
+        return result
+    end
+
+    result = runRegisteredEntries(ctx, SignatureRegistry.AllFallback(), rootDecision)
     if result then
         return result
     end
