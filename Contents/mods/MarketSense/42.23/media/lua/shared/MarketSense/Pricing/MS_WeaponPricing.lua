@@ -149,8 +149,8 @@ function WeaponPricing.calculate(ctx, details)
     local range = math.min(8, number(ctx.maxRange, 0) * number(c.rangeWeight, 2))
     local hitCount = math.min(6, math.max(0, number(ctx.maxHit, 1) - 1)
         * number(c.hitWeight, 2))
-    -- ContextModel currently exposes hit chance through the legacy
-    -- reliability field. Do not count that same signal twice.
+    -- ContextModel aliases reliability to hitChance. Do not count that same
+    -- signal twice.
     local reliabilitySignal = number(ctx.reliability, 0)
     if ctx.hitChance ~= nil
         and math.abs(reliabilitySignal - number(ctx.hitChance, 0)) <= 0.0001

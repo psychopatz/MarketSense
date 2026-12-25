@@ -87,7 +87,7 @@ function Pricing.applyOverridesOnly(fullTypeOrContext, staticDetails, withAudit)
         or details.category == "Liquid" or details.category == "Resource"
         or details.category == "Misc" or details.category == "Food"
         or details.category == "Beverage" then
-        -- Rebuild category scores after a tag override so cached legacy dollars
+        -- Rebuild category scores after a tag override so cached dollars
         -- cannot survive a resolver refresh.
         details.priceHeuristic = nil
         details.rawScore = Pricing.calculateRawScore(ctx, details)

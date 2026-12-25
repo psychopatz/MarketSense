@@ -1,7 +1,7 @@
 -- Unified PsychopatzCore ModStorage (PZS1 v2 binary shard) persistence for
 -- MarketSense's runtime item catalog: local/marketsense/catalog.{a,b}.bin.
 -- Single A/B double-buffered CRC32-verified file with string interning (zero
--- legacy 207-file text cache, zero direct getModStorage() calls).
+-- direct getModStorage() calls).
 
 local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
 local StoreManager = require "PsychopatzCore/Storage/PsychopatzStoreManager"

@@ -357,11 +357,6 @@ local function scanRegularRecipe(recipe, index)
     end
 end
 
-local function scanRegularRecipes(manager)
-    local recipes = callValue(manager, "getAllRecipes")
-    eachValue(recipes, scanRegularRecipe)
-end
-
 local function scanCraftRecipe(recipe, recipeIndex)
     local outputs = callValue(recipe, "getOutputs")
     eachValue(outputs, function(output, outputIndex)
@@ -431,63 +426,6 @@ local function stepRecipeCollection(job, stateName, collection, scanItem,
     return state.index >= state.total
 end
 
-local function scanLootList(value, source, path)
-    if type(value) ~= "table" then return end
-
-    local length = #value
-    if length < 2 then return end
-    local entries = {}
-    local totalWeight = 0
-    for index = 1, length, 2 do
-        local itemName = value[index]
-        local weight = tonumber(value[index + 1])
-        if weight ~= nil then totalWeight = totalWeight + math.max(0, weight) end
-        if type(itemName) == "string" then
-            local item = resolveItem(itemName)
-            if item then
-                weight = weight and math.max(0, weight) or nil
-                entries[#entries + 1] = {
-                    fullType = fullTypeOf(item),
-                    weight = weight,
-                }
-            end
-        end
-    end
-
-    for _, entry in ipairs(entries) do
-        local relativeWeight
-        if totalWeight > 0 and entry.weight ~= nil then
-            relativeWeight = entry.weight / totalWeight
-        end
-        local lootSource = tostring(source) .. ":" .. tostring(path or "items")
-        addLootEvidence(entry.fullType, lootSource,
-            "runtime:" .. tostring(source) .. ":" .. tostring(path or "items"),
-            entry.weight, relativeWeight)
-    end
-end
-
-local function scanRuntimeTable(value, channel, source, seen, depth, path)
-    if type(value) ~= "table" or depth > 10 then return end
-    seen = seen or {}
-    if seen[value] then return end
-    seen[value] = true
-
-    for key, child in pairs(value) do
-        local keyText = tostring(key or "")
-        if channel == "loot" and keyText == "items" and type(child) == "table" then
-            scanLootList(child, source, path and (path .. ".items") or "items")
-        elseif type(child) == "string" then
-            local item = resolveItem(child)
-            if item then
-                addChannel(fullTypeOf(item), channel, "runtime:" .. source)
-            end
-        elseif type(child) == "table" then
-            local childPath = path and (path .. "." .. keyText) or keyText
-            scanRuntimeTable(child, channel, source, seen, depth + 1, childPath)
-        end
-    end
-end
-
 local RUNTIME_SOURCES
 
 local function makeRuntimeFrame(value, channel, source, path, depth, seen)
@@ -535,9 +473,8 @@ local function makeLootFrame(value, source, path)
     }
 end
 
--- Runtime tables are arbitrary nested Lua structures. The legacy recursive
--- scanner remains available for synchronous compatibility, while scheduled
--- rebuilds use explicit frames so one source can yield between table keys.
+-- Runtime tables are arbitrary nested Lua structures; scheduled rebuilds use
+-- explicit frames so one source can yield between table keys.
 local function stepRuntimeSources(job, maxItems, maxMs, startedAt)
     job.runtimeStack = job.runtimeStack or {}
     job.runtimeSourceIndex = job.runtimeSourceIndex or 1
@@ -634,16 +571,6 @@ RUNTIME_SOURCES = {
     { name = "AnimalPartsDefinitions", channel = "animal" },
     { name = "AnimalDefinitions", channel = "animal" },
 }
-
-local function scanRuntimeSources()
-    for _, source in ipairs(RUNTIME_SOURCES) do
-        local value = _G[source.name]
-        if type(value) == "table" then
-            Availability.state.sourceCount = Availability.state.sourceCount + 1
-            scanRuntimeTable(value, source.channel, source.name, {}, 0, source.name)
-        end
-    end
-end
 
 local function lootRarity(record)
     local entries = tonumber(record and record.lootEntryCount) or 0
@@ -848,22 +775,6 @@ function Availability.stepRebuild(job, maxItems, maxMs)
         if not stepRuntimeSources(job, maxItems, maxMs, startedAt) then
             return false
         end
-        job.phase = "finalize"
-        return false
-    end
-
-    if job.phase == "sources" then
-        -- Backward-compatible state name for jobs created by an older module
-        -- instance during a Lua reload.
-        local manager = nil
-        if type(getScriptManager) == "function" then
-            manager = getScriptManager()
-        end
-        if not manager and ScriptManager and ScriptManager.instance then
-            manager = ScriptManager.instance
-        end
-        if manager then scanRegularRecipes(manager) end
-        scanRuntimeSources()
         job.phase = "finalize"
         return false
     end

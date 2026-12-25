@@ -79,7 +79,7 @@ package.preload["PsychopatzCore/Translation/PsychopatzCustomTranslationManager"]
 end
 
 local Window = dofile(T.modRoot
-    .. "/42.23/media/lua/client/MarketSense/MS_ItemCatalogDebugWindow.lua")
+    .. "/42.23/media/lua/client/MarketSense/MS_ItemCatalogDebug_Window.lua")
 
 local function path(row)
     return table.concat(Window.BuildCategoryPath(row), "/")
