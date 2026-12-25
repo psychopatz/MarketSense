@@ -3,7 +3,11 @@
   "repo": "MarketSense",
   "active_runtime": "42.23",
   "contracts": [],
-  "domains": {},
+  "domains": {
+    "pricing": [
+      "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua"
+    ]
+  },
   "legacy_smokes": [
     "tests/marketsense_api_smoke.lua",
     "tests/marketsense_availability_budget_smoke.lua",
@@ -19,6 +23,7 @@
     "tests/marketsense_pricing_tuning_smoke.lua",
     "tests/marketsense_runtime_scheduler_smoke.lua",
     "tests/marketsense_runtime_smoke.lua",
+    "tests/marketsense_sample_items_smoke.lua",
     "tests/marketsense_subcategory_smoke.lua",
     "tests/marketsense_vessel_pricing_smoke.lua",
     "tests/marketsense_yield_resolver_smoke.lua"
@@ -59,6 +64,9 @@
     "MS_ItemsRegistry_Shared": [
       "tests/marketsense_pricing_tuning_smoke.lua"
     ],
+    "MS_LeafCurves": [
+      "tests/marketsense_market_modifiers_smoke.lua"
+    ],
     "MS_MarketModifiers": [
       "tests/marketsense_market_modifiers_smoke.lua",
       "tests/marketsense_pricing_tuning_smoke.lua"
@@ -97,7 +105,8 @@
       "tests/marketsense_api_smoke.lua",
       "tests/marketsense_catalog_query_smoke.lua",
       "tests/marketsense_economy_studio_smoke.lua",
-      "tests/marketsense_policy_engine_smoke.lua"
+      "tests/marketsense_policy_engine_smoke.lua",
+      "tests/marketsense_sample_items_smoke.lua"
     ],
     "MS_RuntimeCache": [
       "tests/marketsense_market_modifiers_smoke.lua",
@@ -152,6 +161,7 @@
       "tests/marketsense_food_variant_smoke.lua"
     ],
     "lua": [
+      "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua",
       "tests/marketsense_availability_budget_smoke.lua",
       "tests/marketsense_descriptor_smoke.lua",
       "tests/marketsense_perf_stats_smoke.lua",
@@ -163,6 +173,7 @@
       "tests/marketsense_api_smoke.lua"
     ],
     "test": [
+      "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua",
       "tests/marketsense_api_smoke.lua",
       "tests/marketsense_availability_budget_smoke.lua",
       "tests/marketsense_catalog_query_smoke.lua",
@@ -177,6 +188,7 @@
       "tests/marketsense_pricing_tuning_smoke.lua",
       "tests/marketsense_runtime_scheduler_smoke.lua",
       "tests/marketsense_runtime_smoke.lua",
+      "tests/marketsense_sample_items_smoke.lua",
       "tests/marketsense_subcategory_smoke.lua",
       "tests/marketsense_vessel_pricing_smoke.lua",
       "tests/marketsense_yield_resolver_smoke.lua"

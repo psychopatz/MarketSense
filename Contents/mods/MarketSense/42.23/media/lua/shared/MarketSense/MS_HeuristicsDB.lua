@@ -86,22 +86,16 @@ DB.registerTag("Rarity.Rare", {
     stockMultiplier = Config.global and Config.global.stock_rare_multiplier or 0.55,
     minRatio = Config.global and Config.global.stock_rare_min_ratio or 0
 })
-DB.registerTag("Rarity.Legendary", {
-    stockMultiplier = Config.global and Config.global.stock_legendary_multiplier or 0.22,
-    minRatio = Config.global and Config.global.stock_rare_min_ratio or 0
-})
 DB.registerTag("Rarity.UltraRare", {
     stockMultiplier = Config.global and Config.global.stock_ultrarare_multiplier or 0.1,
     minRatio = Config.global and Config.global.stock_rare_min_ratio or 0
 })
-DB.registerTag("Quality.Waste", {
-    stockMultiplier = Config.global and Config.global.stock_waste_multiplier or 1.2
+DB.registerTag("Trade.Unsellable", {
+    stockMultiplier = 0.0,
+    minRatio = 0
 })
-DB.registerTag("Quality.Luxury", {
+DB.registerTag("Trade.Luxury", {
     stockMultiplier = Config.global and Config.global.stock_luxury_multiplier or 0.7
-})
-DB.registerTag("Quality.Sterile", {
-    stockMultiplier = 1.0
 })
 
 -- Flat token specific overrides

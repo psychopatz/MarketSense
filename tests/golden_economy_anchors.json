@@ -1,0 +1,2716 @@
+{
+  "version": 1,
+  "pricingHeuristicVersion": 34,
+  "signatureVersion": "market-sense-v28-50tag-7axis",
+  "count": 204,
+  "anchors": [
+    {
+      "fullType": "Base.Animal_Item_Dummy",
+      "category": "Building",
+      "leaf": "Compostable",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
+    },
+    {
+      "fullType": "Base.CornBagSeed",
+      "category": "Building",
+      "leaf": "SeedPacket",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.OreganoSeed",
+      "category": "Building",
+      "leaf": "Seed",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.CompostBag",
+      "category": "Building",
+      "leaf": "Compost",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.TomatoBagSeed2",
+      "category": "Building",
+      "leaf": "SeedPacket",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.Mov_SignOutOfGas_Gas2Go",
+      "category": "Building",
+      "leaf": "Decor",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 20,
+      "minExpected": 15,
+      "maxExpected": 25
+    },
+    {
+      "fullType": "Base.Pig_Skull_Wall",
+      "category": "Building",
+      "leaf": "Decor",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 33,
+      "minExpected": 24,
+      "maxExpected": 41
+    },
+    {
+      "fullType": "Base.Mov_RoundOutdoorLamp",
+      "category": "Building",
+      "leaf": "Lighting",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 36,
+      "minExpected": 27,
+      "maxExpected": 45
+    },
+    {
+      "fullType": "Base.Mov_Jukebox",
+      "category": "Building",
+      "leaf": "Recreation",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 38,
+      "minExpected": 28,
+      "maxExpected": 47
+    },
+    {
+      "fullType": "Base.Mov_MapUSA",
+      "category": "Building",
+      "leaf": "Map",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 40,
+      "minExpected": 30,
+      "maxExpected": 50
+    },
+    {
+      "fullType": "Base.Mov_SaltLick",
+      "category": "Building",
+      "leaf": "Livestock",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 43,
+      "minExpected": 32,
+      "maxExpected": 53
+    },
+    {
+      "fullType": "Base.Mov_SmallPineCabinet",
+      "category": "Building",
+      "leaf": "Storage",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 47,
+      "minExpected": 35,
+      "maxExpected": 58
+    },
+    {
+      "fullType": "Base.TentBlue_Packed",
+      "category": "Building",
+      "leaf": "Tent",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 82,
+      "minExpected": 61,
+      "maxExpected": 102
+    },
+    {
+      "fullType": "Base.Mov_BlackBBQ",
+      "category": "Building",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 437,
+      "minExpected": 327,
+      "maxExpected": 546
+    },
+    {
+      "fullType": "Base.Mov_ConcreteMixer",
+      "category": "Building",
+      "leaf": "Masonry",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 589,
+      "minExpected": 441,
+      "maxExpected": 736
+    },
+    {
+      "fullType": "Base.Wound_Groin_Laceration_Female",
+      "category": "Clothing",
+      "leaf": "General",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
+    },
+    {
+      "fullType": "Base.ZedDmg_BELLY_Slash",
+      "category": "Clothing",
+      "leaf": "General",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 4,
+      "minExpected": 3,
+      "maxExpected": 9
+    },
+    {
+      "fullType": "Base.Trousers_Crafted_Burlap",
+      "category": "Clothing",
+      "leaf": "Bottom",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 10,
+      "minExpected": 7,
+      "maxExpected": 15
+    },
+    {
+      "fullType": "Base.Hat_BaseballCapGreen_Reverse",
+      "category": "Clothing",
+      "leaf": "Head",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 18,
+      "minExpected": 13,
+      "maxExpected": 23
+    },
+    {
+      "fullType": "Base.ElbowPad_Right_Leather",
+      "category": "Clothing",
+      "leaf": "Arms",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 19,
+      "minExpected": 14,
+      "maxExpected": 24
+    },
+    {
+      "fullType": "Base.Bandeau_Denim",
+      "category": "Clothing",
+      "leaf": "Top",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 20,
+      "minExpected": 15,
+      "maxExpected": 25
+    },
+    {
+      "fullType": "Base.Vest_Garbage",
+      "category": "Clothing",
+      "leaf": "Top",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 21,
+      "minExpected": 15,
+      "maxExpected": 26
+    },
+    {
+      "fullType": "Base.Trousers_Shellsuit_Pink",
+      "category": "Clothing",
+      "leaf": "Bottom",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 25,
+      "minExpected": 18,
+      "maxExpected": 31
+    },
+    {
+      "fullType": "Base.Hat_BaseballCap_SWAT",
+      "category": "Clothing",
+      "leaf": "Head",
+      "craft": "Military",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 30,
+      "minExpected": 22,
+      "maxExpected": 37
+    },
+    {
+      "fullType": "Base.Tshirt_LongSleeve_HuntingCamo",
+      "category": "Clothing",
+      "leaf": "Top",
+      "craft": "Military",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 32,
+      "minExpected": 24,
+      "maxExpected": 40
+    },
+    {
+      "fullType": "Base.Jacket_ArmyCamoGreen",
+      "category": "Clothing",
+      "leaf": "Outerwear",
+      "craft": "Military",
+      "rarity": "Uncommon",
+      "tier": 3,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 46,
+      "minExpected": 34,
+      "maxExpected": 57
+    },
+    {
+      "fullType": "Base.Necklace_Choker_Sapphire",
+      "category": "Clothing",
+      "leaf": "Jewelry",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 1,
+      "trade": [
+        "Luxury"
+      ],
+      "price": 59,
+      "minExpected": 44,
+      "maxExpected": 73
+    },
+    {
+      "fullType": "Base.Hat_HeadSack_Garbage",
+      "category": "Clothing",
+      "leaf": "Head",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 71,
+      "minExpected": 53,
+      "maxExpected": 88
+    },
+    {
+      "fullType": "Base.Shoes_WorkBoots",
+      "category": "Clothing",
+      "leaf": "Footwear",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 88,
+      "minExpected": 66,
+      "maxExpected": 110
+    },
+    {
+      "fullType": "Base.Hat_HockeyMask_Metal",
+      "category": "Clothing",
+      "leaf": "Face",
+      "craft": "Handcrafted",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 473,
+      "minExpected": 354,
+      "maxExpected": 591
+    },
+    {
+      "fullType": "Base.Shinpad_HockeyGoalie_L_Blue",
+      "category": "Clothing",
+      "leaf": "Legs",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 618,
+      "minExpected": 463,
+      "maxExpected": 772
+    },
+    {
+      "fullType": "Base.Vest_BulletArmy",
+      "category": "Clothing",
+      "leaf": "Top",
+      "craft": "Military",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Specialty",
+        "Staple"
+      ],
+      "price": 852,
+      "minExpected": 639,
+      "maxExpected": 1065
+    },
+    {
+      "fullType": "Base.Vambrace_BodyArmour_Right_SWAT",
+      "category": "Clothing",
+      "leaf": "Arms",
+      "craft": "Military",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 880,
+      "minExpected": 660,
+      "maxExpected": 1100
+    },
+    {
+      "fullType": "Base.SaucepanCopper",
+      "category": "Container",
+      "leaf": "Liquid",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Kettle",
+      "category": "Container",
+      "leaf": "Liquid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.BucketWood",
+      "category": "Container",
+      "leaf": "Liquid",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [],
+      "price": 15,
+      "minExpected": 11,
+      "maxExpected": 20
+    },
+    {
+      "fullType": "Base.Plasticbag",
+      "category": "Container",
+      "leaf": "Utility",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 16,
+      "minExpected": 12,
+      "maxExpected": 21
+    },
+    {
+      "fullType": "Base.WheatSack",
+      "category": "Container",
+      "leaf": "Utility",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 17,
+      "minExpected": 12,
+      "maxExpected": 22
+    },
+    {
+      "fullType": "Base.Bag_ProtectiveCase_Tools",
+      "category": "Container",
+      "leaf": "Utility",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 3,
+      "trade": [],
+      "price": 23,
+      "minExpected": 17,
+      "maxExpected": 28
+    },
+    {
+      "fullType": "Base.AmmoStrap_Brown_Bullets",
+      "category": "Container",
+      "leaf": "Ammo",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 45,
+      "minExpected": 33,
+      "maxExpected": 56
+    },
+    {
+      "fullType": "Base.Parcel_Large",
+      "category": "Container",
+      "leaf": "Parcel",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 48,
+      "minExpected": 36,
+      "maxExpected": 60
+    },
+    {
+      "fullType": "Base.Bag_ProtectiveCaseBulkyAmmo",
+      "category": "Container",
+      "leaf": "Ammo",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 52,
+      "minExpected": 39,
+      "maxExpected": 65
+    },
+    {
+      "fullType": "Base.RevolverCase2",
+      "category": "Container",
+      "leaf": "Box",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [],
+      "price": 54,
+      "minExpected": 40,
+      "maxExpected": 67
+    },
+    {
+      "fullType": "Base.Bag_RifleCase_Police2",
+      "category": "Container",
+      "leaf": "Bag",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 69,
+      "minExpected": 51,
+      "maxExpected": 86
+    },
+    {
+      "fullType": "Base.Bag_ShotgunCase_Police",
+      "category": "Container",
+      "leaf": "Bag",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [],
+      "price": 88,
+      "minExpected": 66,
+      "maxExpected": 110
+    },
+    {
+      "fullType": "Base.FirstAidKit",
+      "category": "Container",
+      "leaf": "MedicalKit",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [],
+      "price": 148,
+      "minExpected": 111,
+      "maxExpected": 185
+    },
+    {
+      "fullType": "Base.Bag_DuffelBagTINT",
+      "category": "Container",
+      "leaf": "Duffel",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 150,
+      "minExpected": 112,
+      "maxExpected": 187
+    },
+    {
+      "fullType": "Base.FirstAidKit_Military",
+      "category": "Container",
+      "leaf": "MedicalKit",
+      "craft": "Military",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 185,
+      "minExpected": 138,
+      "maxExpected": 231
+    },
+    {
+      "fullType": "Base.Bag_Schoolbag",
+      "category": "Container",
+      "leaf": "Backpack",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 269,
+      "minExpected": 201,
+      "maxExpected": 336
+    },
+    {
+      "fullType": "Base.Bag_ALICEpack_Army",
+      "category": "Container",
+      "leaf": "Backpack",
+      "craft": "Military",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 475,
+      "minExpected": 356,
+      "maxExpected": 593
+    },
+    {
+      "fullType": "Base.Bag_ALICEpack_DesertCamo",
+      "category": "Container",
+      "leaf": "Backpack",
+      "craft": "Military",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 510,
+      "minExpected": 382,
+      "maxExpected": 637
+    },
+    {
+      "fullType": "Base.CarBattery1",
+      "category": "Electronics",
+      "leaf": "Battery",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty",
+        "Staple"
+      ],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.LightBulbOrange",
+      "category": "Electronics",
+      "leaf": "Light",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.TvBlack",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 21,
+      "minExpected": 15,
+      "maxExpected": 26
+    },
+    {
+      "fullType": "Base.TriggerCrafted",
+      "category": "Electronics",
+      "leaf": "Control",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 32,
+      "minExpected": 24,
+      "maxExpected": 40
+    },
+    {
+      "fullType": "Base.RadioBlack",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 72,
+      "minExpected": 54,
+      "maxExpected": 90
+    },
+    {
+      "fullType": "Base.HairDryer",
+      "category": "Electronics",
+      "leaf": "Personal",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 74,
+      "minExpected": 55,
+      "maxExpected": 92
+    },
+    {
+      "fullType": "Base.FlashLight_AngleHead",
+      "category": "Electronics",
+      "leaf": "Flashlight",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty",
+        "Staple"
+      ],
+      "price": 76,
+      "minExpected": 57,
+      "maxExpected": 95
+    },
+    {
+      "fullType": "Base.PenLight",
+      "category": "Electronics",
+      "leaf": "Flashlight",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 78,
+      "minExpected": 58,
+      "maxExpected": 97
+    },
+    {
+      "fullType": "Base.Mov_BlackRotaryPhone",
+      "category": "Electronics",
+      "leaf": "Communicator",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 81,
+      "minExpected": 60,
+      "maxExpected": 101
+    },
+    {
+      "fullType": "Base.Mov_PopsicleFreezer",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 85,
+      "minExpected": 63,
+      "maxExpected": 106
+    },
+    {
+      "fullType": "Base.Mov_Microwave",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 87,
+      "minExpected": 65,
+      "maxExpected": 108
+    },
+    {
+      "fullType": "Base.Mov_GreenOven",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 91,
+      "minExpected": 68,
+      "maxExpected": 113
+    },
+    {
+      "fullType": "Base.Mov_WhiteModernPhone",
+      "category": "Electronics",
+      "leaf": "Communicator",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 94,
+      "minExpected": 70,
+      "maxExpected": 117
+    },
+    {
+      "fullType": "Base.Mov_BrownDishwasher",
+      "category": "Electronics",
+      "leaf": "Appliance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 106,
+      "minExpected": 79,
+      "maxExpected": 132
+    },
+    {
+      "fullType": "Base.Generator",
+      "category": "Electronics",
+      "leaf": "Generator",
+      "craft": "Manufactured",
+      "rarity": "UltraRare",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 303,
+      "minExpected": 227,
+      "maxExpected": 378
+    },
+    {
+      "fullType": "Base.Generator_Blue",
+      "category": "Electronics",
+      "leaf": "Generator",
+      "craft": "Manufactured",
+      "rarity": "UltraRare",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 313,
+      "minExpected": 234,
+      "maxExpected": 391
+    },
+    {
+      "fullType": "Base.PumpkinSmashed",
+      "category": "Food",
+      "leaf": "NoExplicit",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 2,
+      "minExpected": 1,
+      "maxExpected": 7
+    },
+    {
+      "fullType": "Base.CilantroDried",
+      "category": "Food",
+      "leaf": "Spice",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.BerryGeneric4",
+      "category": "Food",
+      "leaf": "Fruits",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 9,
+      "minExpected": 6,
+      "maxExpected": 14
+    },
+    {
+      "fullType": "Base.CakeCarrot",
+      "category": "Food",
+      "leaf": "Baking",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Perishable"
+      ],
+      "price": 9,
+      "minExpected": 6,
+      "maxExpected": 14
+    },
+    {
+      "fullType": "Base.TatoDots",
+      "category": "Food",
+      "leaf": "Vegetables",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Perishable",
+        "Staple"
+      ],
+      "price": 9,
+      "minExpected": 6,
+      "maxExpected": 14
+    },
+    {
+      "fullType": "Base.PumpkinSliced",
+      "category": "Food",
+      "leaf": "NoExplicit",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 10,
+      "minExpected": 7,
+      "maxExpected": 15
+    },
+    {
+      "fullType": "Base.TinnedBeans",
+      "category": "Food",
+      "leaf": "Staple",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 10,
+      "minExpected": 7,
+      "maxExpected": 15
+    },
+    {
+      "fullType": "Base.HotDrinkTeaCeramic",
+      "category": "Food",
+      "leaf": "Tea",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 11,
+      "minExpected": 8,
+      "maxExpected": 16
+    },
+    {
+      "fullType": "Base.SugarCubes",
+      "category": "Food",
+      "leaf": "Spice",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 11,
+      "minExpected": 8,
+      "maxExpected": 16
+    },
+    {
+      "fullType": "Base.CandyNovapops",
+      "category": "Food",
+      "leaf": "Candy",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.Basil",
+      "category": "Food",
+      "leaf": "Spice",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.GingerRoot",
+      "category": "Food",
+      "leaf": "Herb",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.WaterRationCan",
+      "category": "Food",
+      "leaf": "Canned",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.Chocolate_SnikSnak",
+      "category": "Food",
+      "leaf": "Candy",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 15,
+      "minExpected": 11,
+      "maxExpected": 20
+    },
+    {
+      "fullType": "Base.SnoGlobes",
+      "category": "Food",
+      "leaf": "Baking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 16,
+      "minExpected": 12,
+      "maxExpected": 21
+    },
+    {
+      "fullType": "Base.WaterSaucepanRiceCopper",
+      "category": "Food",
+      "leaf": "Dish",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Perishable",
+        "Staple"
+      ],
+      "price": 19,
+      "minExpected": 14,
+      "maxExpected": 24
+    },
+    {
+      "fullType": "Base.WaterSaucepanPastaCopper",
+      "category": "Food",
+      "leaf": "Staple",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Perishable",
+        "Staple"
+      ],
+      "price": 24,
+      "minExpected": 18,
+      "maxExpected": 30
+    },
+    {
+      "fullType": "Base.WineWhite_Boxed",
+      "category": "Food",
+      "leaf": "Box",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 211,
+      "minExpected": 158,
+      "maxExpected": 263
+    },
+    {
+      "fullType": "Base.Perfume",
+      "category": "Liquid",
+      "leaf": "Chemical",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 10,
+      "minExpected": 7,
+      "maxExpected": 15
+    },
+    {
+      "fullType": "Base.HairDyeCommon",
+      "category": "Liquid",
+      "leaf": "HairDye",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 14,
+      "minExpected": 10,
+      "maxExpected": 19
+    },
+    {
+      "fullType": "Base.HairDyeRare",
+      "category": "Liquid",
+      "leaf": "HairDye",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 17,
+      "minExpected": 12,
+      "maxExpected": 22
+    },
+    {
+      "fullType": "Base.SodaCan",
+      "category": "Liquid",
+      "leaf": "Soda",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 18,
+      "minExpected": 13,
+      "maxExpected": 23
+    },
+    {
+      "fullType": "Base.Milk_Personalsized",
+      "category": "Liquid",
+      "leaf": "Milk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 19,
+      "minExpected": 14,
+      "maxExpected": 24
+    },
+    {
+      "fullType": "Base.Milk",
+      "category": "Liquid",
+      "leaf": "Milk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 21,
+      "minExpected": 15,
+      "maxExpected": 26
+    },
+    {
+      "fullType": "Base.Bag_HydrationBackpack",
+      "category": "Liquid",
+      "leaf": "Water",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 23,
+      "minExpected": 17,
+      "maxExpected": 28
+    },
+    {
+      "fullType": "Base.WaterDispenserBottle",
+      "category": "Liquid",
+      "leaf": "Water",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 23,
+      "minExpected": 17,
+      "maxExpected": 28
+    },
+    {
+      "fullType": "Base.IndustrialDye",
+      "category": "Liquid",
+      "leaf": "Dye",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 26,
+      "minExpected": 19,
+      "maxExpected": 32
+    },
+    {
+      "fullType": "Base.Cider",
+      "category": "Liquid",
+      "leaf": "Alcohol",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 37,
+      "minExpected": 27,
+      "maxExpected": 46
+    },
+    {
+      "fullType": "Base.WineScrewtop",
+      "category": "Liquid",
+      "leaf": "Wine",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 37,
+      "minExpected": 27,
+      "maxExpected": 46
+    },
+    {
+      "fullType": "Base.Wine",
+      "category": "Liquid",
+      "leaf": "Wine",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 40,
+      "minExpected": 30,
+      "maxExpected": 50
+    },
+    {
+      "fullType": "Base.Sherry",
+      "category": "Liquid",
+      "leaf": "Alcohol",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 42,
+      "minExpected": 31,
+      "maxExpected": 52
+    },
+    {
+      "fullType": "Base.Champagne",
+      "category": "Liquid",
+      "leaf": "Alcohol",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Luxury"
+      ],
+      "price": 125,
+      "minExpected": 93,
+      "maxExpected": 156
+    },
+    {
+      "fullType": "Base.BarleyBagSeed_Empty",
+      "category": "Literature",
+      "leaf": "Recipe",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
+    },
+    {
+      "fullType": "Base.Note",
+      "category": "Literature",
+      "leaf": "OrJunk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
+    },
+    {
+      "fullType": "Base.IDcard_Blank",
+      "category": "Literature",
+      "leaf": "OrJunk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 4,
+      "minExpected": 3,
+      "maxExpected": 9
+    },
+    {
+      "fullType": "Base.Magazine_Outdoors_New",
+      "category": "Literature",
+      "leaf": "Magazine",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 7,
+      "minExpected": 5,
+      "maxExpected": 12
+    },
+    {
+      "fullType": "Base.Book_Legal",
+      "category": "Literature",
+      "leaf": "HollowBook",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.Magazine_Humor",
+      "category": "Literature",
+      "leaf": "Magazine",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.Paperback_SelfHelp",
+      "category": "Literature",
+      "leaf": "Softcover",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.BookFancy_Philosophy",
+      "category": "Literature",
+      "leaf": "FancyBook",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 1,
+      "trade": [],
+      "price": 11,
+      "minExpected": 8,
+      "maxExpected": 16
+    },
+    {
+      "fullType": "Base.BookMaintenanceSet",
+      "category": "Literature",
+      "leaf": "SkillBook",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 60,
+      "minExpected": 45,
+      "maxExpected": 75
+    },
+    {
+      "fullType": "Base.BookCarvingSet",
+      "category": "Literature",
+      "leaf": "SkillBook",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 64,
+      "minExpected": 48,
+      "maxExpected": 80
+    },
+    {
+      "fullType": "Base.BookGlassmaking3",
+      "category": "Literature",
+      "leaf": "SkillBook",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 67,
+      "minExpected": 50,
+      "maxExpected": 83
+    },
+    {
+      "fullType": "Base.BookMechanic4",
+      "category": "Literature",
+      "leaf": "SkillBook",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 70,
+      "minExpected": 52,
+      "maxExpected": 87
+    },
+    {
+      "fullType": "Base.TailoringMag2",
+      "category": "Literature",
+      "leaf": "Recipe",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 139,
+      "minExpected": 104,
+      "maxExpected": 173
+    },
+    {
+      "fullType": "Base.HuntingMag1",
+      "category": "Literature",
+      "leaf": "Recipe",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 150,
+      "minExpected": 112,
+      "maxExpected": 187
+    },
+    {
+      "fullType": "Base.FarmingMag9",
+      "category": "Literature",
+      "leaf": "Recipe",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 207,
+      "minExpected": 155,
+      "maxExpected": 258
+    },
+    {
+      "fullType": "Base.Bandage_Abdomen_Blood",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Bandage_Head_Blood",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Bandage_LeftLowerLeg",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Bandage_RightFoot_Blood",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Bandage_RightUpperArm",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Bandage_RightUpperLeg_Blood",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
+    },
+    {
+      "fullType": "Base.RippedSheets",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 23,
+      "minExpected": 17,
+      "maxExpected": 28
+    },
+    {
+      "fullType": "Base.Coldpack",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 24,
+      "minExpected": 18,
+      "maxExpected": 30
+    },
+    {
+      "fullType": "Base.ScissorsBluntMedical",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 24,
+      "minExpected": 18,
+      "maxExpected": 30
+    },
+    {
+      "fullType": "Base.MortarPestle",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 25,
+      "minExpected": 18,
+      "maxExpected": 31
+    },
+    {
+      "fullType": "Base.Splint",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 25,
+      "minExpected": 18,
+      "maxExpected": 31
+    },
+    {
+      "fullType": "Base.Pills",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 28,
+      "minExpected": 21,
+      "maxExpected": 35
+    },
+    {
+      "fullType": "Base.Stethoscope",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 29,
+      "minExpected": 21,
+      "maxExpected": 36
+    },
+    {
+      "fullType": "Base.Tweezers",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 31,
+      "minExpected": 23,
+      "maxExpected": 38
+    },
+    {
+      "fullType": "Base.AlcoholedCottonBalls",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 43,
+      "minExpected": 32,
+      "maxExpected": 53
+    },
+    {
+      "fullType": "Base.Bandage",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 54,
+      "minExpected": 40,
+      "maxExpected": 67
+    },
+    {
+      "fullType": "Base.Antibiotics",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "UltraRare",
+      "tier": 1,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 94,
+      "minExpected": 70,
+      "maxExpected": 117
+    },
+    {
+      "fullType": "Base.AdhesiveBandageBox",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 1014,
+      "minExpected": 760,
+      "maxExpected": 1267
+    },
+    {
+      "fullType": "Base.ToyBear_Crafted_Burlap",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 1,
+      "minExpected": 1,
+      "maxExpected": 6
+    },
+    {
+      "fullType": "Base.Spiffo",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 4,
+      "minExpected": 3,
+      "maxExpected": 9
+    },
+    {
+      "fullType": "Base.Dice_4",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Hat_Jay",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.PanchoDog",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Tshirt_IndieStoneDECAL",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Hat_BunnyEarsWhite",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
+    },
+    {
+      "fullType": "Base.Specimen_Tapeworm",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
+    },
+    {
+      "fullType": "Base.Hat_JokeKnife",
+      "category": "Misc",
+      "leaf": "Memento",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 1,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 7,
+      "minExpected": 5,
+      "maxExpected": 12
+    },
+    {
+      "fullType": "Base.Stapler",
+      "category": "Misc",
+      "leaf": "Junk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.Cork",
+      "category": "Misc",
+      "leaf": "Junk",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [],
+      "price": 14,
+      "minExpected": 10,
+      "maxExpected": 19
+    },
+    {
+      "fullType": "Base.Lantern_Hurricane_Forged",
+      "category": "Misc",
+      "leaf": "Fire",
+      "craft": "Forged",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 15,
+      "minExpected": 11,
+      "maxExpected": 20
+    },
+    {
+      "fullType": "Base.Padlock",
+      "category": "Misc",
+      "leaf": "Security",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 16,
+      "minExpected": 12,
+      "maxExpected": 21
+    },
+    {
+      "fullType": "Base.Lighter",
+      "category": "Misc",
+      "leaf": "Fire",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 18,
+      "minExpected": 13,
+      "maxExpected": 23
+    },
+    {
+      "fullType": "Base.MoneyBundle",
+      "category": "Misc",
+      "leaf": "Junk",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 1056,
+      "minExpected": 792,
+      "maxExpected": 1320
+    },
+    {
+      "fullType": "Base.FlaxBroken",
+      "category": "Resource",
+      "leaf": "Tailoring",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 1,
+      "minExpected": 1,
+      "maxExpected": 6
+    },
+    {
+      "fullType": "Base.Nails",
+      "category": "Resource",
+      "leaf": "Hardware",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 2,
+      "minExpected": 1,
+      "maxExpected": 7
+    },
+    {
+      "fullType": "Base.Plank",
+      "category": "Resource",
+      "leaf": "Wood",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 2,
+      "minExpected": 1,
+      "maxExpected": 7
+    },
+    {
+      "fullType": "Base.Leather_Crude_Medium_Tan_Wet",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
+    },
+    {
+      "fullType": "Base.FlaxDried",
+      "category": "Resource",
+      "leaf": "Tailoring",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
+    },
+    {
+      "fullType": "Base.Log",
+      "category": "Resource",
+      "leaf": "FireSource",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
+    },
+    {
+      "fullType": "Base.Thread",
+      "category": "Resource",
+      "leaf": "Tailoring",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
+    },
+    {
+      "fullType": "Base.LeatherStripsDirty",
+      "category": "Resource",
+      "leaf": "Maintenance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.Bull_Head_Angus",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 11,
+      "minExpected": 8,
+      "maxExpected": 16
+    },
+    {
+      "fullType": "Base.Raccoon_Boar_Head",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.RaccoonLeather_Grey_Full",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 13,
+      "minExpected": 9,
+      "maxExpected": 18
+    },
+    {
+      "fullType": "Base.PigletLeather_Black_Fur",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 15,
+      "minExpected": 11,
+      "maxExpected": 20
+    },
+    {
+      "fullType": "Base.Scotchtape",
+      "category": "Resource",
+      "leaf": "Maintenance",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 15,
+      "minExpected": 11,
+      "maxExpected": 20
+    },
+    {
+      "fullType": "Base.HeavyChainLink",
+      "category": "Resource",
+      "leaf": "Metalworking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 17,
+      "minExpected": 12,
+      "maxExpected": 22
+    },
+    {
+      "fullType": "Base.Lamb_Skull",
+      "category": "Resource",
+      "leaf": "Butchering",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 1,
+      "trade": [],
+      "price": 23,
+      "minExpected": 17,
+      "maxExpected": 28
+    },
+    {
+      "fullType": "Base.BrassScrap",
+      "category": "Resource",
+      "leaf": "Metalworking",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [],
+      "price": 28,
+      "minExpected": 21,
+      "maxExpected": 35
+    },
+    {
+      "fullType": "Base.SteelPiece",
+      "category": "Resource",
+      "leaf": "Metalworking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 33,
+      "minExpected": 24,
+      "maxExpected": 41
+    },
+    {
+      "fullType": "Base.NailsBox",
+      "category": "Resource",
+      "leaf": "Hardware",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 176,
+      "minExpected": 132,
+      "maxExpected": 220
+    },
+    {
+      "fullType": "Base.ScrewsCarton",
+      "category": "Resource",
+      "leaf": "Hardware",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 1859,
+      "minExpected": 1394,
+      "maxExpected": 2323
+    },
+    {
+      "fullType": "Base.TobaccoDried",
+      "category": "Tool",
+      "leaf": "Smoking",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 2,
+      "minExpected": 1,
+      "maxExpected": 7
+    },
+    {
+      "fullType": "Base.Timer",
+      "category": "Tool",
+      "leaf": "Cooking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 9,
+      "minExpected": 6,
+      "maxExpected": 14
+    },
+    {
+      "fullType": "DTQuest.PackageLargeQuest",
+      "category": "Tool",
+      "leaf": "General",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 12,
+      "minExpected": 9,
+      "maxExpected": 17
+    },
+    {
+      "fullType": "Base.CrudeWhetstone",
+      "category": "Tool",
+      "leaf": "Maintenance",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 27,
+      "minExpected": 20,
+      "maxExpected": 33
+    },
+    {
+      "fullType": "Base.Needle_Bone",
+      "category": "Tool",
+      "leaf": "Tailoring",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 4,
+      "trade": [
+        "Staple"
+      ],
+      "price": 44,
+      "minExpected": 33,
+      "maxExpected": 55
+    },
+    {
+      "fullType": "Base.TrunkDoor3",
+      "category": "Tool",
+      "leaf": "Mechanics",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 45,
+      "minExpected": 33,
+      "maxExpected": 56
+    },
+    {
+      "fullType": "Base.RearCarDoorDouble1",
+      "category": "Tool",
+      "leaf": "Mechanics",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 47,
+      "minExpected": 35,
+      "maxExpected": 58
+    },
+    {
+      "fullType": "Base.BigGasTank1",
+      "category": "Tool",
+      "leaf": "Mechanics",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [
+        "Staple"
+      ],
+      "price": 50,
+      "minExpected": 37,
+      "maxExpected": 62
+    },
+    {
+      "fullType": "Base.CigarettePack",
+      "category": "Tool",
+      "leaf": "Smoking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 53,
+      "minExpected": 39,
+      "maxExpected": 66
+    },
+    {
+      "fullType": "Base.OldBrake2",
+      "category": "Tool",
+      "leaf": "Mechanics",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 64,
+      "minExpected": 48,
+      "maxExpected": 80
+    },
+    {
+      "fullType": "Base.GloveBox1",
+      "category": "Tool",
+      "leaf": "Mechanics",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 70,
+      "minExpected": 52,
+      "maxExpected": 87
+    },
+    {
+      "fullType": "Base.ScytheForged",
+      "category": "Tool",
+      "leaf": "Farming",
+      "craft": "Forged",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 76,
+      "minExpected": 57,
+      "maxExpected": 95
+    },
+    {
+      "fullType": "Base.KnittingNeedles",
+      "category": "Tool",
+      "leaf": "Tailoring",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 77,
+      "minExpected": 57,
+      "maxExpected": 96
+    },
+    {
+      "fullType": "Base.Saw",
+      "category": "Tool",
+      "leaf": "Blacksmith",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 91,
+      "minExpected": 68,
+      "maxExpected": 113
+    },
+    {
+      "fullType": "Base.BoxOfJars",
+      "category": "Tool",
+      "leaf": "Cooking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 312,
+      "minExpected": 234,
+      "maxExpected": 390
+    },
+    {
+      "fullType": "Base.Bullets38",
+      "category": "Weapon",
+      "leaf": "Ammo",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 2,
+      "minExpected": 1,
+      "maxExpected": 7
+    },
+    {
+      "fullType": "Base.Bullets357",
+      "category": "Weapon",
+      "leaf": "Ammo",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Staple"
+      ],
+      "price": 4,
+      "minExpected": 3,
+      "maxExpected": 9
+    },
+    {
+      "fullType": "Base.Revolver_CapGun",
+      "category": "Weapon",
+      "leaf": "Handgun",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 3,
+      "trade": [
+        "Novelty"
+      ],
+      "price": 8,
+      "minExpected": 6,
+      "maxExpected": 13
+    },
+    {
+      "fullType": "Base.Aerosolbomb",
+      "category": "Weapon",
+      "leaf": "Explosive",
+      "craft": "Improvised",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 16,
+      "minExpected": 12,
+      "maxExpected": 21
+    },
+    {
+      "fullType": "Base.FlameTrapSensorV1",
+      "category": "Weapon",
+      "leaf": "Explosive",
+      "craft": "Handcrafted",
+      "rarity": "Common",
+      "tier": 1,
+      "trade": [],
+      "price": 28,
+      "minExpected": 21,
+      "maxExpected": 35
+    },
+    {
+      "fullType": "Base.Sword_Scrap_Broken",
+      "category": "Weapon",
+      "leaf": "BrokenWeapon",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 4,
+      "trade": [
+        "Unsellable"
+      ],
+      "price": 42,
+      "minExpected": 31,
+      "maxExpected": 52
+    },
+    {
+      "fullType": "Base.LargeBoneClub",
+      "category": "Weapon",
+      "leaf": "SmallBlunt",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 2,
+      "trade": [],
+      "price": 78,
+      "minExpected": 58,
+      "maxExpected": 97
+    },
+    {
+      "fullType": "Base.ScrapWeapon_Brake",
+      "category": "Weapon",
+      "leaf": "Axe",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 3,
+      "trade": [],
+      "price": 88,
+      "minExpected": 66,
+      "maxExpected": 110
+    },
+    {
+      "fullType": "Base.LongHandle_Can",
+      "category": "Weapon",
+      "leaf": "Blunt",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 3,
+      "trade": [],
+      "price": 94,
+      "minExpected": 70,
+      "maxExpected": 117
+    },
+    {
+      "fullType": "Base.Morningstar_Scrap_Short",
+      "category": "Weapon",
+      "leaf": "Blunt",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 3,
+      "trade": [],
+      "price": 101,
+      "minExpected": 75,
+      "maxExpected": 126
+    },
+    {
+      "fullType": "Base.Cudgel_GardenForkHead",
+      "category": "Weapon",
+      "leaf": "Blunt",
+      "craft": "Improvised",
+      "rarity": "Uncommon",
+      "tier": 4,
+      "trade": [],
+      "price": 116,
+      "minExpected": 87,
+      "maxExpected": 145
+    },
+    {
+      "fullType": "Base.Bullets357Box",
+      "category": "Weapon",
+      "leaf": "Box",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 176,
+      "minExpected": 132,
+      "maxExpected": 220
+    },
+    {
+      "fullType": "Base.SpearLong",
+      "category": "Weapon",
+      "leaf": "Spear",
+      "craft": "Handcrafted",
+      "rarity": "Uncommon",
+      "tier": 4,
+      "trade": [],
+      "price": 191,
+      "minExpected": 143,
+      "maxExpected": 238
+    },
+    {
+      "fullType": "Base.Axe",
+      "category": "Weapon",
+      "leaf": "Axe",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 4,
+      "trade": [
+        "Staple"
+      ],
+      "price": 199,
+      "minExpected": 149,
+      "maxExpected": 248
+    },
+    {
+      "fullType": "Base.Fork",
+      "category": "Weapon",
+      "leaf": "SmallBlade",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 200,
+      "minExpected": 150,
+      "maxExpected": 250
+    },
+    {
+      "fullType": "Base.GuitarElectric",
+      "category": "Weapon",
+      "leaf": "Blunt",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 217,
+      "minExpected": 162,
+      "maxExpected": 271
+    },
+    {
+      "fullType": "Base.BallPeenHammer",
+      "category": "Weapon",
+      "leaf": "SmallBlunt",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 4,
+      "trade": [
+        "Staple"
+      ],
+      "price": 250,
+      "minExpected": 187,
+      "maxExpected": 312
+    },
+    {
+      "fullType": "Base.Pistol",
+      "category": "Weapon",
+      "leaf": "Handgun",
+      "craft": "Manufactured",
+      "rarity": "Uncommon",
+      "tier": 4,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 501,
+      "minExpected": 375,
+      "maxExpected": 626
+    },
+    {
+      "fullType": "Base.Machete",
+      "category": "Weapon",
+      "leaf": "LongBlade",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 5,
+      "trade": [],
+      "price": 556,
+      "minExpected": 417,
+      "maxExpected": 695
+    },
+    {
+      "fullType": "Base.Shotgun",
+      "category": "Weapon",
+      "leaf": "Shotgun",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 3,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 1049,
+      "minExpected": 786,
+      "maxExpected": 1311
+    },
+    {
+      "fullType": "Base.Katana",
+      "category": "Weapon",
+      "leaf": "LongBlade",
+      "craft": "Manufactured",
+      "rarity": "UltraRare",
+      "tier": 5,
+      "trade": [],
+      "price": 1068,
+      "minExpected": 801,
+      "maxExpected": 1335
+    },
+    {
+      "fullType": "Base.AssaultRifle2",
+      "category": "Weapon",
+      "leaf": "Rifle",
+      "craft": "Military",
+      "rarity": "UltraRare",
+      "tier": 4,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 2686,
+      "minExpected": 2014,
+      "maxExpected": 3357
+    },
+    {
+      "fullType": "Base.AssaultRifle",
+      "category": "Weapon",
+      "leaf": "Rifle",
+      "craft": "Military",
+      "rarity": "UltraRare",
+      "tier": 4,
+      "trade": [
+        "Specialty"
+      ],
+      "price": 2782,
+      "minExpected": 2086,
+      "maxExpected": 3477
+    }
+  ]
+}

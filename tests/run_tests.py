@@ -41,6 +41,7 @@ def _run_marketsense_python_checks() -> int:
     checks = (
         ("marketsense_tool_smoke", [sys.executable, str(ROOT / "tests" / "marketsense_tool_smoke.py")]),
         ("marketsense_offline --self-test", [sys.executable, str(ROOT / "tools" / "marketsense_offline.py"), "--self-test"]),
+        ("golden_economy_anchors", [sys.executable, str(ROOT / "tests" / "verify_golden_anchors.py")]),
     )
     t0 = time.monotonic()
     for label, cmd in checks:
