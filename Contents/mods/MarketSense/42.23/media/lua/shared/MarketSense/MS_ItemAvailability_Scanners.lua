@@ -204,12 +204,16 @@ end
 
 -- Runtime tables are arbitrary nested Lua structures; scheduled rebuilds use
 -- explicit frames so one source can yield between table keys.
+-- Table-key hops are ~100x cheaper than full ScriptItem evaluations, so scale
+-- the per-tick step cap while keeping the strict `maxMs` frame time budget.
 function Scanners.stepRuntimeSources(job, state, maxItems, maxMs, startedAt)
     job.runtimeStack = job.runtimeStack or {}
     job.runtimeSourceIndex = job.runtimeSourceIndex or 1
     local processed = 0
+    local rawMax = tonumber(maxItems) or 24
+    local maxSteps = rawMax <= 4 and rawMax or math.max(512, rawMax * 24)
 
-    while not Records.budgetReached(startedAt, maxMs, processed, maxItems) do
+    while not Records.budgetReached(startedAt, maxMs, processed, maxSteps) do
         local stack = job.runtimeStack
         local frame = stack[#stack]
         if frame == nil then

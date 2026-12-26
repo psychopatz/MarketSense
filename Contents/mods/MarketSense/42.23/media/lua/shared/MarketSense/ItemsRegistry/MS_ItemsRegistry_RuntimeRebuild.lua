@@ -133,8 +133,32 @@ function Rebuild.getBuildProgress()
     local processed = 0
     if active then
         if phase == "availability" and type(job.availabilityJob) == "table" then
-            processed = tonumber(job.availabilityJob.index) or 0
-            total = tonumber(job.availabilityJob.total) or total
+            local aJob = job.availabilityJob
+            local subPhase = tostring(aJob.phase or "items")
+            if subPhase == "items" then
+                processed = tonumber(aJob.index) or 0
+                total = tonumber(aJob.total) or total
+            elseif subPhase == "regularRecipes" and type(aJob.regularRecipeState) == "table" then
+                phase = "availability:recipes"
+                processed = tonumber(aJob.regularRecipeState.index) or 0
+                total = tonumber(aJob.regularRecipeState.total) or 0
+            elseif subPhase == "craftRecipes" and type(aJob.craftRecipeState) == "table" then
+                phase = "availability:craft"
+                processed = tonumber(aJob.craftRecipeState.index) or 0
+                total = tonumber(aJob.craftRecipeState.total) or 0
+            elseif subPhase == "evolvedRecipes" and type(aJob.evolvedRecipeState) == "table" then
+                phase = "availability:evolved"
+                processed = tonumber(aJob.evolvedRecipeState.index) or 0
+                total = tonumber(aJob.evolvedRecipeState.total) or 0
+            elseif subPhase == "runtimeSources" then
+                phase = "availability:loot"
+                processed = math.max(0, (tonumber(aJob.runtimeSourceIndex) or 1) - 1)
+                total = 11
+            else
+                phase = "availability:" .. subPhase
+                processed = tonumber(aJob.index) or 0
+                total = tonumber(aJob.total) or total
+            end
         else
             processed = tonumber(job.index) or 0
         end
