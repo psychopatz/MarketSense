@@ -110,6 +110,7 @@ function LiquidPricing.calculate(ctx, details)
     local transformScore, transform = TransformPricing.evaluate(ctx, details, {
         multiplier = c.yieldMultiplier, premium = c.yieldPremium,
         floor = c.floor,
+        requireMultiOutput = (ctx.isActualLiquid == true),
     })
     if transformScore ~= nil then
         for key, value in pairs(transform) do heuristic[key] = value end

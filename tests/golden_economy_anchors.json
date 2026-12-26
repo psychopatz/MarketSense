@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "pricingHeuristicVersion": 35,
+  "pricingHeuristicVersion": 36,
   "signatureVersion": "market-sense-v28-50tag-7axis",
-  "count": 215,
+  "count": 221,
   "anchors": [
     {
       "fullType": "Base.Animal_Item_Dummy",
@@ -27,7 +27,7 @@
       "tier": 1,
       "trade": [],
       "price": 12,
-      "minExpected": 9,
+      "minExpected": 8,
       "maxExpected": 17
     },
     {
@@ -39,7 +39,7 @@
       "tier": 1,
       "trade": [],
       "price": 12,
-      "minExpected": 9,
+      "minExpected": 8,
       "maxExpected": 17
     },
     {
@@ -75,8 +75,8 @@
       "tier": 1,
       "trade": [],
       "price": 20,
-      "minExpected": 15,
-      "maxExpected": 25
+      "minExpected": 14,
+      "maxExpected": 27
     },
     {
       "fullType": "Base.Pig_Skull_Wall",
@@ -87,8 +87,8 @@
       "tier": 1,
       "trade": [],
       "price": 33,
-      "minExpected": 24,
-      "maxExpected": 41
+      "minExpected": 23,
+      "maxExpected": 44
     },
     {
       "fullType": "Base.Mov_RoundOutdoorLamp",
@@ -99,8 +99,8 @@
       "tier": 1,
       "trade": [],
       "price": 36,
-      "minExpected": 27,
-      "maxExpected": 45
+      "minExpected": 25,
+      "maxExpected": 48
     },
     {
       "fullType": "Base.Mov_Jukebox",
@@ -111,8 +111,8 @@
       "tier": 1,
       "trade": [],
       "price": 38,
-      "minExpected": 28,
-      "maxExpected": 47
+      "minExpected": 26,
+      "maxExpected": 51
     },
     {
       "fullType": "Base.Mov_MapUSA",
@@ -123,8 +123,8 @@
       "tier": 1,
       "trade": [],
       "price": 40,
-      "minExpected": 30,
-      "maxExpected": 50
+      "minExpected": 28,
+      "maxExpected": 54
     },
     {
       "fullType": "Base.Mov_SaltLick",
@@ -135,8 +135,8 @@
       "tier": 1,
       "trade": [],
       "price": 43,
-      "minExpected": 32,
-      "maxExpected": 53
+      "minExpected": 30,
+      "maxExpected": 58
     },
     {
       "fullType": "Base.Mov_SmallPineCabinet",
@@ -147,8 +147,8 @@
       "tier": 2,
       "trade": [],
       "price": 47,
-      "minExpected": 35,
-      "maxExpected": 58
+      "minExpected": 32,
+      "maxExpected": 63
     },
     {
       "fullType": "Base.TentBlue_Packed",
@@ -158,9 +158,9 @@
       "rarity": "Common",
       "tier": 3,
       "trade": [],
-      "price": 82,
-      "minExpected": 61,
-      "maxExpected": 102
+      "price": 89,
+      "minExpected": 62,
+      "maxExpected": 120
     },
     {
       "fullType": "Base.Mov_BlackBBQ",
@@ -171,8 +171,8 @@
       "tier": 2,
       "trade": [],
       "price": 444,
-      "minExpected": 333,
-      "maxExpected": 555
+      "minExpected": 310,
+      "maxExpected": 599
     },
     {
       "fullType": "Base.Mov_ConcreteMixer",
@@ -185,8 +185,8 @@
         "Specialty"
       ],
       "price": 589,
-      "minExpected": 441,
-      "maxExpected": 736
+      "minExpected": 412,
+      "maxExpected": 795
     },
     {
       "fullType": "Base.F_Hair_Stubble",
@@ -237,8 +237,8 @@
       "tier": 1,
       "trade": [],
       "price": 18,
-      "minExpected": 13,
-      "maxExpected": 23
+      "minExpected": 12,
+      "maxExpected": 24
     },
     {
       "fullType": "Base.ElbowPad_Right_Leather",
@@ -249,8 +249,8 @@
       "tier": 3,
       "trade": [],
       "price": 19,
-      "minExpected": 14,
-      "maxExpected": 24
+      "minExpected": 13,
+      "maxExpected": 25
     },
     {
       "fullType": "Base.Bandeau_Denim",
@@ -261,8 +261,8 @@
       "tier": 3,
       "trade": [],
       "price": 20,
-      "minExpected": 15,
-      "maxExpected": 25
+      "minExpected": 14,
+      "maxExpected": 27
     },
     {
       "fullType": "Base.Vest_Garbage",
@@ -273,8 +273,8 @@
       "tier": 3,
       "trade": [],
       "price": 21,
-      "minExpected": 15,
-      "maxExpected": 26
+      "minExpected": 14,
+      "maxExpected": 28
     },
     {
       "fullType": "Base.Trousers_Shellsuit_Pink",
@@ -285,8 +285,8 @@
       "tier": 3,
       "trade": [],
       "price": 25,
-      "minExpected": 18,
-      "maxExpected": 31
+      "minExpected": 17,
+      "maxExpected": 33
     },
     {
       "fullType": "Base.Tshirt_LongSleeve_HuntingCamo",
@@ -299,8 +299,8 @@
         "Specialty"
       ],
       "price": 32,
-      "minExpected": 24,
-      "maxExpected": 40
+      "minExpected": 22,
+      "maxExpected": 43
     },
     {
       "fullType": "Base.Ring_Left_RingFinger_Silver",
@@ -313,8 +313,8 @@
         "Luxury"
       ],
       "price": 58,
-      "minExpected": 43,
-      "maxExpected": 72
+      "minExpected": 40,
+      "maxExpected": 78
     },
     {
       "fullType": "Base.Ring_Left_RingFinger_Signet",
@@ -327,8 +327,8 @@
         "Luxury"
       ],
       "price": 67,
-      "minExpected": 50,
-      "maxExpected": 83
+      "minExpected": 46,
+      "maxExpected": 90
     },
     {
       "fullType": "Base.Shoes_WorkBoots",
@@ -341,8 +341,8 @@
         "Staple"
       ],
       "price": 88,
-      "minExpected": 66,
-      "maxExpected": 110
+      "minExpected": 61,
+      "maxExpected": 118
     },
     {
       "fullType": "Base.Shoulderpad_ArticulatedSpike_R",
@@ -355,8 +355,8 @@
         "Specialty"
       ],
       "price": 132,
-      "minExpected": 99,
-      "maxExpected": 165
+      "minExpected": 92,
+      "maxExpected": 178
     },
     {
       "fullType": "Base.Codpiece_Metal",
@@ -369,8 +369,8 @@
         "Specialty"
       ],
       "price": 143,
-      "minExpected": 107,
-      "maxExpected": 178
+      "minExpected": 100,
+      "maxExpected": 193
     },
     {
       "fullType": "Base.Gorget_Metal",
@@ -384,8 +384,8 @@
         "Staple"
       ],
       "price": 143,
-      "minExpected": 107,
-      "maxExpected": 178
+      "minExpected": 100,
+      "maxExpected": 193
     },
     {
       "fullType": "Base.ShinKneeGuard_L_Metal",
@@ -398,8 +398,8 @@
         "Specialty"
       ],
       "price": 168,
-      "minExpected": 126,
-      "maxExpected": 210
+      "minExpected": 117,
+      "maxExpected": 226
     },
     {
       "fullType": "Base.Hat_RiotHelmet",
@@ -412,8 +412,8 @@
         "Specialty"
       ],
       "price": 428,
-      "minExpected": 321,
-      "maxExpected": 535
+      "minExpected": 299,
+      "maxExpected": 577
     },
     {
       "fullType": "Base.Vest_BulletArmy",
@@ -427,8 +427,8 @@
         "Staple"
       ],
       "price": 877,
-      "minExpected": 657,
-      "maxExpected": 1096
+      "minExpected": 613,
+      "maxExpected": 1183
     },
     {
       "fullType": "Base.SaucepanCopper",
@@ -463,7 +463,7 @@
       "tier": 2,
       "trade": [],
       "price": 15,
-      "minExpected": 11,
+      "minExpected": 10,
       "maxExpected": 20
     },
     {
@@ -475,7 +475,7 @@
       "tier": 3,
       "trade": [],
       "price": 16,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 21
     },
     {
@@ -487,7 +487,7 @@
       "tier": 3,
       "trade": [],
       "price": 17,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 22
     },
     {
@@ -499,8 +499,8 @@
       "tier": 3,
       "trade": [],
       "price": 23,
-      "minExpected": 17,
-      "maxExpected": 28
+      "minExpected": 16,
+      "maxExpected": 31
     },
     {
       "fullType": "Base.AmmoStrap_Brown_Bullets",
@@ -513,8 +513,8 @@
         "Staple"
       ],
       "price": 45,
-      "minExpected": 33,
-      "maxExpected": 56
+      "minExpected": 31,
+      "maxExpected": 60
     },
     {
       "fullType": "Base.Parcel_Large",
@@ -525,8 +525,8 @@
       "tier": 2,
       "trade": [],
       "price": 48,
-      "minExpected": 36,
-      "maxExpected": 60
+      "minExpected": 33,
+      "maxExpected": 64
     },
     {
       "fullType": "Base.Bag_ProtectiveCaseBulkyAmmo",
@@ -539,8 +539,8 @@
         "Staple"
       ],
       "price": 52,
-      "minExpected": 39,
-      "maxExpected": 65
+      "minExpected": 36,
+      "maxExpected": 70
     },
     {
       "fullType": "Base.RevolverCase2",
@@ -551,8 +551,8 @@
       "tier": 2,
       "trade": [],
       "price": 54,
-      "minExpected": 40,
-      "maxExpected": 67
+      "minExpected": 37,
+      "maxExpected": 72
     },
     {
       "fullType": "Base.Bag_RifleCase_Police2",
@@ -563,8 +563,8 @@
       "tier": 2,
       "trade": [],
       "price": 69,
-      "minExpected": 51,
-      "maxExpected": 86
+      "minExpected": 48,
+      "maxExpected": 93
     },
     {
       "fullType": "Base.Bag_ShotgunCase_Police",
@@ -575,8 +575,8 @@
       "tier": 2,
       "trade": [],
       "price": 88,
-      "minExpected": 66,
-      "maxExpected": 110
+      "minExpected": 61,
+      "maxExpected": 118
     },
     {
       "fullType": "Base.FirstAidKit",
@@ -587,8 +587,8 @@
       "tier": 2,
       "trade": [],
       "price": 148,
-      "minExpected": 111,
-      "maxExpected": 185
+      "minExpected": 103,
+      "maxExpected": 199
     },
     {
       "fullType": "Base.Bag_DuffelBagTINT",
@@ -599,8 +599,8 @@
       "tier": 2,
       "trade": [],
       "price": 150,
-      "minExpected": 112,
-      "maxExpected": 187
+      "minExpected": 105,
+      "maxExpected": 202
     },
     {
       "fullType": "Base.FirstAidKit_Military",
@@ -613,8 +613,8 @@
         "Specialty"
       ],
       "price": 185,
-      "minExpected": 138,
-      "maxExpected": 231
+      "minExpected": 129,
+      "maxExpected": 249
     },
     {
       "fullType": "Base.Bag_Schoolbag",
@@ -625,8 +625,8 @@
       "tier": 2,
       "trade": [],
       "price": 269,
-      "minExpected": 201,
-      "maxExpected": 336
+      "minExpected": 188,
+      "maxExpected": 363
     },
     {
       "fullType": "Base.Bag_ALICEpack_Army",
@@ -639,8 +639,8 @@
         "Specialty"
       ],
       "price": 475,
-      "minExpected": 356,
-      "maxExpected": 593
+      "minExpected": 332,
+      "maxExpected": 641
     },
     {
       "fullType": "Base.Bag_ALICEpack_DesertCamo",
@@ -653,8 +653,8 @@
         "Specialty"
       ],
       "price": 510,
-      "minExpected": 382,
-      "maxExpected": 637
+      "minExpected": 357,
+      "maxExpected": 688
     },
     {
       "fullType": "Base.LightBulb",
@@ -667,7 +667,7 @@
         "Specialty"
       ],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -681,7 +681,7 @@
         "Specialty"
       ],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -695,8 +695,8 @@
         "Specialty"
       ],
       "price": 29,
-      "minExpected": 21,
-      "maxExpected": 36
+      "minExpected": 20,
+      "maxExpected": 39
     },
     {
       "fullType": "Base.Flashlight_Crafted",
@@ -710,8 +710,8 @@
         "Staple"
       ],
       "price": 40,
-      "minExpected": 30,
-      "maxExpected": 50
+      "minExpected": 28,
+      "maxExpected": 54
     },
     {
       "fullType": "Base.CarBattery1",
@@ -725,8 +725,8 @@
         "Staple"
       ],
       "price": 73,
-      "minExpected": 54,
-      "maxExpected": 91
+      "minExpected": 51,
+      "maxExpected": 98
     },
     {
       "fullType": "Base.CarBattery3",
@@ -740,8 +740,8 @@
         "Staple"
       ],
       "price": 73,
-      "minExpected": 54,
-      "maxExpected": 91
+      "minExpected": 51,
+      "maxExpected": 98
     },
     {
       "fullType": "Base.FlashLight_AngleHead",
@@ -755,8 +755,8 @@
         "Staple"
       ],
       "price": 76,
-      "minExpected": 57,
-      "maxExpected": 95
+      "minExpected": 53,
+      "maxExpected": 102
     },
     {
       "fullType": "Base.PenLight",
@@ -769,8 +769,8 @@
         "Specialty"
       ],
       "price": 78,
-      "minExpected": 58,
-      "maxExpected": 97
+      "minExpected": 54,
+      "maxExpected": 105
     },
     {
       "fullType": "Base.Mov_BlackRotaryPhone",
@@ -783,8 +783,8 @@
         "Specialty"
       ],
       "price": 81,
-      "minExpected": 60,
-      "maxExpected": 101
+      "minExpected": 56,
+      "maxExpected": 109
     },
     {
       "fullType": "Base.Pager",
@@ -797,8 +797,8 @@
         "Specialty"
       ],
       "price": 86,
-      "minExpected": 64,
-      "maxExpected": 107
+      "minExpected": 60,
+      "maxExpected": 116
     },
     {
       "fullType": "Base.Amplifier",
@@ -811,8 +811,8 @@
         "Specialty"
       ],
       "price": 92,
-      "minExpected": 69,
-      "maxExpected": 115
+      "minExpected": 64,
+      "maxExpected": 124
     },
     {
       "fullType": "Base.Mov_SquareWallClock",
@@ -825,8 +825,8 @@
         "Specialty"
       ],
       "price": 105,
-      "minExpected": 78,
-      "maxExpected": 131
+      "minExpected": 73,
+      "maxExpected": 141
     },
     {
       "fullType": "Base.Mov_PlainFridge",
@@ -839,8 +839,8 @@
         "Specialty"
       ],
       "price": 367,
-      "minExpected": 275,
-      "maxExpected": 458
+      "minExpected": 256,
+      "maxExpected": 495
     },
     {
       "fullType": "Base.Mov_GreenOven",
@@ -853,8 +853,8 @@
         "Specialty"
       ],
       "price": 392,
-      "minExpected": 294,
-      "maxExpected": 490
+      "minExpected": 274,
+      "maxExpected": 529
     },
     {
       "fullType": "Base.Mov_IndustrialOven",
@@ -867,8 +867,8 @@
         "Specialty"
       ],
       "price": 396,
-      "minExpected": 297,
-      "maxExpected": 495
+      "minExpected": 277,
+      "maxExpected": 534
     },
     {
       "fullType": "Base.Generator",
@@ -881,8 +881,8 @@
         "Specialty"
       ],
       "price": 420,
-      "minExpected": 315,
-      "maxExpected": 525
+      "minExpected": 294,
+      "maxExpected": 567
     },
     {
       "fullType": "Base.Mov_FridgeMini",
@@ -895,8 +895,8 @@
         "Specialty"
       ],
       "price": 445,
-      "minExpected": 333,
-      "maxExpected": 556
+      "minExpected": 311,
+      "maxExpected": 600
     },
     {
       "fullType": "Base.Mov_BlueComboWasherDryer",
@@ -909,8 +909,8 @@
         "Specialty"
       ],
       "price": 588,
-      "minExpected": 441,
-      "maxExpected": 735
+      "minExpected": 411,
+      "maxExpected": 793
     },
     {
       "fullType": "Base.PumpkinSmashed",
@@ -937,7 +937,7 @@
         "Staple"
       ],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -1008,7 +1008,7 @@
         "Staple"
       ],
       "price": 11,
-      "minExpected": 8,
+      "minExpected": 7,
       "maxExpected": 16
     },
     {
@@ -1022,7 +1022,7 @@
         "Staple"
       ],
       "price": 12,
-      "minExpected": 9,
+      "minExpected": 8,
       "maxExpected": 17
     },
     {
@@ -1064,7 +1064,7 @@
         "Staple"
       ],
       "price": 15,
-      "minExpected": 11,
+      "minExpected": 10,
       "maxExpected": 20
     },
     {
@@ -1078,7 +1078,7 @@
         "Staple"
       ],
       "price": 16,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 21
     },
     {
@@ -1093,8 +1093,8 @@
         "Staple"
       ],
       "price": 19,
-      "minExpected": 14,
-      "maxExpected": 24
+      "minExpected": 13,
+      "maxExpected": 25
     },
     {
       "fullType": "Base.WaterSaucepanPastaCopper",
@@ -1108,8 +1108,8 @@
         "Staple"
       ],
       "price": 24,
-      "minExpected": 18,
-      "maxExpected": 30
+      "minExpected": 16,
+      "maxExpected": 32
     },
     {
       "fullType": "Base.WineWhite_Boxed",
@@ -1121,9 +1121,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 211,
-      "minExpected": 158,
-      "maxExpected": 263
+      "price": 190,
+      "minExpected": 133,
+      "maxExpected": 256
     },
     {
       "fullType": "Base.BucketWaterDebug",
@@ -1164,7 +1164,7 @@
         "Novelty"
       ],
       "price": 17,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 22
     },
     {
@@ -1176,8 +1176,8 @@
       "tier": 1,
       "trade": [],
       "price": 18,
-      "minExpected": 13,
-      "maxExpected": 23
+      "minExpected": 12,
+      "maxExpected": 24
     },
     {
       "fullType": "Base.Milk_Personalsized",
@@ -1188,8 +1188,8 @@
       "tier": 1,
       "trade": [],
       "price": 19,
-      "minExpected": 14,
-      "maxExpected": 24
+      "minExpected": 13,
+      "maxExpected": 25
     },
     {
       "fullType": "Base.Milk",
@@ -1200,22 +1200,20 @@
       "tier": 2,
       "trade": [],
       "price": 21,
-      "minExpected": 15,
-      "maxExpected": 26
+      "minExpected": 14,
+      "maxExpected": 28
     },
     {
       "fullType": "Base.Bag_HydrationBackpack",
-      "category": "Liquid",
-      "leaf": "Water",
+      "category": "Container",
+      "leaf": "Backpack",
       "craft": "Manufactured",
       "rarity": "Common",
-      "tier": 3,
-      "trade": [
-        "Staple"
-      ],
-      "price": 23,
-      "minExpected": 17,
-      "maxExpected": 28
+      "tier": 2,
+      "trade": [],
+      "price": 250,
+      "minExpected": 175,
+      "maxExpected": 337
     },
     {
       "fullType": "Base.WaterDispenserBottle",
@@ -1228,8 +1226,8 @@
         "Staple"
       ],
       "price": 23,
-      "minExpected": 17,
-      "maxExpected": 28
+      "minExpected": 16,
+      "maxExpected": 31
     },
     {
       "fullType": "Base.IndustrialDye",
@@ -1240,8 +1238,8 @@
       "tier": 3,
       "trade": [],
       "price": 26,
-      "minExpected": 19,
-      "maxExpected": 32
+      "minExpected": 18,
+      "maxExpected": 35
     },
     {
       "fullType": "Base.Cider",
@@ -1252,8 +1250,8 @@
       "tier": 2,
       "trade": [],
       "price": 37,
-      "minExpected": 27,
-      "maxExpected": 46
+      "minExpected": 25,
+      "maxExpected": 49
     },
     {
       "fullType": "Base.WineScrewtop",
@@ -1264,8 +1262,8 @@
       "tier": 2,
       "trade": [],
       "price": 37,
-      "minExpected": 27,
-      "maxExpected": 46
+      "minExpected": 25,
+      "maxExpected": 49
     },
     {
       "fullType": "Base.Wine",
@@ -1276,8 +1274,8 @@
       "tier": 2,
       "trade": [],
       "price": 40,
-      "minExpected": 30,
-      "maxExpected": 50
+      "minExpected": 28,
+      "maxExpected": 54
     },
     {
       "fullType": "Base.Sherry",
@@ -1288,8 +1286,8 @@
       "tier": 2,
       "trade": [],
       "price": 42,
-      "minExpected": 31,
-      "maxExpected": 52
+      "minExpected": 29,
+      "maxExpected": 56
     },
     {
       "fullType": "Base.Champagne",
@@ -1302,8 +1300,8 @@
         "Luxury"
       ],
       "price": 125,
-      "minExpected": 93,
-      "maxExpected": 156
+      "minExpected": 87,
+      "maxExpected": 168
     },
     {
       "fullType": "Base.BarleyBagSeed_Empty",
@@ -1315,9 +1313,9 @@
       "trade": [
         "Novelty"
       ],
-      "price": 3,
-      "minExpected": 2,
-      "maxExpected": 8
+      "price": 1,
+      "minExpected": 1,
+      "maxExpected": 6
     },
     {
       "fullType": "Base.Note",
@@ -1344,7 +1342,7 @@
         "Novelty"
       ],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -1356,7 +1354,7 @@
       "tier": 1,
       "trade": [],
       "price": 7,
-      "minExpected": 5,
+      "minExpected": 4,
       "maxExpected": 12
     },
     {
@@ -1368,7 +1366,7 @@
       "tier": 1,
       "trade": [],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -1380,7 +1378,7 @@
       "tier": 1,
       "trade": [],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -1392,7 +1390,7 @@
       "tier": 1,
       "trade": [],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -1404,7 +1402,7 @@
       "tier": 1,
       "trade": [],
       "price": 11,
-      "minExpected": 8,
+      "minExpected": 7,
       "maxExpected": 16
     },
     {
@@ -1418,8 +1416,8 @@
         "Specialty"
       ],
       "price": 60,
-      "minExpected": 45,
-      "maxExpected": 75
+      "minExpected": 42,
+      "maxExpected": 81
     },
     {
       "fullType": "Base.BookCarvingSet",
@@ -1432,8 +1430,8 @@
         "Specialty"
       ],
       "price": 64,
-      "minExpected": 48,
-      "maxExpected": 80
+      "minExpected": 44,
+      "maxExpected": 86
     },
     {
       "fullType": "Base.BookGlassmaking3",
@@ -1446,8 +1444,8 @@
         "Specialty"
       ],
       "price": 67,
-      "minExpected": 50,
-      "maxExpected": 83
+      "minExpected": 46,
+      "maxExpected": 90
     },
     {
       "fullType": "Base.TailoringMag2",
@@ -1460,8 +1458,8 @@
         "Specialty"
       ],
       "price": 139,
-      "minExpected": 104,
-      "maxExpected": 173
+      "minExpected": 97,
+      "maxExpected": 187
     },
     {
       "fullType": "Base.HuntingMag1",
@@ -1474,8 +1472,8 @@
         "Specialty"
       ],
       "price": 150,
-      "minExpected": 112,
-      "maxExpected": 187
+      "minExpected": 105,
+      "maxExpected": 202
     },
     {
       "fullType": "Base.FarmingMag9",
@@ -1488,8 +1486,8 @@
         "Specialty"
       ],
       "price": 207,
-      "minExpected": 155,
-      "maxExpected": 258
+      "minExpected": 144,
+      "maxExpected": 279
     },
     {
       "fullType": "Base.Bandage_Abdomen",
@@ -1585,9 +1583,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 4,
-      "minExpected": 3,
-      "maxExpected": 9
+      "price": 3,
+      "minExpected": 2,
+      "maxExpected": 8
     },
     {
       "fullType": "Base.RippedSheets",
@@ -1599,9 +1597,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 9,
-      "minExpected": 6,
-      "maxExpected": 14
+      "price": 7,
+      "minExpected": 4,
+      "maxExpected": 12
     },
     {
       "fullType": "Base.Coldpack",
@@ -1613,9 +1611,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 11,
-      "minExpected": 8,
-      "maxExpected": 16
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
     },
     {
       "fullType": "Base.ComfreyDried",
@@ -1627,9 +1625,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 12,
-      "minExpected": 9,
-      "maxExpected": 17
+      "price": 6,
+      "minExpected": 4,
+      "maxExpected": 11
     },
     {
       "fullType": "Base.BlackSage",
@@ -1641,9 +1639,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 13,
-      "minExpected": 9,
-      "maxExpected": 18
+      "price": 7,
+      "minExpected": 4,
+      "maxExpected": 12
     },
     {
       "fullType": "Base.Pills",
@@ -1655,9 +1653,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 14,
-      "minExpected": 10,
-      "maxExpected": 19
+      "price": 7,
+      "minExpected": 4,
+      "maxExpected": 12
     },
     {
       "fullType": "Base.Tweezers",
@@ -1669,9 +1667,9 @@
       "trade": [
         "Specialty"
       ],
-      "price": 15,
-      "minExpected": 11,
-      "maxExpected": 20
+      "price": 8,
+      "minExpected": 5,
+      "maxExpected": 13
     },
     {
       "fullType": "Base.AlcoholedCottonBalls",
@@ -1683,9 +1681,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 34,
-      "minExpected": 25,
-      "maxExpected": 42
+      "price": 27,
+      "minExpected": 18,
+      "maxExpected": 36
     },
     {
       "fullType": "Base.Bandage",
@@ -1697,9 +1695,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 45,
-      "minExpected": 33,
-      "maxExpected": 56
+      "price": 39,
+      "minExpected": 27,
+      "maxExpected": 52
     },
     {
       "fullType": "Base.ColdpackBox",
@@ -1711,9 +1709,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 58,
-      "minExpected": 43,
-      "maxExpected": 72
+      "price": 36,
+      "minExpected": 25,
+      "maxExpected": 48
     },
     {
       "fullType": "Base.Antibiotics",
@@ -1725,9 +1723,9 @@
       "trade": [
         "Specialty"
       ],
-      "price": 79,
-      "minExpected": 59,
-      "maxExpected": 98
+      "price": 69,
+      "minExpected": 48,
+      "maxExpected": 93
     },
     {
       "fullType": "Base.AntibioticsBox",
@@ -1739,9 +1737,9 @@
       "trade": [
         "Specialty"
       ],
-      "price": 834,
-      "minExpected": 625,
-      "maxExpected": 1042
+      "price": 690,
+      "minExpected": 482,
+      "maxExpected": 931
     },
     {
       "fullType": "Base.BrokenFishingNet",
@@ -1768,7 +1766,7 @@
         "Novelty"
       ],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -1781,9 +1779,9 @@
       "trade": [
         "Novelty"
       ],
-      "price": 5,
-      "minExpected": 3,
-      "maxExpected": 10
+      "price": 1,
+      "minExpected": 1,
+      "maxExpected": 6
     },
     {
       "fullType": "Base.Hat_Jay",
@@ -1852,7 +1850,7 @@
         "Novelty"
       ],
       "price": 7,
-      "minExpected": 5,
+      "minExpected": 4,
       "maxExpected": 12
     },
     {
@@ -1864,7 +1862,7 @@
       "tier": 1,
       "trade": [],
       "price": 12,
-      "minExpected": 9,
+      "minExpected": 8,
       "maxExpected": 17
     },
     {
@@ -1876,7 +1874,7 @@
       "tier": 1,
       "trade": [],
       "price": 14,
-      "minExpected": 10,
+      "minExpected": 9,
       "maxExpected": 19
     },
     {
@@ -1888,7 +1886,7 @@
       "tier": 2,
       "trade": [],
       "price": 15,
-      "minExpected": 11,
+      "minExpected": 10,
       "maxExpected": 20
     },
     {
@@ -1900,7 +1898,7 @@
       "tier": 2,
       "trade": [],
       "price": 16,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 21
     },
     {
@@ -1914,8 +1912,8 @@
         "Staple"
       ],
       "price": 18,
-      "minExpected": 13,
-      "maxExpected": 23
+      "minExpected": 12,
+      "maxExpected": 24
     },
     {
       "fullType": "Base.MoneyBundle",
@@ -1925,9 +1923,9 @@
       "rarity": "Common",
       "tier": 3,
       "trade": [],
-      "price": 1056,
-      "minExpected": 792,
-      "maxExpected": 1320
+      "price": 949,
+      "minExpected": 664,
+      "maxExpected": 1281
     },
     {
       "fullType": "Base.CrudeSwordBlade_Broken",
@@ -1953,9 +1951,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 2,
+      "price": 1,
       "minExpected": 1,
-      "maxExpected": 7
+      "maxExpected": 6
     },
     {
       "fullType": "Base.Plank",
@@ -2026,7 +2024,7 @@
       "tier": 1,
       "trade": [],
       "price": 8,
-      "minExpected": 6,
+      "minExpected": 5,
       "maxExpected": 13
     },
     {
@@ -2038,7 +2036,7 @@
       "tier": 1,
       "trade": [],
       "price": 11,
-      "minExpected": 8,
+      "minExpected": 7,
       "maxExpected": 16
     },
     {
@@ -2050,7 +2048,7 @@
       "tier": 1,
       "trade": [],
       "price": 12,
-      "minExpected": 9,
+      "minExpected": 8,
       "maxExpected": 17
     },
     {
@@ -2074,7 +2072,7 @@
       "tier": 1,
       "trade": [],
       "price": 15,
-      "minExpected": 11,
+      "minExpected": 10,
       "maxExpected": 20
     },
     {
@@ -2086,7 +2084,7 @@
       "tier": 1,
       "trade": [],
       "price": 17,
-      "minExpected": 12,
+      "minExpected": 11,
       "maxExpected": 22
     },
     {
@@ -2098,8 +2096,8 @@
       "tier": 1,
       "trade": [],
       "price": 23,
-      "minExpected": 17,
-      "maxExpected": 28
+      "minExpected": 16,
+      "maxExpected": 31
     },
     {
       "fullType": "Base.BrassScrap",
@@ -2110,8 +2108,8 @@
       "tier": 1,
       "trade": [],
       "price": 28,
-      "minExpected": 21,
-      "maxExpected": 35
+      "minExpected": 19,
+      "maxExpected": 37
     },
     {
       "fullType": "Base.SteelPiece",
@@ -2122,8 +2120,8 @@
       "tier": 2,
       "trade": [],
       "price": 33,
-      "minExpected": 24,
-      "maxExpected": 41
+      "minExpected": 23,
+      "maxExpected": 44
     },
     {
       "fullType": "Base.NailsBox",
@@ -2135,9 +2133,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 176,
-      "minExpected": 132,
-      "maxExpected": 220
+      "price": 57,
+      "minExpected": 39,
+      "maxExpected": 76
     },
     {
       "fullType": "Base.ScrewsCarton",
@@ -2149,9 +2147,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 1859,
-      "minExpected": 1394,
-      "maxExpected": 2323
+      "price": 547,
+      "minExpected": 382,
+      "maxExpected": 738
     },
     {
       "fullType": "Base.TobaccoDried",
@@ -2163,9 +2161,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 2,
+      "price": 1,
       "minExpected": 1,
-      "maxExpected": 7
+      "maxExpected": 6
     },
     {
       "fullType": "Base.StoneAnvil",
@@ -2220,7 +2218,7 @@
         "Staple"
       ],
       "price": 11,
-      "minExpected": 8,
+      "minExpected": 7,
       "maxExpected": 16
     },
     {
@@ -2248,8 +2246,8 @@
         "Staple"
       ],
       "price": 25,
-      "minExpected": 18,
-      "maxExpected": 31
+      "minExpected": 17,
+      "maxExpected": 33
     },
     {
       "fullType": "Base.HoodOrnament_Badger",
@@ -2262,8 +2260,8 @@
         "Novelty"
       ],
       "price": 34,
-      "minExpected": 25,
-      "maxExpected": 42
+      "minExpected": 23,
+      "maxExpected": 45
     },
     {
       "fullType": "Base.StoneChisel",
@@ -2276,8 +2274,8 @@
         "Staple"
       ],
       "price": 37,
-      "minExpected": 27,
-      "maxExpected": 46
+      "minExpected": 25,
+      "maxExpected": 49
     },
     {
       "fullType": "Base.MeasuringTape",
@@ -2290,8 +2288,8 @@
         "Staple"
       ],
       "price": 46,
-      "minExpected": 34,
-      "maxExpected": 57
+      "minExpected": 32,
+      "maxExpected": 62
     },
     {
       "fullType": "Base.TrailerTrunk2",
@@ -2304,8 +2302,8 @@
         "Staple"
       ],
       "price": 53,
-      "minExpected": 39,
-      "maxExpected": 66
+      "minExpected": 37,
+      "maxExpected": 71
     },
     {
       "fullType": "Base.TirePump",
@@ -2318,8 +2316,8 @@
         "Staple"
       ],
       "price": 56,
-      "minExpected": 42,
-      "maxExpected": 70
+      "minExpected": 39,
+      "maxExpected": 75
     },
     {
       "fullType": "Base.NormalCarMuffler1",
@@ -2332,8 +2330,8 @@
         "Staple"
       ],
       "price": 59,
-      "minExpected": 44,
-      "maxExpected": 73
+      "minExpected": 41,
+      "maxExpected": 79
     },
     {
       "fullType": "Base.Whetstone",
@@ -2346,8 +2344,8 @@
         "Staple"
       ],
       "price": 65,
-      "minExpected": 48,
-      "maxExpected": 81
+      "minExpected": 45,
+      "maxExpected": 87
     },
     {
       "fullType": "Base.Brush",
@@ -2360,8 +2358,8 @@
         "Staple"
       ],
       "price": 73,
-      "minExpected": 54,
-      "maxExpected": 91
+      "minExpected": 51,
+      "maxExpected": 98
     },
     {
       "fullType": "Base.ModernSuspension2",
@@ -2374,8 +2372,8 @@
         "Staple"
       ],
       "price": 76,
-      "minExpected": 57,
-      "maxExpected": 95
+      "minExpected": 53,
+      "maxExpected": 102
     },
     {
       "fullType": "Base.MetalworkingPliers",
@@ -2388,8 +2386,8 @@
         "Staple"
       ],
       "price": 84,
-      "minExpected": 63,
-      "maxExpected": 105
+      "minExpected": 58,
+      "maxExpected": 113
     },
     {
       "fullType": "Base.BlowTorch",
@@ -2403,8 +2401,8 @@
         "Staple"
       ],
       "price": 102,
-      "minExpected": 76,
-      "maxExpected": 127
+      "minExpected": 71,
+      "maxExpected": 137
     },
     {
       "fullType": "Base.BlacksmithAnvil",
@@ -2417,8 +2415,8 @@
         "Staple"
       ],
       "price": 290,
-      "minExpected": 217,
-      "maxExpected": 362
+      "minExpected": 203,
+      "maxExpected": 391
     },
     {
       "fullType": "Base.BoxOfJars",
@@ -2430,9 +2428,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 312,
-      "minExpected": 234,
-      "maxExpected": 390
+      "price": 300,
+      "minExpected": 210,
+      "maxExpected": 405
     },
     {
       "fullType": "Base.FieldHockeyStick_Broken",
@@ -2501,7 +2499,7 @@
         "Staple"
       ],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -2515,7 +2513,7 @@
         "Unsellable"
       ],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -2527,7 +2525,7 @@
       "tier": 1,
       "trade": [],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -2539,7 +2537,7 @@
       "tier": 1,
       "trade": [],
       "price": 4,
-      "minExpected": 3,
+      "minExpected": 2,
       "maxExpected": 9
     },
     {
@@ -2578,9 +2576,9 @@
       "trade": [
         "Novelty"
       ],
-      "price": 8,
-      "minExpected": 6,
-      "maxExpected": 13
+      "price": 5,
+      "minExpected": 3,
+      "maxExpected": 10
     },
     {
       "fullType": "Base.LongCrudeKnife",
@@ -2593,8 +2591,8 @@
         "Staple"
       ],
       "price": 27,
-      "minExpected": 20,
-      "maxExpected": 33
+      "minExpected": 18,
+      "maxExpected": 36
     },
     {
       "fullType": "Base.Bullets44Box",
@@ -2606,9 +2604,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 53,
-      "minExpected": 39,
-      "maxExpected": 66
+      "price": 48,
+      "minExpected": 33,
+      "maxExpected": 64
     },
     {
       "fullType": "Base.Crowbar",
@@ -2621,8 +2619,8 @@
         "Staple"
       ],
       "price": 58,
-      "minExpected": 43,
-      "maxExpected": 72
+      "minExpected": 40,
+      "maxExpected": 78
     },
     {
       "fullType": "Base.Hammer",
@@ -2635,8 +2633,8 @@
         "Staple"
       ],
       "price": 65,
-      "minExpected": 48,
-      "maxExpected": 81
+      "minExpected": 45,
+      "maxExpected": 87
     },
     {
       "fullType": "Base.ShotgunShellsBox",
@@ -2648,9 +2646,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 66,
-      "minExpected": 49,
-      "maxExpected": 82
+      "price": 64,
+      "minExpected": 44,
+      "maxExpected": 86
     },
     {
       "fullType": "Base.NoiseTrapSensorV1",
@@ -2661,8 +2659,8 @@
       "tier": 1,
       "trade": [],
       "price": 79,
-      "minExpected": 59,
-      "maxExpected": 98
+      "minExpected": 55,
+      "maxExpected": 106
     },
     {
       "fullType": "Base.Plank_Brake",
@@ -2673,8 +2671,8 @@
       "tier": 3,
       "trade": [],
       "price": 89,
-      "minExpected": 66,
-      "maxExpected": 111
+      "minExpected": 62,
+      "maxExpected": 120
     },
     {
       "fullType": "Base.SpearHuntingKnife",
@@ -2687,8 +2685,8 @@
         "Staple"
       ],
       "price": 96,
-      "minExpected": 72,
-      "maxExpected": 120
+      "minExpected": 67,
+      "maxExpected": 129
     },
     {
       "fullType": "Base.ScrapMaul",
@@ -2699,8 +2697,8 @@
       "tier": 4,
       "trade": [],
       "price": 105,
-      "minExpected": 78,
-      "maxExpected": 131
+      "minExpected": 73,
+      "maxExpected": 141
     },
     {
       "fullType": "Base.Bullets9mmBox",
@@ -2712,9 +2710,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 132,
-      "minExpected": 99,
-      "maxExpected": 165
+      "price": 98,
+      "minExpected": 68,
+      "maxExpected": 132
     },
     {
       "fullType": "Base.SpadeHead",
@@ -2725,8 +2723,8 @@
       "tier": 3,
       "trade": [],
       "price": 137,
-      "minExpected": 102,
-      "maxExpected": 171
+      "minExpected": 95,
+      "maxExpected": 184
     },
     {
       "fullType": "Base.Bullets357Box",
@@ -2738,9 +2736,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 176,
-      "minExpected": 132,
-      "maxExpected": 220
+      "price": 138,
+      "minExpected": 96,
+      "maxExpected": 186
     },
     {
       "fullType": "Base.Axe",
@@ -2753,8 +2751,8 @@
         "Staple"
       ],
       "price": 202,
-      "minExpected": 151,
-      "maxExpected": 252
+      "minExpected": 141,
+      "maxExpected": 272
     },
     {
       "fullType": "Base.CrowbarForged",
@@ -2767,8 +2765,8 @@
         "Staple"
       ],
       "price": 214,
-      "minExpected": 160,
-      "maxExpected": 267
+      "minExpected": 149,
+      "maxExpected": 288
     },
     {
       "fullType": "Base.Sledgehammer",
@@ -2781,8 +2779,8 @@
         "Staple"
       ],
       "price": 334,
-      "minExpected": 250,
-      "maxExpected": 417
+      "minExpected": 233,
+      "maxExpected": 450
     },
     {
       "fullType": "Base.Revolver",
@@ -2795,8 +2793,8 @@
         "Specialty"
       ],
       "price": 458,
-      "minExpected": 343,
-      "maxExpected": 572
+      "minExpected": 320,
+      "maxExpected": 618
     },
     {
       "fullType": "Base.Pistol2",
@@ -2809,8 +2807,8 @@
         "Specialty"
       ],
       "price": 482,
-      "minExpected": 361,
-      "maxExpected": 602
+      "minExpected": 337,
+      "maxExpected": 650
     },
     {
       "fullType": "Base.Pistol",
@@ -2823,8 +2821,8 @@
         "Specialty"
       ],
       "price": 501,
-      "minExpected": 375,
-      "maxExpected": 626
+      "minExpected": 350,
+      "maxExpected": 676
     },
     {
       "fullType": "Base.ShotgunShellsCarton",
@@ -2836,9 +2834,9 @@
       "trade": [
         "Staple"
       ],
-      "price": 697,
-      "minExpected": 522,
-      "maxExpected": 871
+      "price": 614,
+      "minExpected": 429,
+      "maxExpected": 828
     },
     {
       "fullType": "Base.Shotgun",
@@ -2851,8 +2849,8 @@
         "Specialty"
       ],
       "price": 1049,
-      "minExpected": 786,
-      "maxExpected": 1311
+      "minExpected": 734,
+      "maxExpected": 1416
     },
     {
       "fullType": "Base.Katana",
@@ -2863,8 +2861,8 @@
       "tier": 5,
       "trade": [],
       "price": 1068,
-      "minExpected": 801,
-      "maxExpected": 1335
+      "minExpected": 747,
+      "maxExpected": 1441
     },
     {
       "fullType": "Base.AssaultRifle",
@@ -2877,8 +2875,88 @@
         "Specialty"
       ],
       "price": 2782,
-      "minExpected": 2086,
-      "maxExpected": 3477
+      "minExpected": 1947,
+      "maxExpected": 3755
+    },
+    {
+      "fullType": "Base.Wine2",
+      "category": "Liquid",
+      "leaf": "Wine",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 2,
+      "trade": [],
+      "price": 37,
+      "minExpected": 25,
+      "maxExpected": 49
+    },
+    {
+      "fullType": "Base.WineRed_Boxed",
+      "category": "Food",
+      "leaf": "Box",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 190,
+      "minExpected": 133,
+      "maxExpected": 256
+    },
+    {
+      "fullType": "Base.Whiskey",
+      "category": "Liquid",
+      "leaf": "Alcohol",
+      "craft": "Manufactured",
+      "rarity": "Rare",
+      "tier": 2,
+      "trade": [
+        "Luxury"
+      ],
+      "price": 124,
+      "minExpected": 86,
+      "maxExpected": 167
+    },
+    {
+      "fullType": "Base.CigarettePack",
+      "category": "Tool",
+      "leaf": "Smoking",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 28,
+      "minExpected": 19,
+      "maxExpected": 37
+    },
+    {
+      "fullType": "Base.AdhesiveBandageBox",
+      "category": "Medical",
+      "leaf": "FirstAid",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [
+        "Staple"
+      ],
+      "price": 132,
+      "minExpected": 92,
+      "maxExpected": 178
+    },
+    {
+      "fullType": "Base.SleepingBag_Spiffo_Packed",
+      "category": "Building",
+      "leaf": "SleepingBag",
+      "craft": "Manufactured",
+      "rarity": "Common",
+      "tier": 3,
+      "trade": [],
+      "price": 176,
+      "minExpected": 123,
+      "maxExpected": 237
     }
   ]
 }

@@ -18,10 +18,10 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "medical_v2", anchor = 2.0, floor = 1.0,
+    model = "medical_v2", anchor = 0.5, floor = 0.05,
     bandageWeight = 3.5, infectionWeight = 12.0, alcoholWeight = 5.0,
     painWeight = 0.12, fluWeight = 0.12, sicknessReliefWeight = 0.12,
-    medicalLootAnchor = 1.5, useWeight = 0.8, weightPenalty = 0.8,
+    medicalLootAnchor = 0.5, useWeight = 0.8, weightPenalty = 0.8,
     harmfulPenalty = 4.0, conditionFloor = 0.20,
     yieldMultiplier = 0.88, yieldPremium = 0.0,
 }
@@ -130,6 +130,20 @@ function MedicalPricing.calculate(ctx, details)
     Utils.addContribution(negatives, "weight burden", weightPenalty, ctx.weight)
     Utils.addContribution(negatives, "harmful or toxic effect", harmfulPenalty, ctx.isPoison)
     local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = c.conditionFloor })
+    local bp = number(ctx.bandagePower, 0)
+    local hasActiveMedEffect = number(ctx.reduceInfectionPower, 0) > 0
+        or number(ctx.alcoholPower, 0) > 0
+        or number(ctx.painReduction, 0) > 0
+        or number(ctx.fluReduction, 0) > 0
+        or relief(ctx.foodSicknessChange) > 0
+    local hasReusableReplacement = tostring(ctx.replaceOnUse or "") ~= ""
+    if not hasActiveMedEffect then
+        if bp <= 0 then
+            stateFactor = stateFactor * 0.03
+        elseif bp <= 1.5 and not hasReusableReplacement then
+            stateFactor = stateFactor * 0.10
+        end
+    end
     local idL = string.lower(tostring(ctx.idLower or ctx.fullType or ""))
     if string.find(idL, "dirty", 1, true) ~= nil then
         stateFactor = stateFactor * 0.25

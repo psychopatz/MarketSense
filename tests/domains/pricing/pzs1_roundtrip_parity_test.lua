@@ -70,6 +70,19 @@ local function makeCtx(spec)
         bulletDefense = spec.bulletDefense,
         bodyLocation = spec.bodyLocation,
         bodyLocationLower = string.lower(spec.bodyLocation or ""),
+        capacity = spec.capacity,
+        weightReduction = spec.weightReduction,
+        isActualLiquid = spec.isActualLiquid,
+        isFluidContainer = spec.isFluidContainer,
+        fluidType = spec.fluidType,
+        fluidTypeLower = string.lower(spec.fluidType or ""),
+        fluidTypeStringLower = string.lower(spec.fluidType or ""),
+        fluidCategoryLower = string.lower(spec.fluidCategory or ""),
+        fluidAmount = spec.fluidAmount,
+        fluidCapacity = spec.fluidCapacity,
+        fluidPrimaryAmount = spec.fluidAmount,
+        fluidFilledRatio = spec.fluidFilledRatio,
+        itemTypeToken = string.lower(spec.itemType or "Normal"),
         tags = spec.scriptTags or {},
     }
     ctx.tokens = ContextModel.buildTokens(itemId, ctx.displayName)
@@ -141,6 +154,93 @@ local FIXTURES = {
         itemType = "Normal",
         weight = 0.8,
         conservedBundleDollar = 66,
+    },
+    -- Filled alcohol bottles (must NOT collapse to $5 1-to-1 replacement)
+    {
+        fullType = "Base.Wine",
+        displayName = "White Wine",
+        displayCategory = "Food",
+        itemType = "Normal",
+        weight = 1.0,
+        isActualLiquid = true,
+        isFluidContainer = true,
+        fluidType = "Wine",
+        fluidCategory = "Alcoholic",
+        fluidAmount = 0.75,
+        fluidCapacity = 0.75,
+        fluidFilledRatio = 1.0,
+    },
+    {
+        fullType = "Base.Whiskey",
+        displayName = "Bourbon",
+        displayCategory = "Food",
+        itemType = "Normal",
+        weight = 1.0,
+        isActualLiquid = true,
+        isFluidContainer = true,
+        fluidType = "Whiskey",
+        fluidCategory = "Alcoholic",
+        fluidAmount = 0.75,
+        fluidCapacity = 0.75,
+        fluidFilledRatio = 1.0,
+    },
+    -- Apocalypse bulk bundles (must keep exact conserved prices across PZS1)
+    {
+        fullType = "Base.WineRed_Boxed",
+        displayName = "Box of Red Wine",
+        displayCategory = "Food",
+        itemType = "Normal",
+        weight = 6.0,
+        conservedBundleDollar = 190,
+    },
+    {
+        fullType = "Base.NailsBox",
+        displayName = "Box of Nails",
+        displayCategory = "Material",
+        itemType = "Normal",
+        weight = 0.3,
+        conservedBundleDollar = 57,
+    },
+    {
+        fullType = "Base.CigarettePack",
+        displayName = "Cigarette Pack",
+        displayCategory = "Junk",
+        itemType = "Normal",
+        weight = 0.05,
+        conservedBundleDollar = 28,
+    },
+    {
+        fullType = "Base.AdhesiveBandageBox",
+        displayName = "Box of Adhesive Bandages",
+        displayCategory = "FirstAid",
+        itemType = "Normal",
+        weight = 0.2,
+        conservedBundleDollar = 69,
+    },
+    -- Functional survival gear with Spiffo / Memento tag (must be Building, NOT Memento/Novelty)
+    {
+        fullType = "Base.SleepingBag_Spiffo_Packed",
+        displayName = "Sleeping Bag - Spiffo (Packed)",
+        displayCategory = "Camping",
+        itemType = "Normal",
+        weight = 2.0,
+        scriptTags = { "IsMemento" },
+    },
+    -- Hydration backpack (must be Container, NOT Liquid > Water)
+    {
+        fullType = "Base.Bag_HydrationBackpack",
+        displayName = "Hydration Backpack",
+        displayCategory = "Bag",
+        itemType = "Container",
+        capacity = 14,
+        weightReduction = 70,
+        weight = 1.5,
+        isActualLiquid = true,
+        isFluidContainer = true,
+        fluidType = "Water",
+        fluidAmount = 2.0,
+        fluidCapacity = 2.0,
+        fluidFilledRatio = 1.0,
     },
 }
 
@@ -227,6 +327,30 @@ for j = 1, #flannelTags do
     if flannelTags[j] == "Trade.Novelty" then hasNovelty = true end
 end
 T.equal(hasNovelty, false, "Modded collared flannel shirt does NOT get Trade.Novelty")
+
+-- Verify apocalypse alcohol, bundle, sleeping bag, and hydration backpack invariants
+T.truthy(populated.items["Base.Wine"].price >= 15,
+    "Filled Wine bottle prices above $15 across PZS1 round-trip")
+T.truthy(populated.items["Base.Whiskey"].price >= 25,
+    "Filled Whiskey bottle prices above $25 across PZS1 round-trip")
+T.equal(populated.items["Base.WineRed_Boxed"].price, 190,
+    "WineRed_Boxed retains exact conserved bundle price across PZS1 round-trip")
+T.equal(populated.items["Base.NailsBox"].price, 57,
+    "NailsBox retains exact conserved bundle price across PZS1 round-trip")
+T.equal(populated.items["Base.CigarettePack"].price, 28,
+    "CigarettePack retains exact conserved bundle price across PZS1 round-trip")
+T.equal(populated.items["Base.AdhesiveBandageBox"].price, 69,
+    "AdhesiveBandageBox retains exact conserved bundle price across PZS1 round-trip")
+T.equal(populated.items["Base.SleepingBag_Spiffo_Packed"].category, "Building",
+    "SleepingBag_Spiffo_Packed classifies under Building, not Misc > Memento")
+local bagTags = populated.items["Base.SleepingBag_Spiffo_Packed"].tags or {}
+local bagHasNovelty = false
+for j = 1, #bagTags do
+    if bagTags[j] == "Trade.Novelty" then bagHasNovelty = true end
+end
+T.equal(bagHasNovelty, false, "SleepingBag_Spiffo_Packed does NOT get Trade.Novelty")
+T.equal(populated.items["Base.Bag_HydrationBackpack"].category, "Container",
+    "Bag_HydrationBackpack classifies under Container, not Liquid")
 
 -- Verify ctx.tokens CamelCase tokenizer directly
 local tok = ContextModel.buildTokens("BookMechanic4", "357 Magnum")

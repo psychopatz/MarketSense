@@ -159,6 +159,9 @@ function H.applyCategoryBand(value, details, audit, summary)
     local conserved = details and tonumber(details._conservedBundlePrice) or nil
     if conserved ~= nil and conserved > 0 then
         value = conserved
+        if type(details) == "table" then
+            details.intrinsicDollarPrice = conserved
+        end
         summary.categoryBand = {
             category = details and details.category or "Misc",
             bandKey = "bundle_conserved",

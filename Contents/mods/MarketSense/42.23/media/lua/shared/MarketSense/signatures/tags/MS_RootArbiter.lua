@@ -62,6 +62,11 @@ local function staticOverride(ctx)
 end
 
 local function liquidRoot(ctx)
+    -- Wearable backpacks/bags that happen to include a built-in hydration
+    -- bladder are primarily inventory containers, not consumable liquids.
+    if itemTypeIs(ctx, "container") and (tonumber(ctx.capacity) or 0) >= 8 then
+        return nil
+    end
     -- A FluidContainer describes the vessel.  Only a non-empty primary fluid
     -- is eligible for the Liquid root; empty bottles, buckets, and cans still
     -- belong to ContainerLiquid.
@@ -299,6 +304,12 @@ local function buildingRoot(ctx)
 end
 
 local function mementoRoot(ctx)
+    local itemId = ctx.idLower or ""
+    if containsAny(itemId, { "sleepingbag", "tent" })
+        or (Signals and type(Signals.buildingToken) == "function"
+            and Signals.buildingToken(ctx)) then
+        return nil
+    end
     if hasTagAlias(ctx, "ismemento") or hasTagAlias(ctx, "plushie") then
         return resolved("Misc", "root_memento")
     end

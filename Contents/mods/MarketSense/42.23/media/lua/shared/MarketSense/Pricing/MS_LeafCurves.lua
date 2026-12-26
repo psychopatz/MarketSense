@@ -44,7 +44,7 @@ Curves.SUBCATEGORIES = {
     ["Liquid.Water"]          = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
     ["Liquid.Fuel"]           = { min = 10,  max = 85,   kVanilla = 18, gamma = 0.85 },
     ["Liquid.Alcohol"]        = { min = 8,   max = 65,   kVanilla = 18, gamma = 0.85 },
-    ["Medical.FirstAid"]      = { min = 2,   max = 165,  kVanilla = 36, gamma = 0.90 },
+    ["Medical.FirstAid"]      = { min = 0.50, max = 165, kVanilla = 36, gamma = 0.90 },
     ["Weapon.Ranged"]         = { min = 220, max = 1450, kVanilla = 42, gamma = 0.90 },
     ["Weapon.Ammo"]           = { min = 1,   max = 6,    kVanilla = 12, gamma = 0.85 },
     ["Weapon.Part"]           = { min = 15,  max = 210,  kVanilla = 22, gamma = 0.85 },
@@ -76,14 +76,14 @@ Curves.LEAVES = {
     Ammo                 = { min = 0.6, max = 5.0,  kVanilla = 14, gamma = 0.85 },
     AmmoBullets          = { min = 0.6, max = 5.0,  kVanilla = 14, gamma = 0.85 },
     AmmoMag              = { min = 14,  max = 75,   kVanilla = 20, gamma = 0.85 },
-    MaterialHardware     = { min = 0.35, max = 5.5, kVanilla = 20, gamma = 0.85 },
+    MaterialHardware     = { min = 0.25, max = 1.8, kVanilla = 22, gamma = 0.85 },
     MaterialWood         = { min = 2.5, max = 14,   kVanilla = 16, gamma = 0.85 },
     MaterialStone        = { min = 2.0, max = 12,   kVanilla = 16, gamma = 0.85 },
     MaterialTailoring    = { min = 1.5, max = 16,   kVanilla = 18, gamma = 0.85 },
     MaterialMetalworking = { min = 8,   max = 58,   kVanilla = 22, gamma = 0.85 },
-    ToolSmoking          = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
+    ToolSmoking          = { min = 0.55, max = 4.0, kVanilla = 20, gamma = 0.85 },
     ToolTailoring        = { min = 2,   max = 18,   kVanilla = 22, gamma = 0.85 },
-    Smoking              = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
+    Smoking              = { min = 0.55, max = 4.0, kVanilla = 20, gamma = 0.85 },
     Cooking              = { min = 2,   max = 22,   kVanilla = 18, gamma = 0.85 },
     Cutlery              = { min = 2,   max = 14,   kVanilla = 16, gamma = 0.85 },
     ElectronicsBattery   = { min = 3,   max = 22,   kVanilla = 20, gamma = 0.85 },
@@ -112,7 +112,7 @@ Curves.WINTER_RAIN_CLOTHING = { min = 28, max = 140, kVanilla = 24, gamma = 0.85
 Curves.INFRASTRUCTURE_FIXTURE = { min = 180, max = 720, kVanilla = 26, gamma = 0.88 }
 Curves.CAR_BATTERY = { min = 45, max = 135, kVanilla = 22, gamma = 0.85 }
 Curves.HARDWARE_TOOL_WEAPON = { min = 12, max = 95, kVanilla = 32, gamma = 0.88 }
-Curves.NOVELTY_TOY = { min = 3, max = 18, kVanilla = 18, gamma = 0.85 }
+Curves.NOVELTY_TOY = { min = 0.25, max = 14, kVanilla = 20, gamma = 0.85 }
 
 Curves.CRAFT_MULTIPLIERS = {
     ["Craft.Improvised"]   = 0.42,
@@ -299,6 +299,15 @@ function Curves.evaluate(score, details, rareScale)
     end
 
     local intrinsicPrice = math.max(0.25, basePrice * craftMult * rarityMult * tradeMult)
+    if hasTag(tags, "Trade.Novelty") then
+        local wt = type(details) == "table" and tonumber(details.weight)
+            or (type(details) == "table" and type(details.priceHeuristic) == "table"
+                and tonumber(details.priceHeuristic.weight))
+            or nil
+        if wt ~= nil and wt > 0 and wt <= 0.05 then
+            intrinsicPrice = math.max(0.15, intrinsicPrice * 0.12)
+        end
+    end
     if hasTag(tags, "Trade.Unsellable") then
         intrinsicPrice = math.min(5.0, intrinsicPrice)
     end

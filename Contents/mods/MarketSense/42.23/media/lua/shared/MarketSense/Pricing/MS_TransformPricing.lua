@@ -144,10 +144,12 @@ function TransformPricing.evaluate(ctx, details, options)
         local value = unitValue * pricedQuantity
         total = total + value
         local rawIntrinsic = number(childDetails.intrinsicDollarPrice, number(childDetails.price, 1))
-        local unitDollar = rawIntrinsic < 1.0 and rawIntrinsic or number(childDetails.price, rawIntrinsic)
+        local unitDollar = rawIntrinsic > 0 and rawIntrinsic or number(childDetails.price, 1)
         if unitDollar > maxUnitDollar then maxUnitDollar = unitDollar end
         if quantity > 1 then
-            conservedDollarTotal = conservedDollarTotal + (unitDollar * quantity * 0.88)
+            local bulkDiscount = quantity <= 6 and 0.88
+                or (quantity <= 24 and 0.80 or 0.72)
+            conservedDollarTotal = conservedDollarTotal + (unitDollar * quantity * bulkDiscount)
         else
             conservedDollarTotal = conservedDollarTotal + unitDollar
         end
@@ -173,6 +175,9 @@ function TransformPricing.evaluate(ctx, details, options)
 
     if #contributions == 0 then
         return blocked("resolved", "yield has no outputs")
+    end
+    if options.requireMultiOutput == true and not hasMultiQuantity and #contributions <= 1 then
+        return blocked("resolved", "single-output replacement skipped for filled item")
     end
 
     local multiplier = number(options.multiplier, 1.0)

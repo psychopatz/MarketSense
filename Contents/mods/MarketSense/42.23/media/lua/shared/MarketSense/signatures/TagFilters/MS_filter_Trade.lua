@@ -198,9 +198,14 @@ function Filter.apply(ctx, result)
     local isEmptySeedPacket = (cat == "Literature")
         and string.find(idLower, "seed", 1, true) ~= nil
         and string.find(idLower, "empty", 1, true) ~= nil
-    local matchesNoveltyText = (cat == "Clothing")
+    local isFunctionalSurvivalGear = (cat == "Building" and sub == "Survival")
+        or string.find(idLower, "sleepingbag", 1, true) ~= nil
+        or string.find(idLower, "tent", 1, true) ~= nil
+    local matchesNoveltyText = (not isFunctionalSurvivalGear) and (
+        (cat == "Clothing")
         and textMatchesAny(ctx, CLOTHING_NOVELTY_NEEDLES)
         or (cat ~= "Clothing" and textMatchesAny(ctx, NOVELTY_NEEDLES))
+    )
     local isNovelty = matchesNoveltyText
         or isEmptySeedPacket
         or prim == "Memento"
