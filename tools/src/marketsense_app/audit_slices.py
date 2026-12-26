@@ -446,3 +446,217 @@ def format_invariants_report(report: dict[str, Any]) -> str:
         tag = "PASS" if chk.get("passed") else "FAIL"
         lines.append(f"  [{tag}] {chk.get('name')}: {chk.get('detail')}")
     return "\n".join(lines)
+
+
+def _find_default_live_shard() -> Path | None:
+    base = Path.home() / "Zomboid" / "mod_storage" / "psychopatzcore" / "local" / "marketsense"
+    candidates = [p for p in (base / "catalog.a.bin", base / "catalog.b.bin") if p.is_file()]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0]
+
+
+def inspect_live_shard(
+    lua: str,
+    shard_path: Path | str | None = None,
+    *,
+    top_n: int = 8,
+) -> dict[str, Any]:
+    """Decode a live PZ PZS1 catalog.{a,b}.bin shard and audit mods, categories, and outliers."""
+    import subprocess
+
+    target = Path(shard_path).expanduser().resolve() if shard_path else _find_default_live_shard()
+    if target is None or not target.is_file():
+        raise FileNotFoundError(
+            f"Live MarketSense PZS1 shard not found: {target or '~/Zomboid/mod_storage/psychopatzcore/local/marketsense/catalog.{a,b}.bin'}"
+        )
+
+    ms_root = Path(__file__).resolve().parents[3] / "Contents" / "mods" / "MarketSense"
+    core_root = ms_root.parents[3] / "psychopatzCore" / "Contents" / "mods" / "PsychopatzCore"
+    lua_paths = ";".join([
+        str(ms_root / "42.23" / "media" / "lua" / "shared" / "?.lua"),
+        str(ms_root / "common" / "media" / "lua" / "shared" / "?.lua"),
+        str(core_root / "42.23" / "media" / "lua" / "shared" / "?.lua"),
+        str(core_root / "common" / "media" / "lua" / "shared" / "?.lua"),
+    ])
+
+    script = r"""
+package.path = os.getenv("MS_LUA_PATH") .. ";" .. package.path
+local MemBackend = require "PsychopatzCore/Storage/PsychopatzStorageMemoryBackend"
+local BinaryCodec = require "PsychopatzCore/Storage/PsychopatzBinaryCodec"
+local IO = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_IO"
+local Pricing = require "MarketSense/MS_Pricing"
+local Shared = require "MarketSense/ItemsRegistry/MS_ItemsRegistry_Shared"
+local Config = MarketSense.ItemRuntimeConfig
+if Config and Config.pricing then Config.pricing.variationEnabled = false end
+
+local f = assert(io.open(os.getenv("MS_SHARD_PATH"), "rb"))
+local raw = f:read("*a")
+f:close()
+
+local mem = MemBackend.new()
+mem:corruptBytes("catalog.bin", raw)
+local rs = mem:dataInput("catalog.bin")
+local reader, rErr = BinaryCodec.newShardReader(rs)
+if not reader then io.stderr:write("reader_error: " .. tostring(rErr) .. "\n"); os.exit(2) end
+local cat = IO.decodeCatalog(reader)
+rs:close()
+
+io.write(string.format("META\t%d\t%d\t%s\t%s\n",
+    tonumber(cat.schemaVersion) or 0,
+    tonumber(cat.pricingHeuristicVersion) or 0,
+    tostring(cat.signatureVersion or ""),
+    tostring(cat.generatedAt or "")))
+for _, g in ipairs(cat.groups or {}) do
+    local tagStr = table.concat(g.tags or {}, ",")
+    local prim = Shared.getPrimaryTag(g.tags or {})
+    for _, r in ipairs(g.items or {}) do
+        local ft = tostring(r[1] or "")
+        local modName, typeName = string.match(ft, "^([^%.]+)%.(.+)$")
+        local entry = {
+            fullType = ft,
+            moduleName = modName or "Base",
+            typeName = typeName or ft,
+            origin = g.origin or "Vanilla",
+            category = g.category or "Misc",
+            subcategory = g.subcategory or "General",
+            leaf = g.leaf or "General",
+            primary = prim,
+            tags = g.tags or {},
+            expandedTags = g.tags or {},
+            intrinsicScore = tonumber(r[2]) or 1,
+            basePrice = tonumber(r[2]) or 1,
+            rawScore = tonumber(r[2]) or 1,
+            vesselPricing = r[5],
+            isActualLiquid = r[6] == true,
+            foodState = r[7],
+            isConservedBundle = r[8] == true,
+        }
+        local price = Pricing.finalizeCatalogEntryPrice(entry)
+        io.write(string.format("ROW\t%s\t%s\t%s\t%s\t%s\t%.2f\t%d\t%s\n",
+            ft, entry.origin, entry.category, entry.subcategory, entry.leaf,
+            entry.intrinsicScore, tonumber(price) or 1, tagStr))
+    end
+end
+"""
+    import os as _os
+    env = dict(_os.environ)
+    env["MS_LUA_PATH"] = lua_paths
+    env["MS_SHARD_PATH"] = str(target)
+    proc = subprocess.run(
+        [lua, "-e", script],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Failed to decode live shard {target}: {proc.stderr.strip()}")
+
+    meta: dict[str, Any] = {"shardPath": str(target)}
+    rows: list[dict[str, Any]] = []
+    for line in proc.stdout.splitlines():
+        parts = line.split("\t")
+        if not parts:
+            continue
+        if parts[0] == "META" and len(parts) >= 5:
+            meta["schemaVersion"] = int(parts[1])
+            meta["pricingHeuristicVersion"] = int(parts[2])
+            meta["signatureVersion"] = parts[3]
+            meta["generatedAt"] = parts[4]
+        elif parts[0] == "ROW" and len(parts) >= 9:
+            tags = [t for t in parts[8].split(",") if t]
+            rows.append({
+                "fullType": parts[1],
+                "origin": parts[2],
+                "category": parts[3],
+                "subcategory": parts[4],
+                "leaf": parts[5],
+                "intrinsicScore": float(parts[6]),
+                "price": int(parts[7]),
+                "tags": tags,
+            })
+
+    by_mod: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_cat: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_mod[r["origin"]].append(r)
+        by_cat[r["category"]].append(r)
+
+    mods_summary = []
+    for mod_id, lst in sorted(by_mod.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        ps = sorted(x["price"] for x in lst)
+        med = statistics.median(ps) if ps else 0.0
+        nov = sum(1 for x in lst if "Trade.Novelty" in x["tags"])
+        cloth = sum(1 for x in lst if x["category"] == "Clothing")
+        non_wep = sum(1 for x in lst if x["category"] != "Weapon")
+        warnings: list[str] = []
+        if len(lst) >= 10 and cloth >= len(lst) * 0.5 and (nov / len(lst)) > 0.40:
+            warnings.append(f"high novelty {int(round(nov * 100 / len(lst)))}%")
+        if len(lst) >= 5 and non_wep >= len(lst) * 0.7 and med > 400:
+            warnings.append(f"high median ${med:.0f}")
+        mods_summary.append({
+            "origin": mod_id,
+            "count": len(lst),
+            "minPrice": ps[0] if ps else 0,
+            "medianPrice": round(med, 1),
+            "maxPrice": ps[-1] if ps else 0,
+            "noveltyCount": nov,
+            "warnings": warnings,
+        })
+
+    cats_summary = []
+    for cat, lst in sorted(by_cat.items()):
+        ps = sorted(x["price"] for x in lst)
+        cats_summary.append({
+            "category": cat,
+            "count": len(lst),
+            "minPrice": ps[0] if ps else 0,
+            "medianPrice": round(statistics.median(ps), 1) if ps else 0.0,
+            "maxPrice": ps[-1] if ps else 0,
+        })
+
+    modded_top = sorted(
+        [r for r in rows if r["origin"] != "Vanilla"],
+        key=lambda x: (-x["price"], x["fullType"]),
+    )[: max(1, int(top_n))]
+
+    return {
+        "meta": meta,
+        "totalItems": len(rows),
+        "mods": mods_summary,
+        "categories": cats_summary,
+        "topModded": modded_top,
+    }
+
+
+def format_live_shard_report(report: dict[str, Any]) -> str:
+    meta = report.get("meta") or {}
+    lines = [
+        f"Live PZS1 Shard: {meta.get('shardPath')}",
+        f"Items: {report.get('totalItems', 0):,} | Schema: v{meta.get('schemaVersion')} | "
+        f"Heuristic: v{meta.get('pricingHeuristicVersion')} | Sig: {meta.get('signatureVersion')}",
+        "",
+        "Per-Mod Health:",
+    ]
+    for m in report.get("mods") or []:
+        warn = f"  [! {', '.join(m['warnings'])}]" if m.get("warnings") else ""
+        lines.append(
+            f"  {m['origin']:32s} n={m['count']:4d} | ${m['minPrice']:4d} / med=${m['medianPrice']:6.1f} / ${m['maxPrice']:4d} | nov={m['noveltyCount']}{warn}"
+        )
+    lines.append("")
+    lines.append("Per-Category Summary:")
+    for c in report.get("categories") or []:
+        lines.append(
+            f"  {c['category']:14s} n={c['count']:4d} | ${c['minPrice']:4d} / med=${c['medianPrice']:6.1f} / ${c['maxPrice']:4d}"
+        )
+    top_modded = report.get("topModded") or []
+    if top_modded:
+        lines.append("")
+        lines.append(f"Top {len(top_modded)} Modded Items:")
+        for r in top_modded:
+            lines.append(
+                f"  ${r['price']:4d} | {r['origin']:28s} | {r['fullType']} ({r['category']}>{r['leaf']})"
+            )
+    return "\n".join(lines)

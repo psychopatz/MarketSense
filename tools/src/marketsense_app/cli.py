@@ -20,6 +20,8 @@ from .economy_audit import audit_economy, format_economy_audit
 from .audit_slices import (
     export_audit_slices,
     format_invariants_report,
+    format_live_shard_report,
+    inspect_live_shard,
     verify_invariants,
 )
 from .evaluation import ScanOptions, evaluate
@@ -313,6 +315,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--verify-invariants",
         action="store_true",
         help="Run structural economy and 50-tag taxonomy invariants against the evaluated catalog.",
+    )
+    parser.add_argument(
+        "--inspect-live-shard",
+        nargs="?",
+        const="",
+        default=None,
+        help="Decode and audit a live PZ PZS1 catalog.{a,b}.bin shard directly (auto-detects newest shard when path omitted).",
     )
     parser.add_argument(
         "--export-triage",
@@ -625,6 +634,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         except (OSError, ValueError, RuntimeError) as error:
             print(f"Dataset review ledger failed: {error}", file=sys.stderr)
+            return 1
+
+    if args.inspect_live_shard is not None:
+        try:
+            shard_arg = args.inspect_live_shard if args.inspect_live_shard != "" else None
+            report = inspect_live_shard(lua, shard_arg, top_n=max(1, args.top))
+            if args.format == "json":
+                print(json.dumps(report, indent=2, sort_keys=True))
+            else:
+                print(format_live_shard_report(report))
+            return 0
+        except (OSError, RuntimeError, FileNotFoundError) as error:
+            print(f"Live shard inspection failed: {error}", file=sys.stderr)
             return 1
 
     if args.list_saves:

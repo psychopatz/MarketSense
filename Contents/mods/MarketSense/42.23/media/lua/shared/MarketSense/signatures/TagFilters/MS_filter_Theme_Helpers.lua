@@ -38,11 +38,16 @@ function H.matchTerm(text, term)
 end
 
 function H.findTerm(ctx, terms, fields)
+    local tok = type(ctx and ctx.tokens) == "table" and ctx.tokens or nil
     for _, field in ipairs(fields or Rules.TEXT_FIELDS) do
         local value = ctx and ctx[field.key]
         local text = tostring(value or "")
         for _, term in ipairs(terms or {}) do
-            if H.matchTerm(text, term) then
+            if tok and #term <= 4 and (field.key == "idLower" or field.key == "displayNameLower") then
+                if tok[term] == true then
+                    return field.name, term
+                end
+            elseif H.matchTerm(text, term) then
                 return field.name, term
             end
         end

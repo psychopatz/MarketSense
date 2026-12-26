@@ -5,7 +5,8 @@
   "contracts": [],
   "domains": {
     "pricing": [
-      "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua"
+      "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua",
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua"
     ]
   },
   "legacy_smokes": [
@@ -140,7 +141,14 @@
     "PsychopatzLocalStore": [
       "tests/marketsense_runtime_scheduler_smoke.lua"
     ],
+    "PsychopatzStorageBackend": [
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua"
+    ],
+    "PsychopatzStorageMemoryBackend": [
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua"
+    ],
     "PsychopatzStoreManager": [
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua",
       "tests/marketsense_economy_studio_smoke.lua",
       "tests/marketsense_policy_engine_smoke.lua"
     ],
@@ -162,6 +170,7 @@
     ],
     "lua": [
       "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua",
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua",
       "tests/marketsense_availability_budget_smoke.lua",
       "tests/marketsense_descriptor_smoke.lua",
       "tests/marketsense_perf_stats_smoke.lua",
@@ -174,6 +183,7 @@
     ],
     "test": [
       "tests/domains/pricing/clone_mod_symmetry_and_synthetic_mods_test.lua",
+      "tests/domains/pricing/pzs1_roundtrip_parity_test.lua",
       "tests/marketsense_api_smoke.lua",
       "tests/marketsense_availability_budget_smoke.lua",
       "tests/marketsense_catalog_query_smoke.lua",

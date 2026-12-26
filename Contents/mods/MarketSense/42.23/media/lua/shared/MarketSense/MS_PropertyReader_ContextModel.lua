@@ -10,6 +10,30 @@ local preferNumber = Signals.preferNumber
 
 local ContextModel = {}
 
+local function addWordTokens(text, out)
+    if type(text) ~= "string" or text == "" then return end
+    -- Add raw alphanumeric chunks first (preserves tokens like "m16", "c4", "50bmg", "357")
+    for chunk in string.gmatch(text, "[%w]+") do
+        local low = string.lower(chunk)
+        out[low] = true
+        -- Split CamelCase boundaries (e.g., "FlannelBlackWatch" -> "flannel", "black", "watch")
+        local spaced = string.gsub(chunk, "([a-z])([A-Z])", "%1 %2")
+        spaced = string.gsub(spaced, "([A-Z]+)([A-Z][a-z])", "%1 %2")
+        spaced = string.gsub(spaced, "([a-zA-Z])(%d)", "%1 %2")
+        spaced = string.gsub(spaced, "(%d)([a-zA-Z])", "%1 %2")
+        for part in string.gmatch(spaced, "[%a%d]+") do
+            out[string.lower(part)] = true
+        end
+    end
+end
+
+function ContextModel.buildTokens(typeName, displayName)
+    local tokens = {}
+    addWordTokens(tostring(typeName or ""), tokens)
+    addWordTokens(tostring(displayName or ""), tokens)
+    return tokens
+end
+
 function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, instance, isTemporary)
     local displayCategory = facts.displayCategory
     local itemType = facts.itemType
@@ -429,6 +453,8 @@ function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, i
             isDung = isDung,
         },
     }
+
+    context.tokens = ContextModel.buildTokens(typeName, displayName)
 
     return context
 end

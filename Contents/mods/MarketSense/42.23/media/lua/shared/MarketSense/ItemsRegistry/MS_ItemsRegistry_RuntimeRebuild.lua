@@ -94,11 +94,16 @@ local function removeRebuildHandler()
     if handler and Events and Events.OnTick and type(Events.OnTick.Remove) == "function" then
         Events.OnTick.Remove(handler)
     end
+    local pausedHandler = Registry.state.rebuildPausedHandler
+    if pausedHandler and Events and Events.OnTickEvenPaused and type(Events.OnTickEvenPaused.Remove) == "function" then
+        Events.OnTickEvenPaused.Remove(pausedHandler)
+    end
     local feHandler = Registry.state.rebuildFEHandler
     if feHandler and Events and Events.OnFETick and type(Events.OnFETick.Remove) == "function" then
         Events.OnFETick.Remove(feHandler)
     end
     Registry.state.rebuildHandler = nil
+    Registry.state.rebuildPausedHandler = nil
     Registry.state.rebuildFEHandler = nil
     Registry.state.rebuildScheduled = false
 end
@@ -322,20 +327,31 @@ function Rebuild.scheduleRebuild(reason)
         attached = true
     end
 
-    local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
-    if tickBus and type(tickBus.Subscribe) == "function" then
-        Registry.state.rebuildHandler = nil
-        tickBus.Subscribe(REBUILD_TICK_ID, function()
-            runScheduledRebuild(false)
-        end, { priority = 180 })
-        attached = true
-    elseif Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
-        local handler = function()
+    -- Prefer OnTickEvenPaused in-game so pausing while inspecting the catalog
+    -- never freezes a cooperative rebuild (still strictly capped at 3 ms/frame).
+    if Events and Events.OnTickEvenPaused and type(Events.OnTickEvenPaused.Add) == "function" then
+        local pausedHandler = function()
             runScheduledRebuild(false)
         end
-        Registry.state.rebuildHandler = handler
-        Events.OnTick.Add(handler)
+        Registry.state.rebuildPausedHandler = pausedHandler
+        Events.OnTickEvenPaused.Add(pausedHandler)
         attached = true
+    else
+        local tickBus = PsychopatzCore and PsychopatzCore.TickBus or nil
+        if tickBus and type(tickBus.Subscribe) == "function" then
+            Registry.state.rebuildHandler = nil
+            tickBus.Subscribe(REBUILD_TICK_ID, function()
+                runScheduledRebuild(false)
+            end, { priority = 180 })
+            attached = true
+        elseif Events and Events.OnTick and type(Events.OnTick.Add) == "function" then
+            local handler = function()
+                runScheduledRebuild(false)
+            end
+            Registry.state.rebuildHandler = handler
+            Events.OnTick.Add(handler)
+            attached = true
+        end
     end
 
     if attached then

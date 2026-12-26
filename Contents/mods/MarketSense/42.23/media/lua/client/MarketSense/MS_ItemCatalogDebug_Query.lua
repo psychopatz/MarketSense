@@ -89,6 +89,19 @@ local function isAnyFlagged(row)
         or hasFlag(row, "low_conf")
 end
 
+local function detectModWarning(count, flagged, novelty, clothingCount, nonWeaponCount, medianPrice)
+    if flagged > 0 then
+        return string.format("%d flagged", flagged)
+    end
+    if count >= 10 and clothingCount >= (count * 0.5) and (novelty / count) > 0.40 then
+        return string.format("high novelty %d%%", math.floor((novelty * 100 / count) + 0.5))
+    end
+    if count >= 5 and nonWeaponCount >= (count * 0.7) and medianPrice > 400 then
+        return string.format("high median $%d", math.floor(medianPrice + 0.5))
+    end
+    return nil
+end
+
 function Query.buildOriginOptions(items)
     local total = 0
     local vanillaCount = 0
@@ -112,17 +125,42 @@ function Query.buildOriginOptions(items)
                         value = id,
                         displayName = rowOriginDisplayName(row),
                         count = 0,
+                        flagged = 0,
+                        novelty = 0,
+                        clothing = 0,
+                        nonWeapon = 0,
+                        prices = {},
                     }
                     modBuckets[id] = bucket
                 end
                 bucket.count = bucket.count + 1
+                if isAnyFlagged(row) then bucket.flagged = bucket.flagged + 1 end
+                if hasExactTag(row, "Trade.Novelty") then bucket.novelty = bucket.novelty + 1 end
+                local cat = tostring(row.category or "")
+                if cat == "Clothing" then bucket.clothing = bucket.clothing + 1 end
+                if cat ~= "Weapon" then bucket.nonWeapon = bucket.nonWeapon + 1 end
+                local p = tonumber(row.price)
+                if p and p > 0 then bucket.prices[#bucket.prices + 1] = p end
             end
         end
     end
 
     local modList = {}
     for _, bucket in pairs(modBuckets) do
-        bucket.label = string.format("Origin: %s (%d)", tostring(bucket.displayName), bucket.count)
+        local medP = 0
+        if #bucket.prices > 0 then
+            PC_Util.sort(bucket.prices, compareNumberAsc)
+            local mid = math.floor(#bucket.prices / 2)
+            medP = (#bucket.prices % 2 == 1) and bucket.prices[mid + 1]
+                or ((bucket.prices[mid] + bucket.prices[mid + 1]) / 2.0)
+        end
+        bucket.warning = detectModWarning(
+            bucket.count, bucket.flagged, bucket.novelty,
+            bucket.clothing, bucket.nonWeapon, medP
+        )
+        local prefix = bucket.warning and "[!] " or ""
+        bucket.label = string.format("%sOrigin: %s (%d)", prefix, tostring(bucket.displayName), bucket.count)
+        bucket.prices = nil
         modList[#modList + 1] = bucket
     end
     PC_Util.sort(modList, compareModOriginOptions)
@@ -275,6 +313,8 @@ function Query.buildModHealthStrip(rows, originSelection, parsedQuery)
     local novelty = 0
     local flagged = 0
     local prices = {}
+    local clothingCount = 0
+    local nonWeaponCount = 0
     for i = 1, count do
         local r = rows[i]
         local avail = r.availability
@@ -285,6 +325,9 @@ function Query.buildModHealthStrip(rows, originSelection, parsedQuery)
         if hasExactTag(r, "Craft.Improvised") then improvised = improvised + 1 end
         if hasExactTag(r, "Trade.Novelty") then novelty = novelty + 1 end
         if isAnyFlagged(r) then flagged = flagged + 1 end
+        local cat = tostring(r.category or "")
+        if cat == "Clothing" then clothingCount = clothingCount + 1 end
+        if cat ~= "Weapon" then nonWeaponCount = nonWeaponCount + 1 end
         local p = tonumber(r.price)
         if p and p > 0 then
             prices[#prices + 1] = p
@@ -304,8 +347,11 @@ function Query.buildModHealthStrip(rows, originSelection, parsedQuery)
         end
     end
 
+    local warn = detectModWarning(count, flagged, novelty, clothingCount, nonWeaponCount, medP)
+    local warnSuffix = warn and (" | [! " .. warn .. "]") or ""
+
     return string.format(
-        "Origin: %s | items=%d | obt=%d%% | imp=%d%% | nov=%d%% | $%d / $%d / $%d | flagged=%d",
+        "Origin: %s | items=%d | obt=%d%% | imp=%d%% | nov=%d%% | $%d / $%d / $%d | flagged=%d%s",
         tostring(activeLabel),
         count,
         math.floor((obtainable * 100 / count) + 0.5),
@@ -314,7 +360,8 @@ function Query.buildModHealthStrip(rows, originSelection, parsedQuery)
         math.floor(minP + 0.5),
         math.floor(medP + 0.5),
         math.floor(maxP + 0.5),
-        flagged
+        flagged,
+        warnSuffix
     )
 end
 

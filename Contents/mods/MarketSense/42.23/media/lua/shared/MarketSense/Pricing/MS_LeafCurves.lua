@@ -184,11 +184,25 @@ function Curves.resolveBand(details)
     end
     if cat == "Clothing" then
         if hasTag(tags, "Protection.Armored") then
-            if leaf == "Head" then
-                return Curves.ARMORED_HEAD, "Clothing.ArmoredHead"
-            elseif leaf == "Arms" or leaf == "Legs" or leaf == "Neck"
+            local isHeadArmor = leaf == "Head"
+                or string.find(idL, "helmet", 1, true) ~= nil
+                or string.find(idL, "hat_", 1, true) ~= nil
+                or string.find(idL, "gasmask", 1, true) ~= nil
+                or string.find(idL, "nbcmask", 1, true) ~= nil
+            local isLimbArmor = leaf == "Arms" or leaf == "Legs" or leaf == "Neck"
                 or leaf == "Hands" or leaf == "Underwear" or leaf == "Face"
-            then
+                or string.find(idL, "vambrace", 1, true) ~= nil
+                or string.find(idL, "greave", 1, true) ~= nil
+                or string.find(idL, "shin", 1, true) ~= nil
+                or string.find(idL, "kneepad", 1, true) ~= nil
+                or string.find(idL, "elbowpad", 1, true) ~= nil
+                or string.find(idL, "thigh", 1, true) ~= nil
+                or string.find(idL, "shoulderpad", 1, true) ~= nil
+                or string.find(idL, "gorget", 1, true) ~= nil
+                or string.find(idL, "codpiece", 1, true) ~= nil
+            if isHeadArmor then
+                return Curves.ARMORED_HEAD, "Clothing.ArmoredHead"
+            elseif isLimbArmor then
                 return Curves.ARMORED_LIMB, "Clothing.ArmoredLimb"
             end
             return Curves.ARMORED_CLOTHING, "Clothing.Armored"

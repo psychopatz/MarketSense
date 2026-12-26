@@ -50,6 +50,13 @@ end
 
 local function matchesWordAny(ctx, words)
     if not ctx then return false end
+    local tok = type(ctx.tokens) == "table" and ctx.tokens or nil
+    if tok then
+        for i = 1, #words do
+            if tok[words[i]] == true then return true end
+        end
+        return false
+    end
     local idL = tostring(ctx.idLower or "")
     local nameL = tostring(ctx.displayNameLower or "")
     for i = 1, #words do
