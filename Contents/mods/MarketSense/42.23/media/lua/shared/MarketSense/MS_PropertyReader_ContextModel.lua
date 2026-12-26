@@ -269,6 +269,7 @@ function ContextModel.build(facts, scriptItem, fullType, moduleName, typeName, i
         conditionMax = conditionMax,
         condition = currentCondition,
         conditionRatio = conditionRatio,
+        haveBeenRepaired = tonumber(facts.haveBeenRepaired) or 0,
         conditionLowerChance = conditionLowerChance,
         hasRuntimeState = hasRuntimeState,
         hasRuntimeCondition = hasRuntimeCondition,

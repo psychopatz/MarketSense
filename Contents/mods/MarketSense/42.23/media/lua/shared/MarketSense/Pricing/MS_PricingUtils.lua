@@ -104,6 +104,10 @@ local function runtimeStateFactor(ctx, options)
         local floor = clamp(number(options.conditionFloor, 0.15), 0, 1)
         factor = floor + (1 - floor) * clamp(number(ctx.conditionRatio, 1), 0, 1)
     end
+    local repairs = number(ctx.haveBeenRepaired, 0)
+    if repairs > 0 then
+        factor = factor * math.max(0.55, 1.0 - (repairs * 0.08))
+    end
     if ctx.remainingUsesRatio ~= nil then
         local floor = clamp(number(options.usesFloor, 0.25), 0, 1)
         factor = factor * (floor + (1 - floor)

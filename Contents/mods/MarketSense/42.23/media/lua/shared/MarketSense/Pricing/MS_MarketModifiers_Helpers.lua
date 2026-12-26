@@ -182,6 +182,48 @@ function H.applyCategoryBand(value, details, audit, summary)
     end
 
     local intrinsicPrice, curveSummary = LeafCurves.evaluate(value, details, rareScale)
+    -- Reusable cookware vessel floor: a dish served in a reusable pot/pan/bowl
+    -- must be worth at least its food value + 85% of the empty vessel's value.
+    if type(ctx) == "table" and type(details) == "table"
+        and details.category == "Food"
+        and details._conservedBundlePrice == nil
+        and details._evaluatingReusableVessel ~= true
+    then
+        local rep = tostring(ctx.replaceOnUse or "")
+        if rep ~= "" then
+            local repL = string.lower(rep)
+            local isDisposable = string.find(repL, "tincanempty", 1, true) ~= nil
+                or string.find(repL, "canempty", 1, true) ~= nil
+                or string.find(repL, "wrapper", 1, true) ~= nil
+                or string.find(repL, "trash", 1, true) ~= nil
+                or string.find(repL, "garbage", 1, true) ~= nil
+                or string.find(repL, "paperbag", 1, true) ~= nil
+                or string.find(repL, "emptybottle", 1, true) ~= nil
+            if not isDisposable
+                and MarketSense.PropertyReader and MarketSense.Pricing
+                and type(MarketSense.PropertyReader.buildContext) == "function"
+                and type(MarketSense.Pricing.calculateDetails) == "function"
+            then
+                local repFull = string.find(rep, ".", 1, true) and rep or ("Base." .. rep)
+                if repFull ~= ctx.fullType then
+                    local vesselCtx = MarketSense.PropertyReader.buildContext(repFull)
+                    if type(vesselCtx) == "table" and vesselCtx.item ~= nil then
+                        local vDetails = MarketSense.Pricing.calculateDetails(
+                            vesselCtx, false, nil, { evaluatingReusableVessel = true }
+                        )
+                        local vPrice = type(vDetails) == "table"
+                            and tonumber(vDetails.intrinsicDollarPrice or vDetails.price) or 0
+                        if vPrice >= 4 then
+                            intrinsicPrice = intrinsicPrice + (vPrice * 0.85)
+                            details._conservedBundlePrice = math.max(1, math.floor(intrinsicPrice + 0.5))
+                            details.reusableVesselType = repFull
+                            details.reusableVesselValue = vPrice
+                        end
+                    end
+                end
+            end
+        end
+    end
     summary.categoryBand = curveSummary
     if type(details) == "table" then
         details.intrinsicDollarPrice = intrinsicPrice

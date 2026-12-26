@@ -206,7 +206,11 @@ function Filter.apply(ctx, result)
         and textMatchesAny(ctx, CLOTHING_NOVELTY_NEEDLES)
         or (cat ~= "Clothing" and textMatchesAny(ctx, NOVELTY_NEEDLES))
     )
+    local isPreWarPaperMoney = (cat == "Misc")
+        and (idLower == "money" or idLower == "moneybundle"
+            or (type(ctx and ctx.tokens) == "table" and ctx.tokens["money"] == true))
     local isNovelty = matchesNoveltyText
+        or isPreWarPaperMoney
         or isEmptySeedPacket
         or prim == "Memento"
         or prim == "LiteratureOrJunk"

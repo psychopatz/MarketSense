@@ -147,9 +147,12 @@ local function resolveCraft(ctx, result)
     local idLower = tostring(ctx and ctx.idLower or "")
     local bulletDef = tonumber(ctx and ctx.bulletDefense) or 0
     local isMedievalPlate = (cat == "Clothing") and textMatchesAny(ctx, FORGED_NEEDLES)
+    local isCivilianHunting = (cat == "Clothing")
+        and string.find(idLower, "hunting", 1, true) ~= nil
+        and bulletDef < 25
     local isMilitaryArmor = (cat == "Clothing" and bulletDef >= 25 and not isMedievalPlate)
     local isAutoFirearm = hasTag(tags, "FireMode.Auto")
-    local isMilitaryCombat = (not isMedievalPlate)
+    local isMilitaryCombat = (not isMedievalPlate and not isCivilianHunting)
         and (cat == "Weapon" or cat == "Clothing" or cat == "Container" or cat == "Electronics")
         and (textMatchesAny(ctx, MILITARY_NEEDLES) or hasMilitaryLootExclusivity(ctx))
     if isAutoFirearm or isMilitaryArmor or isMilitaryCombat then
@@ -179,11 +182,10 @@ local function resolveCraft(ctx, result)
         end
     end
 
-    -- 3. Forged / smithed / machined metalcraft
-    local idLower = tostring(ctx and ctx.idLower or "")
+    -- 3. Forged / smithed / machined metalcraft (never on Food dishes)
     local isDecorPlant = (cat == "Building" or cat == "Misc")
         and (string.find(idLower, "plant", 1, true) ~= nil or string.find(idLower, "flower", 1, true) ~= nil)
-    if not isDecorPlant and (
+    if cat ~= "Food" and not isDecorPlant and (
         textMatchesAny(ctx, FORGED_NEEDLES)
         or TagEvidence.has(ctx, "forged")
         or TagEvidence.has(ctx, "blacksmith")

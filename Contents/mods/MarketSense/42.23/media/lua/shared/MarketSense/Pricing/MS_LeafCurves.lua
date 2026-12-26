@@ -38,12 +38,12 @@ Curves.CATEGORIES = {
 
 -- Subcategory-level curves (override Category)
 Curves.SUBCATEGORIES = {
-    ["Food.NonPerishable"]    = { min = 5,   max = 36,   kVanilla = 55, gamma = 0.85 },
-    ["Food.Perishable"]       = { min = 2,   max = 24,   kVanilla = 50, gamma = 0.85 },
-    ["Beverage.Alcohol"]      = { min = 8,   max = 68,   kVanilla = 18, gamma = 0.85 },
-    ["Liquid.Water"]          = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
+    ["Food.NonPerishable"]    = { min = 1.5, max = 56,   kVanilla = 75, gamma = 1.15 },
+    ["Food.Perishable"]       = { min = 1.5, max = 52,   kVanilla = 72, gamma = 1.15 },
+    ["Beverage.Alcohol"]      = { min = 12,  max = 68,   kVanilla = 18, gamma = 0.85 },
+    ["Liquid.Water"]          = { min = 2,   max = 22,   kVanilla = 18, gamma = 0.85 },
     ["Liquid.Fuel"]           = { min = 10,  max = 85,   kVanilla = 18, gamma = 0.85 },
-    ["Liquid.Alcohol"]        = { min = 8,   max = 65,   kVanilla = 18, gamma = 0.85 },
+    ["Liquid.Alcohol"]        = { min = 16,  max = 72,   kVanilla = 22, gamma = 0.85 },
     ["Medical.FirstAid"]      = { min = 0.50, max = 165, kVanilla = 36, gamma = 0.90 },
     ["Weapon.Ranged"]         = { min = 220, max = 1450, kVanilla = 42, gamma = 0.90 },
     ["Weapon.Ammo"]           = { min = 1,   max = 6,    kVanilla = 12, gamma = 0.85 },
@@ -99,17 +99,26 @@ Curves.LEAVES = {
     ContainerBagFanny    = { min = 18,  max = 90,   kVanilla = 20, gamma = 0.85 },
     ContainerBagUtility  = { min = 2,   max = 28,   kVanilla = 20, gamma = 0.85 },
     ContainerBag         = { min = 18,  max = 140,  kVanilla = 28, gamma = 0.88 },
-    ContainerLiquid      = { min = 2,   max = 24,   kVanilla = 18, gamma = 0.85 },
+    LiquidBeer           = { min = 4,   max = 22,   kVanilla = 18, gamma = 0.85 },
+    Beer                 = { min = 4,   max = 22,   kVanilla = 18, gamma = 0.85 },
+    LiquidWine           = { min = 14,  max = 72,   kVanilla = 18, gamma = 0.85 },
+    Wine                 = { min = 14,  max = 72,   kVanilla = 18, gamma = 0.85 },
+    MiscFishing          = { min = 1.0, max = 34,   kVanilla = 18, gamma = 0.85 },
+    MiscFire             = { min = 1.5, max = 26,   kVanilla = 18, gamma = 0.85 },
+    ContainerLiquid      = { min = 1.5, max = 16,   kVanilla = 18, gamma = 0.85 },
     ContainerMedicalKit  = { min = 45,  max = 175,  kVanilla = 24, gamma = 0.88 },
-    Memento              = { min = 2,   max = 22,   kVanilla = 16, gamma = 0.85 },
+    Memento              = { min = 2,   max = 28,   kVanilla = 16, gamma = 0.85 },
 }
 
--- Special structural overrides (armored clothing by slot coverage, infrastructure, batteries, hardware tools)
-Curves.ARMORED_CLOTHING = { min = 180, max = 620, kVanilla = 32, gamma = 0.90 }
-Curves.ARMORED_HEAD = { min = 95, max = 300, kVanilla = 32, gamma = 0.90 }
-Curves.ARMORED_LIMB = { min = 45, max = 165, kVanilla = 32, gamma = 0.90 }
+-- Special structural overrides (armored clothing by ballistic vs melee & slot coverage, infrastructure, batteries, hardware tools)
+Curves.ARMORED_CLOTHING = { min = 210, max = 660, kVanilla = 32, gamma = 0.90 }
+Curves.ARMORED_MELEE_TORSO = { min = 55, max = 175, kVanilla = 32, gamma = 0.90 }
+Curves.ARMORED_HEAD = { min = 100, max = 310, kVanilla = 32, gamma = 0.90 }
+Curves.ARMORED_LIMB = { min = 40, max = 145, kVanilla = 32, gamma = 0.90 }
 Curves.WINTER_RAIN_CLOTHING = { min = 28, max = 140, kVanilla = 24, gamma = 0.85 }
-Curves.INFRASTRUCTURE_FIXTURE = { min = 180, max = 720, kVanilla = 26, gamma = 0.88 }
+Curves.INFRASTRUCTURE_FIXTURE = { min = 240, max = 720, kVanilla = 26, gamma = 0.88 }
+Curves.DOMESTIC_APPLIANCE = { min = 110, max = 310, kVanilla = 26, gamma = 0.88 }
+Curves.WORN_VEHICLE_PART = { min = 8, max = 45, kVanilla = 24, gamma = 0.85 }
 Curves.CAR_BATTERY = { min = 45, max = 135, kVanilla = 22, gamma = 0.85 }
 Curves.HARDWARE_TOOL_WEAPON = { min = 12, max = 95, kVanilla = 32, gamma = 0.88 }
 Curves.NOVELTY_TOY = { min = 0.25, max = 14, kVanilla = 20, gamma = 0.85 }
@@ -167,6 +176,9 @@ function Curves.resolveBand(details)
         then
             return Curves.LEAVES.Cutlery, "Weapon.Cutlery"
         end
+        if hasTag(tags, "Craft.Improvised") and prim == "WeaponLongBlade" then
+            return Curves.LEAVES.WeaponImprovised, "Weapon.ImprovisedBlade"
+        end
         if hasTag(tags, "Role.ToolCapable")
             and not hasTag(tags, "Craft.Forged")
             and prim ~= "WeaponAxe"
@@ -182,8 +194,20 @@ function Curves.resolveBand(details)
     if cat == "Electronics" and string.find(idL, "carbattery", 1, true) ~= nil then
         return Curves.CAR_BATTERY, "Electronics.CarBattery"
     end
+    if cat == "Tool" and string.sub(idL, 1, 3) == "old"
+        and (sub == "Mechanics" or leaf == "Mechanics" or string.find(idL, "brake", 1, true) ~= nil or string.find(idL, "muffler", 1, true) ~= nil)
+    then
+        return Curves.WORN_VEHICLE_PART, "Tool.WornVehiclePart"
+    end
     if cat == "Clothing" then
         if hasTag(tags, "Protection.Armored") then
+            local bulletDef = type(heur) == "table" and tonumber(heur.bulletDefense) or 0
+            local isBallistic = bulletDef >= 25
+                or string.find(idL, "bullet", 1, true) ~= nil
+                or string.find(idL, "kevlar", 1, true) ~= nil
+                or string.find(idL, "ballistic", 1, true) ~= nil
+                or string.find(idL, "swat", 1, true) ~= nil
+                or string.find(idL, "riot", 1, true) ~= nil
             local isHeadArmor = leaf == "Head"
                 or string.find(idL, "helmet", 1, true) ~= nil
                 or string.find(idL, "hat_", 1, true) ~= nil
@@ -204,6 +228,8 @@ function Curves.resolveBand(details)
                 return Curves.ARMORED_HEAD, "Clothing.ArmoredHead"
             elseif isLimbArmor then
                 return Curves.ARMORED_LIMB, "Clothing.ArmoredLimb"
+            elseif not isBallistic then
+                return Curves.ARMORED_MELEE_TORSO, "Clothing.ArmoredMelee"
             end
             return Curves.ARMORED_CLOTHING, "Clothing.Armored"
         elseif hasTag(tags, "Theme.Winter") or hasTag(tags, "Theme.Rain") then
@@ -214,6 +240,14 @@ function Curves.resolveBand(details)
     if (type(heur) == "table" and heur.isInfrastructure == true)
         or UsageGraph.isInfrastructureFixture(nil, details)
     then
+        local isDomestic = string.find(idL, "bbq", 1, true) ~= nil
+            or string.find(idL, "fridge", 1, true) ~= nil
+            or string.find(idL, "grill", 1, true) ~= nil
+            or string.find(idL, "oven", 1, true) ~= nil
+            or string.find(idL, "microwave", 1, true) ~= nil
+        if isDomestic then
+            return Curves.DOMESTIC_APPLIANCE, "Building.DomesticAppliance"
+        end
         return Curves.INFRASTRUCTURE_FIXTURE, "Building.Infrastructure"
     end
 
@@ -299,6 +333,21 @@ function Curves.evaluate(score, details, rareScale)
     end
 
     local intrinsicPrice = math.max(0.25, basePrice * craftMult * rarityMult * tradeMult)
+    if hasTag(tags, "Trade.Luxury") then
+        local idL = string.lower(tostring(details and (details.typeName or details.fullType) or ""))
+        if string.find(idL, "diamond", 1, true) ~= nil
+            or string.find(idL, "emerald", 1, true) ~= nil
+            or string.find(idL, "ruby", 1, true) ~= nil
+            or string.find(idL, "sapphire", 1, true) ~= nil
+            or string.find(idL, "platinum", 1, true) ~= nil
+        then
+            intrinsicPrice = intrinsicPrice * 1.85
+        elseif string.find(idL, "gold", 1, true) ~= nil then
+            intrinsicPrice = intrinsicPrice * 1.35
+        elseif string.find(idL, "silver", 1, true) ~= nil then
+            intrinsicPrice = intrinsicPrice * 0.72
+        end
+    end
     if hasTag(tags, "Trade.Novelty") then
         local wt = type(details) == "table" and tonumber(details.weight)
             or (type(details) == "table" and type(details.priceHeuristic) == "table"

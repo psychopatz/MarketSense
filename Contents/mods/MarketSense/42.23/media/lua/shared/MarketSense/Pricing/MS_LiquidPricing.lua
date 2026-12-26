@@ -20,11 +20,12 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "liquid_v2", anchor = 8.0, floor = 1.0,
-    amountWeight = 6.0, thirstWeight = 6.0, hungerWeight = 3.0,
-    moodWeight = 0.04, medicalWeight = 2.0, fuelWeight = 2.0,
+    model = "liquid_v2", anchor = 2.5, floor = 1.0,
+    amountWeight = 7.5, thirstWeight = 6.0, hungerWeight = 3.0,
+    moodWeight = 0.06, medicalWeight = 2.0, fuelWeight = 3.0,
+    alcoholWeight = 36.0,
     waterAnchor = 3.0, mixturePenalty = 2.0, emptyPenalty = 8.0,
-    poisonPenalty = 6.0, weightPenalty = 0.55, conditionFloor = 0.20,
+    poisonPenalty = 6.0, weightPenalty = 0.45, conditionFloor = 0.20,
     yieldMultiplier = 0.90, yieldPremium = 0.0,
 }
 
@@ -128,18 +129,33 @@ function LiquidPricing.calculate(ctx, details)
 
     local positives, negatives = heuristic.positiveContributions, heuristic.negativeContributions
     local amount = math.max(0, number(ctx.fluidAmount, number(ctx.fluidPrimaryAmount, 0)))
-    local amountValue = math.min(14, amount * number(c.amountWeight, 1.5))
-    local thirstValue = math.min(8, benefit(ctx.thirstChange) * number(c.thirstWeight, 4))
-    local hungerValue = math.min(6, benefit(ctx.hungerChange) * number(c.hungerWeight, 2))
-    local moodValue = math.min(5, (benefit(ctx.unhappyChange) + benefit(ctx.boredomChange)
-        + benefit(ctx.stressChange)) * number(c.moodWeight, 0.04))
+    local amountValue = math.min(18, amount * number(c.amountWeight, 7.5))
+    local thirstValue = math.min(8, benefit(ctx.thirstChange) * number(c.thirstWeight, 6))
+    local hungerValue = math.min(6, benefit(ctx.hungerChange) * number(c.hungerWeight, 3))
+    local moodValue = math.min(8, (benefit(ctx.unhappyChange) + benefit(ctx.boredomChange)
+        + benefit(ctx.stressChange)) * number(c.moodWeight, 0.06))
     local medicalValue = math.min(6, (number(ctx.painReduction, 0)
         + number(ctx.fluReduction, 0)) * number(c.medicalWeight, 2))
+    local abv = number(ctx.alcoholPower, 0)
+    if abv <= 0 then
+        if hasAny(fluidText, { "whiskey", "bourbon", "scotch", "vodka", "rum", "gin", "tequila", "brandy", "cognac", "absinthe", "moonshine", "liqueur" }) then
+            abv = 0.40
+        elseif hasAny(fluidText, { "wine", "champagne", "sherry", "port", "vermouth", "sake", "mead" }) then
+            abv = 0.12
+        elseif hasAny(fluidText, { "beer", "ale", "lager", "stout", "cider", "malt" }) then
+            abv = 0.05
+        end
+    end
+    local effectiveVol = amount > 0 and amount or number(ctx.fluidCapacity, 0)
+    local alcoholValue = abv > 0
+        and math.min(24, (effectiveVol * abv * number(c.alcoholWeight, 36.0)) + (abv * 16.0))
+        or 0
     local waterValue = hasAny(fluidText, { "water", "freshwater", "potable" })
-        and number(c.waterAnchor, 2) or 0
+        and number(c.waterAnchor, 3) or 0
     local fuelValue = hasAny(fluidText, { "fuel", "gasoline", "diesel" })
-        and number(c.fuelWeight, 2) or 0
+        and number(c.fuelWeight, 3) or 0
     Utils.addContribution(positives, "measured liquid amount", amountValue, amount)
+    Utils.addContribution(positives, "alcohol strength and volume", alcoholValue, abv)
     Utils.addContribution(positives, "thirst relief", thirstValue, ctx.thirstChange)
     Utils.addContribution(positives, "nutrition", hungerValue, ctx.hungerChange)
     Utils.addContribution(positives, "mood relief", moodValue, ctx.unhappyChange)

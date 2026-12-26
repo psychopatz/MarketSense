@@ -8,6 +8,7 @@ MarketSense = MarketSense or {}
 MarketSense.Pricing = MarketSense.Pricing or {}
 
 local Pricing = MarketSense.Pricing
+local reusableVesselPriceCache = {}
 local Core = MarketSense.Core
 local Config = MarketSense.ItemRuntimeConfig
 local TagMapper = MarketSense.TagMapper
@@ -54,6 +55,7 @@ local function buildDetails(fullTypeOrContext, inventoryItem, internal)
     local details = {
         fullType = ctx.fullType, moduleName = ctx.moduleName, typeName = ctx.typeName,
         sourceModId = ctx.sourceModId, sourceModName = ctx.sourceModName,
+        weight = ctx.weight,
         category = tagInfo.category, primary = tagInfo.primary,
         subcategory = "General", leaf = tagInfo.primary,
         tags = Core.deepCopy(tagInfo.tags), expandedTags = Core.deepCopy(tagInfo.expandedTags),
@@ -69,6 +71,7 @@ local function buildDetails(fullTypeOrContext, inventoryItem, internal)
         _instancePricing = inventoryItem ~= nil
             or (ctx.isInventoryItemInstance == true and not temporaryContext),
         _ignoreExactPrice = internal and internal.ignoreExactPrice == true or false,
+        _evaluatingReusableVessel = internal and internal.evaluatingReusableVessel == true or false,
     }
 
     local yieldPath = {}
@@ -95,6 +98,53 @@ function Pricing.calculateIntrinsicDetails(fullTypeOrContext, withAudit, invento
     applyTagOverrideIfPresent(ctx, details)
     attachHierarchy(details)
     details.rawScore = Pricing.calculateRawScore(ctx, details)
+    -- Reusable cookware vessel conservation for Food dishes (matches Helpers.applyCategoryBand
+    -- so PZS1 intrinsic snapshots persist the exact food + 0.85*vessel floor).
+    if details.category == "Food"
+        and details._conservedBundlePrice == nil
+        and details._evaluatingReusableVessel ~= true
+        and MarketSense.LeafCurves and type(MarketSense.LeafCurves.evaluate) == "function"
+    then
+        local rep = tostring(ctx and ctx.replaceOnUse or "")
+        if rep ~= "" then
+            local repL = string.lower(rep)
+            local isDisposable = string.find(repL, "tincanempty", 1, true) ~= nil
+                or string.find(repL, "canempty", 1, true) ~= nil
+                or string.find(repL, "wrapper", 1, true) ~= nil
+                or string.find(repL, "trash", 1, true) ~= nil
+                or string.find(repL, "garbage", 1, true) ~= nil
+                or string.find(repL, "paperbag", 1, true) ~= nil
+                or string.find(repL, "emptybottle", 1, true) ~= nil
+            if not isDisposable
+                and MarketSense.PropertyReader
+                and type(MarketSense.PropertyReader.buildContext) == "function"
+            then
+                local repFull = string.find(rep, ".", 1, true) and rep or ("Base." .. rep)
+                if repFull ~= ctx.fullType then
+                    local vPrice = reusableVesselPriceCache[repFull]
+                    if vPrice == nil then
+                        local vesselCtx = MarketSense.PropertyReader.buildContext(repFull)
+                        if type(vesselCtx) == "table" and vesselCtx.item ~= nil then
+                            local vDetails = Pricing.calculateDetails(
+                                vesselCtx, false, nil, { evaluatingReusableVessel = true }
+                            )
+                            vPrice = type(vDetails) == "table"
+                                and tonumber(vDetails.intrinsicDollarPrice or vDetails.price) or 0
+                        else
+                            vPrice = 0
+                        end
+                        reusableVesselPriceCache[repFull] = vPrice
+                    end
+                    if vPrice >= 4 then
+                        local foodIntrinsic = MarketSense.LeafCurves.evaluate(details.rawScore, details)
+                        details._conservedBundlePrice = math.max(1, math.floor(foodIntrinsic + (vPrice * 0.85) + 0.5))
+                        details.reusableVesselType = repFull
+                        details.reusableVesselValue = vPrice
+                    end
+                end
+            end
+        end
+    end
     details._cachedVesselPricing = VesselPricing
         and type(VesselPricing.calculate) == "function"
         and VesselPricing.calculate(ctx, details) or nil
@@ -216,6 +266,53 @@ function Pricing.calculateDetails(fullTypeOrContext, withAudit, inventoryItem, i
     applyTagOverrideIfPresent(ctx, details)
     attachHierarchy(details)
     details.rawScore = Pricing.calculateRawScore(ctx, details)
+    -- Reusable cookware vessel conservation for Food dishes (matches Helpers.applyCategoryBand
+    -- so PZS1 intrinsic snapshots persist the exact food + 0.85*vessel floor).
+    if details.category == "Food"
+        and details._conservedBundlePrice == nil
+        and details._evaluatingReusableVessel ~= true
+        and MarketSense.LeafCurves and type(MarketSense.LeafCurves.evaluate) == "function"
+    then
+        local rep = tostring(ctx and ctx.replaceOnUse or "")
+        if rep ~= "" then
+            local repL = string.lower(rep)
+            local isDisposable = string.find(repL, "tincanempty", 1, true) ~= nil
+                or string.find(repL, "canempty", 1, true) ~= nil
+                or string.find(repL, "wrapper", 1, true) ~= nil
+                or string.find(repL, "trash", 1, true) ~= nil
+                or string.find(repL, "garbage", 1, true) ~= nil
+                or string.find(repL, "paperbag", 1, true) ~= nil
+                or string.find(repL, "emptybottle", 1, true) ~= nil
+            if not isDisposable
+                and MarketSense.PropertyReader
+                and type(MarketSense.PropertyReader.buildContext) == "function"
+            then
+                local repFull = string.find(rep, ".", 1, true) and rep or ("Base." .. rep)
+                if repFull ~= ctx.fullType then
+                    local vPrice = reusableVesselPriceCache[repFull]
+                    if vPrice == nil then
+                        local vesselCtx = MarketSense.PropertyReader.buildContext(repFull)
+                        if type(vesselCtx) == "table" and vesselCtx.item ~= nil then
+                            local vDetails = Pricing.calculateDetails(
+                                vesselCtx, false, nil, { evaluatingReusableVessel = true }
+                            )
+                            vPrice = type(vDetails) == "table"
+                                and tonumber(vDetails.intrinsicDollarPrice or vDetails.price) or 0
+                        else
+                            vPrice = 0
+                        end
+                        reusableVesselPriceCache[repFull] = vPrice
+                    end
+                    if vPrice >= 4 then
+                        local foodIntrinsic = MarketSense.LeafCurves.evaluate(details.rawScore, details)
+                        details._conservedBundlePrice = math.max(1, math.floor(foodIntrinsic + (vPrice * 0.85) + 0.5))
+                        details.reusableVesselType = repFull
+                        details.reusableVesselValue = vPrice
+                    end
+                end
+            end
+        end
+    end
     details.price    = Pricing.applyBalances(ctx, details, audit)
     details.stock    = MarketSense.Stock.calculate(ctx.fullType, ctx, details)
     if audit then details.balanceAudit = audit end

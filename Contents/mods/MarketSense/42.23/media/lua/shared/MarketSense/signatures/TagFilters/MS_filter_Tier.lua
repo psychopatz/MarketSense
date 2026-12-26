@@ -27,17 +27,26 @@ function Filter.tierFromRatio(ratio)
     end
 end
 
--- Replaces any existing Tier.* tag in-place with the exact S / K_vanilla tier.
+-- Replaces all existing Tier.* tags with the exact single S / K_vanilla tier.
 function Filter.applyRatioToTags(tags, ratio)
     if type(tags) ~= "table" then return nil end
     local newTag = Filter.tierFromRatio(ratio)
+    local writeIdx = 0
     local replaced = false
     for i = 1, #tags do
         if string.sub(tostring(tags[i]), 1, 5) == "Tier." then
-            tags[i] = newTag
-            replaced = true
-            break
+            if not replaced then
+                writeIdx = writeIdx + 1
+                tags[writeIdx] = newTag
+                replaced = true
+            end
+        else
+            writeIdx = writeIdx + 1
+            tags[writeIdx] = tags[i]
         end
+    end
+    for i = writeIdx + 1, #tags do
+        tags[i] = nil
     end
     if not replaced then
         tags[#tags + 1] = newTag

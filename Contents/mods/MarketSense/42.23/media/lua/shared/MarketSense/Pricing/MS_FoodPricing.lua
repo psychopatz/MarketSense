@@ -31,32 +31,35 @@ local DEFAULTS = {
     hungerScale = 0.30,
     thirstScale = 0.30,
     caloriesScale = 600.0,
-    hungerWeight = 0.55,
-    thirstWeight = 0.20,
+    proteinsScale = 25.0,
+    hungerWeight = 0.45,
+    thirstWeight = 0.15,
     caloriesWeight = 0.25,
-    maxHungerUnits = 6.0,
+    proteinWeight = 0.15,
+    maxHungerUnits = 7.0,
     maxThirstUnits = 6.0,
-    maxCaloriesUnits = 6.0,
+    maxCaloriesUnits = 7.0,
+    maxProteinUnits = 4.0,
     minimumRationUnits = 0.25,
-    moodBenefitWeight = 0.015,
-    moodPenaltyWeight = 0.020,
-    moodFloor = 0.70,
-    moodCeiling = 1.20,
+    moodBenefitWeight = 0.030,
+    moodPenaltyWeight = 0.035,
+    moodFloor = 0.25,
+    moodCeiling = 1.60,
     weightPenalty = 0.035,
     bulkFloor = 0.75,
     shelfLifeFloor = 0.90,
-    shelfLifeCeiling = 1.10,
+    shelfLifeCeiling = 1.15,
     shelfLifeDaysScale = 30.0,
     freshnessFloor = 0.45,
     rottenMultiplier = 0.08,
-    ingredientMultiplier = 0.35,
+    ingredientMultiplier = 0.40,
     sealedReserveMultiplier = 0.95,
     sealedPreservationMultiplier = 1.20,
     openedPenalty = 0.72,
-    candyMultiplier = 0.60,
+    candyMultiplier = 1.00,
     spiceMultiplier = 0.65,
-    insectMultiplier = 0.78,
-    petFoodMultiplier = 0.25,
+    insectMultiplier = 0.25,
+    petFoodMultiplier = 0.22,
     seedMultiplier = 0.20,
     preservedMultiplier = 1.05,
     cannedMultiplier = 1.08,
@@ -365,6 +368,7 @@ function FoodPricing.calculate(ctx, details)
     local hungerChange = signedValue(ctx, "hungerChange", "hunger")
     local thirstChange = signedValue(ctx, "thirstChange", "thirst")
     local calories = math.max(0, number(ctx.calories, 0) or 0)
+    local proteins = math.max(0, number(ctx.proteins, 0) or 0)
 
     local hungerUnits = diminishingUnits(
         benefit(hungerChange), c.hungerScale, c.maxHungerUnits
@@ -375,15 +379,32 @@ function FoodPricing.calculate(ctx, details)
     local calorieUnits = diminishingUnits(
         calories, c.caloriesScale, c.maxCaloriesUnits
     )
+    local proteinUnits = diminishingUnits(
+        proteins, number(c.proteinsScale, DEFAULTS.proteinsScale),
+        number(c.maxProteinUnits, DEFAULTS.maxProteinUnits)
+    )
 
     local rationUnits = hungerUnits * number(c.hungerWeight, DEFAULTS.hungerWeight)
         + thirstUnits * number(c.thirstWeight, DEFAULTS.thirstWeight)
         + calorieUnits * number(c.caloriesWeight, DEFAULTS.caloriesWeight)
+        + proteinUnits * number(c.proteinWeight, DEFAULTS.proteinWeight)
     local roleValue, roleName = roleMultiplier(ctx, details, c)
-    if ctx.isCantEat == true and not opened and not inheritedNutrition then
+    local isSliceableBulkProduce = ctx.isCantEat == true
+        and not opened and not inheritedNutrition
+        and (benefit(hungerChange) >= 0.30 or calories >= 500)
+    local isTinyOrGross = (benefit(hungerChange) <= 0.06 and calories < 55)
+        or signedValue(ctx, "unhappyChange", "unhappy") > 0
+        or roleName == "insect" or roleName == "pet_food"
+    if isSliceableBulkProduce then
+        rationUnits = math.max(0.25, rationUnits * 0.85)
+        roleValue = math.max(roleValue, 0.85)
+        roleName = "bulk_produce"
+    elseif ctx.isCantEat == true and not opened and not inheritedNutrition then
         local recipes = countEvolvedRecipes(ctx)
         rationUnits = number(c.minimumRationUnits, DEFAULTS.minimumRationUnits)
             + math.min(4, recipes) * 0.05
+    elseif isTinyOrGross then
+        rationUnits = math.max(0.04, rationUnits)
     else
         rationUnits = math.max(
             number(c.minimumRationUnits, DEFAULTS.minimumRationUnits),

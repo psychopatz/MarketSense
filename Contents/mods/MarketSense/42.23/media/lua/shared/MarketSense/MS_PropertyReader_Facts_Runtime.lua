@@ -104,6 +104,13 @@ local function read(scriptItem, instance, inventoryItem, definition)
     if conditionMax > 0 then
         conditionRatio = math.max(0, math.min(1, currentCondition / conditionMax))
     end
+    local haveBeenRepaired = 0
+    if hasRuntimeState then
+        local repCount = readNumber(instance, "getHaveBeenRepaired")
+        if repCount ~= nil and repCount > 0 then
+            haveBeenRepaired = math.max(0, math.floor(repCount))
+        end
+    end
     local conditionLowerChance = readNumber(instance, "getConditionLowerChance")
     if conditionLowerChance == nil then
         conditionLowerChance = readNumber(scriptItem, "getConditionLowerChance")
@@ -242,6 +249,7 @@ local function read(scriptItem, instance, inventoryItem, definition)
         currentCondition = currentCondition,
         hasRuntimeCondition = hasRuntimeCondition,
         conditionRatio = conditionRatio,
+        haveBeenRepaired = haveBeenRepaired,
         conditionLowerChance = conditionLowerChance,
         useDelta = useDelta,
         maxUses = maxUses,
