@@ -150,7 +150,10 @@ function Filter.apply(ctx, result)
             addUnique(tags, "FireMode.Manual")
         end
 
-        if hasMag then
+        local inferredMag = hasMag
+            or hasTag(tags, "FireMode.Auto")
+            or (hasTag(tags, "FireMode.SemiAuto") and not textMatchesAny(ctx, MANUAL_NEEDLES))
+        if inferredMag then
             addUnique(tags, "Feed.DetachableMag")
         else
             addUnique(tags, "Feed.Internal")

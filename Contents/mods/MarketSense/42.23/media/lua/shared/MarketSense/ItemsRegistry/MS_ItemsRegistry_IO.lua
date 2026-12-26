@@ -115,6 +115,7 @@ function IO.encodeCatalog(writer, payload)
             end
             sec:writeBool(row[6] == true)
             sec:writeInterned(row[7] ~= nil and tostring(row[7]) or nil)
+            sec:writeBool(row[8] == true)
         end
     end
 
@@ -207,6 +208,7 @@ function IO.decodeCatalog(reader)
             end
             local isActualLiquid = reader:readBool()
             local foodState = reader:readInterned()
+            local isConservedBundle = schemaVersion >= 8 and reader:readBool() or false
             items[iIdx] = {
                 fullType,
                 intrinsicScore,
@@ -215,6 +217,7 @@ function IO.decodeCatalog(reader)
                 vesselPricing,
                 isActualLiquid,
                 foodState,
+                isConservedBundle,
             }
             itemTotal = itemTotal + 1
         end

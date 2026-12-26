@@ -69,18 +69,23 @@ local function scoreMelee(ctx, details, demand, demandContribution)
 
     local dpsCore = ((avgDmg * critFactor * math.pow(reach, 0.7)) / (weightPenalty * twoHandMod * swingMod))
     local baseFloor = 10.0
-    if avgDmg <= 0.50 and demandContribution <= 1.0 then
+    local isLowDamageUtensil = false
+    local demandBonus = math.min(20.0, math.max(0, demandContribution) * 2.0)
+    if avgDmg > 0 and avgDmg <= 0.55 and not hasTag(details.tags or {}, "Theme.Toolcraft") then
         local nonCombatScale = math.pow(math.max(0.05, avgDmg / 0.55), 1.6)
         dpsCore = dpsCore * nonCombatScale
         baseFloor = 2.0
+        demandBonus = 0.0
+        isLowDamageUtensil = true
     end
-    local raw = baseFloor + (dpsCore * 20.0 * durabilityIndex) + math.min(24.0, demandContribution * 2.0)
+    local raw = baseFloor + (dpsCore * 20.0 * durabilityIndex) + demandBonus
     local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = DEFAULTS.conditionFloor })
     return math.max(DEFAULTS.floor, raw * stateFactor), {
         avgDamage = avgDmg,
         durabilityIndex = durabilityIndex,
         dpsCore = dpsCore,
         stateFactor = stateFactor,
+        isLowDamageUtensil = isLowDamageUtensil,
     }
 end
 

@@ -74,6 +74,12 @@ local NOVELTY_NEEDLES = {
     "capgun",
 }
 
+local CLOTHING_NOVELTY_NEEDLES = {
+    "spiffo", "costume", "partyhat", "clown", "santa", "makeup", "lipstick",
+    "eyeshadow", "mascara", "novelty", "mascot", "bunny", "tinfoilhat",
+    "newspaperhat",
+}
+
 local SPECIALTY_MED_NEEDLES = {
     "antibiotic", "suture", "scalpel", "forceps", "tweezers", "firstaidkit",
     "traumakit", "defib", "morphine", "epinephrine", "insulin", "stethoscope",
@@ -185,7 +191,10 @@ function Filter.apply(ctx, result)
     local isEmptySeedPacket = (cat == "Literature")
         and string.find(idLower, "seed", 1, true) ~= nil
         and string.find(idLower, "empty", 1, true) ~= nil
-    local isNovelty = textMatchesAny(ctx, NOVELTY_NEEDLES)
+    local matchesNoveltyText = (cat == "Clothing")
+        and textMatchesAny(ctx, CLOTHING_NOVELTY_NEEDLES)
+        or (cat ~= "Clothing" and textMatchesAny(ctx, NOVELTY_NEEDLES))
+    local isNovelty = matchesNoveltyText
         or isEmptySeedPacket
         or prim == "Memento"
         or prim == "LiteratureOrJunk"

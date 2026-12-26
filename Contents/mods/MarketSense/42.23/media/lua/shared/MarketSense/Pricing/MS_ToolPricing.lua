@@ -36,10 +36,10 @@ local DEFAULTS = {
         ToolFarming = 3.0,
         ToolGardening = 3.0,
         ToolMasonry = 3.0,
-        ToolMechanics = 5.0,
+        ToolMechanics = 8.0,
         ToolPottery = 3.0,
-        ToolTailoring = 2.0,
-        ToolWelding = 5.0,
+        ToolTailoring = -2.0,
+        ToolWelding = 10.0,
         Cooking = 1.0,
         ToolSmoking = 1.0,
     },
@@ -183,8 +183,8 @@ function ToolPricing.recipeEvidence(ctx, details)
             consumedRecipeCount = 0, consumedInputCount = 0, recipes = {},
         }
     end
-    local contribution = math.max(0, number(demand.recipeDemandScore, 0))
-        * number(c.recipeDemandWeight, DEFAULTS.recipeDemandWeight)
+    local rawDemand = math.max(0, number(demand.recipeDemandScore, 0))
+    local contribution = math.min(18.0, math.log(1.0 + rawDemand * 16.0) * 6.0)
     return demand, contribution
 end
 

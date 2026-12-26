@@ -18,8 +18,8 @@ local Utils = require "MarketSense/Pricing/MS_PricingUtils"
 local TransformPricing = MarketSense.TransformPricing
 
 local DEFAULTS = {
-    model = "medical_v2", anchor = 5.0, floor = 1.0,
-    bandageWeight = 4.0, infectionWeight = 12.0, alcoholWeight = 5.0,
+    model = "medical_v2", anchor = 2.0, floor = 1.0,
+    bandageWeight = 3.5, infectionWeight = 12.0, alcoholWeight = 5.0,
     painWeight = 0.12, fluWeight = 0.12, sicknessReliefWeight = 0.12,
     medicalLootAnchor = 1.5, useWeight = 0.8, weightPenalty = 0.8,
     harmfulPenalty = 4.0, conditionFloor = 0.20,
@@ -130,6 +130,12 @@ function MedicalPricing.calculate(ctx, details)
     Utils.addContribution(negatives, "weight burden", weightPenalty, ctx.weight)
     Utils.addContribution(negatives, "harmful or toxic effect", harmfulPenalty, ctx.isPoison)
     local stateFactor = Utils.runtimeStateFactor(ctx, { conditionFloor = c.conditionFloor })
+    local idL = string.lower(tostring(ctx.idLower or ctx.fullType or ""))
+    if string.find(idL, "dirty", 1, true) ~= nil then
+        stateFactor = stateFactor * 0.25
+    elseif string.find(idL, "ripped", 1, true) ~= nil then
+        stateFactor = stateFactor * 0.40
+    end
     local score, summary = Utils.scoreAnchors(c.anchor, positives, negatives, {
         stateFactor = stateFactor, floor = c.floor,
     })

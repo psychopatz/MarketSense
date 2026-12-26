@@ -184,15 +184,22 @@ function Pricing.applyBalances(ctx, details, audit)
     local hasExactPrice = not details._ignoreExactPrice
         and not details._instancePricing
         and ((itemEntry and itemEntry.price ~= nil) or exactPrice ~= nil)
+    local isConservedBundle = details._conservedBundlePrice ~= nil or details.isConservedBundle == true
     if not hasExactPrice then
-        if FoodPricing and type(FoodPricing.applyPolicy) == "function" then
-            working = FoodPricing.applyPolicy(ctx, details, working, audit)
-        end
-        local bandSummary = {}
-        working = MarketModifiers.applyCategoryBand(working, details, audit, bandSummary)
-        details.priceBandApplied = true
-        if details.priceHeuristic and bandSummary.categoryBand then
-            details.priceHeuristic.categoryBand = Core.deepCopy(bandSummary.categoryBand)
+        if isConservedBundle then
+            if details._conservedBundlePrice ~= nil then
+                working = tonumber(details._conservedBundlePrice) or working
+            end
+        else
+            if FoodPricing and type(FoodPricing.applyPolicy) == "function" then
+                working = FoodPricing.applyPolicy(ctx, details, working, audit)
+            end
+            local bandSummary = {}
+            working = MarketModifiers.applyCategoryBand(working, details, audit, bandSummary)
+            details.priceBandApplied = true
+            if details.priceHeuristic and bandSummary.categoryBand then
+                details.priceHeuristic.categoryBand = Core.deepCopy(bandSummary.categoryBand)
+            end
         end
     end
 
@@ -215,7 +222,7 @@ function Pricing.applyBalances(ctx, details, audit)
     -- global controls. Resolved bundles already conserved their child dollar
     -- prices (including child tag/subcategory multipliers), so they skip flat
     -- additive tag/subcategory modifiers to prevent bundle inversion.
-    if details._conservedBundlePrice ~= nil then
+    if details._conservedBundlePrice ~= nil or details.isConservedBundle == true then
         working = MarketModifiers.apply(ctx, details, working, audit, false, { rawOnly = true })
     else
         working = MarketModifiers.apply(ctx, details, working, audit)
@@ -271,10 +278,12 @@ function Pricing.finalizeCatalogEntryPrice(entry)
 
     local working = tonumber(entry.intrinsicScore or entry.rawScore or entry.basePrice)
         or (Config.pricing.minPrice or 1)
-    if FoodPricing and type(FoodPricing.applyPolicy) == "function" and entry.foodState ~= nil then
-        working = FoodPricing.applyPolicy(nil, entry, working, nil)
+    if entry.isConservedBundle ~= true then
+        if FoodPricing and type(FoodPricing.applyPolicy) == "function" and entry.foodState ~= nil then
+            working = FoodPricing.applyPolicy(nil, entry, working, nil)
+        end
+        working = MarketModifiers.applyCategoryBand(working, entry, nil, nil)
     end
-    working = MarketModifiers.applyCategoryBand(working, entry, nil, nil)
 
     if type(entry.vesselPricing) == "table" and VesselPricing and type(VesselPricing.calculateCached) == "function" then
         local vessel = VesselPricing.calculateCached(entry, entry)

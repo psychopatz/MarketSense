@@ -32,6 +32,8 @@ local FORGED_NEEDLES = {
     "forged", "handforged", "smithed", "blacksmith", "anvil", "castiron",
     "wroughtiron", "machined", "welded", "tempered", "swordblade", "katana_forged",
     "metalhead", "ironingot", "steelingot", "smelted", "crucible",
+    "chainmail", "cuirass_metal", "cuirass_coatofplates", "codpiece_metal",
+    "gorget_metal", "thighmetal", "thigh_articmetal", "greave_", "vambrace_fullmetal",
 }
 
 local HANDCRAFTED_NEEDLES = {
@@ -45,7 +47,7 @@ local HANDCRAFTED_NEEDLES = {
 local MILITARY_NEEDLES = {
     "military", "tactical", "army", "swat", "specops", "assault", "combatboot",
     "combathelmet", "kevlar", "ballistic", "bulletproof", "riot", "flak",
-    "m16", "m14", "m9", "humvee", "alice", "molle", "ghillie", "nvg",
+    "m16", "m14", "humvee", "alice", "molle", "ghillie", "nvg",
     "nightvision", "c4", "frag", "grenade", "landmine", "claymore", "flashbang",
     "armory", "munitions", "holosight", "acog", "reddot", "suppressor", "silencer",
     "camo", "desertcamo", "greencamo", "urbancamo", "woodland",
@@ -142,16 +144,24 @@ local function resolveCraft(ctx, result)
     local marketRole = we and we.marketRole or nil
 
     -- 1. Military / tactical / ballistic armor / select-fire platforms
+    local idLower = tostring(ctx and ctx.idLower or "")
     local bulletDef = tonumber(ctx and ctx.bulletDefense) or 0
-    local isMilitaryArmor = (cat == "Clothing" and bulletDef >= 15)
+    local isMedievalPlate = (cat == "Clothing") and textMatchesAny(ctx, FORGED_NEEDLES)
+    local isMilitaryArmor = (cat == "Clothing" and bulletDef >= 25 and not isMedievalPlate)
     local isAutoFirearm = hasTag(tags, "FireMode.Auto")
-    local isMilitaryCombat = (cat == "Weapon" or cat == "Clothing" or cat == "Container" or cat == "Electronics")
+    local isMilitaryCombat = (not isMedievalPlate)
+        and (cat == "Weapon" or cat == "Clothing" or cat == "Container" or cat == "Electronics")
         and (textMatchesAny(ctx, MILITARY_NEEDLES) or hasMilitaryLootExclusivity(ctx))
     if isAutoFirearm or isMilitaryArmor or isMilitaryCombat then
         return "Craft.Military", "military_evidence"
     end
 
     -- 2. Improvised / makeshift / primitive / salvage craft
+    local isStoneToolOrWeapon = (cat == "Tool" or cat == "Weapon")
+        and string.sub(idLower, 1, 5) == "stone"
+        and string.find(idLower, "whetstone", 1, true) == nil
+        and string.find(idLower, "sharpening", 1, true) == nil
+        and string.find(idLower, "grinding", 1, true) == nil
     local isImprovisedWeapon = hasWeaponCategory(ctx, "Improvised")
         or dcToken == "weaponcrafted"
         or dcToken == "weaponimprovised"
@@ -160,6 +170,9 @@ local function resolveCraft(ctx, result)
         or TagEvidence.has(ctx, "improvised")
     local isCraftOnly = (ctx and ctx.isCraftRecipeProduct == true)
         and (ctx and ctx.canSpawnAsLoot ~= true)
+    if isStoneToolOrWeapon then
+        return "Craft.Improvised", "stone_tool_evidence"
+    end
     if isImprovisedWeapon or textMatchesAny(ctx, IMPROVISED_NEEDLES) then
         if not textMatchesAny(ctx, FORGED_NEEDLES) then
             return "Craft.Improvised", "improvised_evidence"

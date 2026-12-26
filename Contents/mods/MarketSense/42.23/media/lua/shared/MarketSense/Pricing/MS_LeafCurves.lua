@@ -12,6 +12,7 @@
 -- Zero hardcoded item IDs. Re-anchors Tier.1..Tier.5 strictly from S / K_vanilla.
 
 local TierFilter = require "MarketSense/signatures/TagFilters/MS_filter_Tier"
+local UsageGraph = require "MarketSense/Pricing/MS_UsageGraph"
 
 MarketSense = MarketSense or {}
 MarketSense.LeafCurves = MarketSense.LeafCurves or {}
@@ -81,6 +82,7 @@ Curves.LEAVES = {
     MaterialTailoring    = { min = 1.5, max = 16,   kVanilla = 18, gamma = 0.85 },
     MaterialMetalworking = { min = 8,   max = 58,   kVanilla = 22, gamma = 0.85 },
     ToolSmoking          = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
+    ToolTailoring        = { min = 2,   max = 18,   kVanilla = 22, gamma = 0.85 },
     Smoking              = { min = 0.75, max = 8,   kVanilla = 20, gamma = 0.85 },
     Cooking              = { min = 2,   max = 22,   kVanilla = 18, gamma = 0.85 },
     Cutlery              = { min = 2,   max = 14,   kVanilla = 16, gamma = 0.85 },
@@ -102,10 +104,14 @@ Curves.LEAVES = {
     Memento              = { min = 2,   max = 22,   kVanilla = 16, gamma = 0.85 },
 }
 
--- Special structural overrides (armored clothing, infrastructure fixtures, novelty toys)
-Curves.ARMORED_CLOTHING = { min = 160, max = 620, kVanilla = 32, gamma = 0.90 }
+-- Special structural overrides (armored clothing by slot coverage, infrastructure, batteries, hardware tools)
+Curves.ARMORED_CLOTHING = { min = 180, max = 620, kVanilla = 32, gamma = 0.90 }
+Curves.ARMORED_HEAD = { min = 95, max = 300, kVanilla = 32, gamma = 0.90 }
+Curves.ARMORED_LIMB = { min = 45, max = 165, kVanilla = 32, gamma = 0.90 }
 Curves.WINTER_RAIN_CLOTHING = { min = 28, max = 140, kVanilla = 24, gamma = 0.85 }
-Curves.INFRASTRUCTURE_FIXTURE = { min = 120, max = 850, kVanilla = 32, gamma = 0.90 }
+Curves.INFRASTRUCTURE_FIXTURE = { min = 180, max = 720, kVanilla = 26, gamma = 0.88 }
+Curves.CAR_BATTERY = { min = 45, max = 135, kVanilla = 22, gamma = 0.85 }
+Curves.HARDWARE_TOOL_WEAPON = { min = 12, max = 95, kVanilla = 32, gamma = 0.88 }
 Curves.NOVELTY_TOY = { min = 3, max = 18, kVanilla = 18, gamma = 0.85 }
 
 Curves.CRAFT_MULTIPLIERS = {
@@ -150,22 +156,50 @@ function Curves.resolveBand(details)
     local tags = details.tags or {}
 
     -- Structural domain-scoped overrides (no item IDs!)
-    if cat == "Weapon" and hasTag(tags, "Trade.Novelty") then
-        return Curves.NOVELTY_TOY, "Weapon.NoveltyToy"
+    local idL = string.lower(tostring(details.typeName or details.fullType or ""))
+    local heur = details.priceHeuristic
+    if cat == "Weapon" then
+        if hasTag(tags, "Trade.Novelty") then
+            return Curves.NOVELTY_TOY, "Weapon.NoveltyToy"
+        end
+        if (type(heur) == "table" and heur.isLowDamageUtensil == true)
+            or leaf == "Cutlery"
+        then
+            return Curves.LEAVES.Cutlery, "Weapon.Cutlery"
+        end
+        if hasTag(tags, "Role.ToolCapable")
+            and not hasTag(tags, "Craft.Forged")
+            and prim ~= "WeaponAxe"
+            and prim ~= "WeaponLongBlade"
+            and string.find(idL, "sledge", 1, true) == nil
+        then
+            return Curves.HARDWARE_TOOL_WEAPON, "Weapon.HardwareTool"
+        end
     end
     if cat == "Literature" and hasTag(tags, "Trade.Novelty") then
         return Curves.LEAVES.LiteratureOrJunk, "Literature.Novelty"
     end
+    if cat == "Electronics" and string.find(idL, "carbattery", 1, true) ~= nil then
+        return Curves.CAR_BATTERY, "Electronics.CarBattery"
+    end
     if cat == "Clothing" then
         if hasTag(tags, "Protection.Armored") then
+            if leaf == "Head" then
+                return Curves.ARMORED_HEAD, "Clothing.ArmoredHead"
+            elseif leaf == "Arms" or leaf == "Legs" or leaf == "Neck"
+                or leaf == "Hands" or leaf == "Underwear" or leaf == "Face"
+            then
+                return Curves.ARMORED_LIMB, "Clothing.ArmoredLimb"
+            end
             return Curves.ARMORED_CLOTHING, "Clothing.Armored"
         elseif hasTag(tags, "Theme.Winter") or hasTag(tags, "Theme.Rain") then
             return Curves.WINTER_RAIN_CLOTHING, "Clothing.Weather"
         end
     end
 
-    local heur = details.priceHeuristic
-    if type(heur) == "table" and heur.isInfrastructure == true then
+    if (type(heur) == "table" and heur.isInfrastructure == true)
+        or UsageGraph.isInfrastructureFixture(nil, details)
+    then
         return Curves.INFRASTRUCTURE_FIXTURE, "Building.Infrastructure"
     end
 
@@ -200,7 +234,7 @@ end
 function Curves.getTradeMultiplier(tags)
     local mult = 1.00
     if hasTag(tags, "Trade.Unsellable") then
-        return 0.20
+        return 0.04
     end
     if hasTag(tags, "Trade.Novelty") then
         mult = mult * 0.55
@@ -251,6 +285,9 @@ function Curves.evaluate(score, details, rareScale)
     end
 
     local intrinsicPrice = math.max(0.25, basePrice * craftMult * rarityMult * tradeMult)
+    if hasTag(tags, "Trade.Unsellable") then
+        intrinsicPrice = math.min(5.0, intrinsicPrice)
+    end
     local saturated = (ratio <= 2.5) and (basePrice >= ceilV * 0.97)
 
     local summary = {

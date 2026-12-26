@@ -25,6 +25,7 @@ function Entries.applyRuntimeOverride(fullType, data, runtimeRules)
         vesselPricing = Core.deepCopy(data.vesselPricing),
         isActualLiquid = data.isActualLiquid == true,
         foodState = data.foodState,
+        isConservedBundle = data.isConservedBundle == true,
         exactPrice = data.exactPrice,
     }
 
@@ -137,6 +138,7 @@ function Entries.buildLiveEntry(fullType, itemData, sourceOrigin, category, prim
         stock = { min = scaledMin, max = scaledMax },
         vesselPricing = itemData.vesselPricing,
         isActualLiquid = itemData.isActualLiquid == true,
+        isConservedBundle = itemData.isConservedBundle == true,
         pricingSource = itemData.exactPrice ~= nil and "override" or "intrinsic-cache",
         availability = itemData.availability or Availability.get(fullType),
         source = "pzs1-cache",

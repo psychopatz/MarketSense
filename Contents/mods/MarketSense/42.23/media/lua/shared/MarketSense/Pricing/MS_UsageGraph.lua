@@ -103,19 +103,31 @@ end
 
 function UsageGraph.isInfrastructureFixture(ctx, details)
     local cat = tostring(details and details.category or "")
-    local idL = tostring(ctx and ctx.idLower or "")
+    local idL = tostring((ctx and ctx.idLower) or (details and (details.typeName or details.fullType)) or "")
+    idL = string.lower(idL)
     if string.find(idL, "forged", 1, true) ~= nil
         or string.find(idL, "hairdryer", 1, true) ~= nil
+        or string.find(idL, "stoneanvil", 1, true) ~= nil
     then
         return false
     end
     if cat == "Building" then
+        for i = 1, #INFRASTRUCTURE_NEEDLES do
+            if string.find(idL, INFRASTRUCTURE_NEEDLES[i], 1, true) ~= nil then
+                return true
+            end
+        end
         return textMatchesAny(ctx, INFRASTRUCTURE_NEEDLES)
     end
     if cat == "Electronics" then
         return string.find(idL, "generator", 1, true) ~= nil
             or string.find(idL, "solarpanel", 1, true) ~= nil
             or string.find(idL, "windturbine", 1, true) ~= nil
+            or string.find(idL, "fridge", 1, true) ~= nil
+            or string.find(idL, "freezer", 1, true) ~= nil
+            or string.find(idL, "oven", 1, true) ~= nil
+            or string.find(idL, "washer", 1, true) ~= nil
+            or string.find(idL, "dishwasher", 1, true) ~= nil
     end
     if cat == "Tool" then
         return string.find(idL, "anvil", 1, true) ~= nil

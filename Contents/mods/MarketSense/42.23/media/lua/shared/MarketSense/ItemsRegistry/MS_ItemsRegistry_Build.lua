@@ -145,6 +145,7 @@ local function collectOneItem(job, scriptItem)
         vesselPricing = snapshot.vesselPricing,
         isActualLiquid = snapshot.isActualLiquid,
         foodState = snapshot.foodState,
+        isConservedBundle = snapshot.isConservedBundle == true,
     }
     local liveData = Build.applyRuntimeOverride(ctx.fullType, baseData, runtimeRules)
     local primary = Shared.getPrimaryTag(liveData.tags)
@@ -179,6 +180,7 @@ local function collectOneItem(job, scriptItem)
         vesselPricing = Core.deepCopy(snapshot.vesselPricing),
         isActualLiquid = snapshot.isActualLiquid == true,
         foodState = snapshot.foodState,
+        isConservedBundle = snapshot.isConservedBundle == true,
         path = intrinsicFileEntry.path,
     }
 end
@@ -283,6 +285,7 @@ function Build.groupForWrite(itemsByFullType)
             vesselPricing = Core.deepCopy(entry.vesselPricing),
             isActualLiquid = entry.isActualLiquid == true,
             foodState = entry.foodState,
+            isConservedBundle = entry.isConservedBundle == true,
         }
     end
 
@@ -329,6 +332,7 @@ function Build.writeCatalog(grouped, activeState, sourceManifestHash)
                     vesselCopy,
                     row.isActualLiquid == true,
                     row.foodState,
+                    row.isConservedBundle == true,
                 }
                 itemTotal = itemTotal + 1
             end

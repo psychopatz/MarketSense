@@ -134,14 +134,17 @@ function Pricing.calculateIntrinsicSnapshot(fullTypeOrContext, withAudit, invent
         tags = Core.deepCopy(details.tags or {}),
         expandedTags = Core.deepCopy(details.expandedTags or {}),
         confidence = details.confidence,
-        intrinsicScore = tonumber(details.rawScore) or 0,
+        intrinsicScore = tonumber(details._conservedBundlePrice or details.rawScore) or 0,
         -- Keep the old field as an in-memory compatibility alias. Persisted
         -- V2 rows use the explicit intrinsicScore column instead.
-        basePrice = tonumber(details.rawScore) or 0,
+        basePrice = tonumber(details._conservedBundlePrice or details.rawScore) or 0,
         rawScore = tonumber(details.rawScore) or 0,
         stockRange = Core.deepCopy(details.stock or { min = 0, max = 0 }),
         foodState = details.foodState,
         isActualLiquid = ctx.isActualLiquid == true,
+        isConservedBundle = (details._conservedBundlePrice ~= nil)
+            or (type(details.priceHeuristic) == "table" and details.priceHeuristic.yieldEvaluation == "valued")
+            or false,
         vesselPricing = Core.deepCopy(details._cachedVesselPricing),
         source = "intrinsic-cache",
     }

@@ -35,7 +35,7 @@ function Signature.match(ctx)
     end
 
     if ammoLike(ctx) then
-        if contains(text, "mag") or contains(text, "clip") then
+        if not contains(text, "magnum") and (contains(text, "magazine") or contains(text, "clip")) then
             return TagMapper.makeResult("AmmoMag", 0.89, { source = "boxes_ammo_mag" })
         end
         if contains(text, "carton") then

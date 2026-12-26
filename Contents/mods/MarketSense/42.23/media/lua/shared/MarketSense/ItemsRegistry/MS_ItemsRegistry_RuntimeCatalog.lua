@@ -105,6 +105,7 @@ function Catalog.populateCatalog(catalogData, activeState, options)
                                 vesselPricing = row[5],
                                 isActualLiquid = row[6] == true,
                                 foodState = row[7],
+                                isConservedBundle = row[8] == true,
                                 availability = availability,
                                 subcategory = group.subcategory,
                                 leaf = group.leaf,
@@ -129,6 +130,7 @@ function Catalog.populateCatalog(catalogData, activeState, options)
                                 vesselPricing = Shared.Core.deepCopy(row[5]),
                                 isActualLiquid = row[6] == true,
                                 foodState = row[7],
+                                isConservedBundle = row[8] == true,
                             }
                             local liveData = Build.applyRuntimeOverride(fullType, baseData, runtimeRules)
                             liveData.availability = availability
