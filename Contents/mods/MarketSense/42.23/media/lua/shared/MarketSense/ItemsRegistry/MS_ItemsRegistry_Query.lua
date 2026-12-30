@@ -132,24 +132,158 @@ local function entryHasTag(entry, wantTag)
     return false
 end
 
-local function entryMatchesAxis(entry, prefix, wantValue)
-    if type(wantValue) ~= "string" or wantValue == "" then return true end
-    if string.find(wantValue, ".", 1, true) then
-        return entryHasTag(entry, wantValue)
+local TIER_TAGS = { "Tier.1", "Tier.2", "Tier.3", "Tier.4", "Tier.5" }
+
+local function normalizeFilterValue(raw)
+    if type(raw) == "table" then
+        if #raw > 0 then return raw end
+        for k, v in pairs(raw) do
+            if v == true and type(k) == "string" and k ~= "" then
+                return raw
+            end
+        end
+        return nil
     end
-    return entryHasTag(entry, prefix .. wantValue)
+    if raw == nil then return nil end
+    local text = tostring(raw)
+    return text ~= "" and text or nil
+end
+
+local function entryMatchesSingleAxis(entry, prefix, token)
+    if type(token) ~= "string" or token == "" then return false end
+    if string.find(token, ".", 1, true) then
+        return entryHasTag(entry, token)
+    end
+    return entryHasTag(entry, prefix .. token)
+end
+
+local function entryMatchesAxis(entry, prefix, wantValue)
+    if wantValue == nil then return true end
+    if type(wantValue) == "string" then
+        if wantValue == "" then return true end
+        return entryMatchesSingleAxis(entry, prefix, wantValue)
+    end
+    if type(wantValue) == "table" then
+        local any = false
+        if #wantValue > 0 then
+            for i = 1, #wantValue do
+                local token = tostring(wantValue[i] or "")
+                if token ~= "" then
+                    any = true
+                    if entryMatchesSingleAxis(entry, prefix, token) then
+                        return true
+                    end
+                end
+            end
+            return not any
+        end
+        for k, v in pairs(wantValue) do
+            if v == true and type(k) == "string" and k ~= "" then
+                any = true
+                if entryMatchesSingleAxis(entry, prefix, k) then
+                    return true
+                end
+            end
+        end
+        return not any
+    end
+    return true
+end
+
+local function entryMatchesSingleRarity(entry, token)
+    if type(token) ~= "string" or token == "" then return false end
+    if tostring(entry.rarity or "") == token then return true end
+    return entryMatchesSingleAxis(entry, "Rarity.", token)
 end
 
 local function entryMatchesRarity(entry, wantRarity)
-    if type(wantRarity) ~= "string" or wantRarity == "" then return true end
-    if tostring(entry.rarity or "") == wantRarity then return true end
-    return entryMatchesAxis(entry, "Rarity.", wantRarity)
+    if wantRarity == nil then return true end
+    if type(wantRarity) == "string" then
+        if wantRarity == "" then return true end
+        return entryMatchesSingleRarity(entry, wantRarity)
+    end
+    if type(wantRarity) == "table" then
+        local any = false
+        if #wantRarity > 0 then
+            for i = 1, #wantRarity do
+                local token = tostring(wantRarity[i] or "")
+                if token ~= "" then
+                    any = true
+                    if entryMatchesSingleRarity(entry, token) then
+                        return true
+                    end
+                end
+            end
+            return not any
+        end
+        for k, v in pairs(wantRarity) do
+            if v == true and type(k) == "string" and k ~= "" then
+                any = true
+                if entryMatchesSingleRarity(entry, k) then
+                    return true
+                end
+            end
+        end
+        return not any
+    end
+    return true
+end
+
+local function entryMatchesOrigin(entry, wantOrigin)
+    if wantOrigin == nil then return true end
+    local entryOrigin = string.lower(tostring(entry.origin or entry.sourceModId or "Vanilla"))
+    if type(wantOrigin) == "string" then
+        if wantOrigin == "" then return true end
+        return entryOrigin == string.lower(wantOrigin)
+    end
+    if type(wantOrigin) == "table" then
+        local any = false
+        if #wantOrigin > 0 then
+            for i = 1, #wantOrigin do
+                local token = tostring(wantOrigin[i] or "")
+                if token ~= "" then
+                    any = true
+                    if entryOrigin == string.lower(token) then
+                        return true
+                    end
+                end
+            end
+            return not any
+        end
+        for k, v in pairs(wantOrigin) do
+            if v == true and type(k) == "string" and k ~= "" then
+                any = true
+                if entryOrigin == string.lower(k) then
+                    return true
+                end
+            end
+        end
+        return not any
+    end
+    return true
+end
+
+local function entryTierNumber(entry)
+    for t = 5, 1, -1 do
+        if entryHasTag(entry, TIER_TAGS[t]) then
+            return t
+        end
+    end
+    return 1
 end
 
 local function entryHasAnyExcludedTag(entry, excludeTags)
     if type(excludeTags) ~= "table" then return false end
-    for i = 1, #excludeTags do
-        if entryHasTag(entry, tostring(excludeTags[i])) then
+    if #excludeTags > 0 then
+        for i = 1, #excludeTags do
+            if entryHasTag(entry, tostring(excludeTags[i])) then
+                return true
+            end
+        end
+        return false
+    end
+    for k, v in pairs(excludeTags) do
+        if v == true and type(k) == "string" and entryHasTag(entry, k) then
             return true
         end
     end
@@ -447,20 +581,15 @@ function Query.sample(options)
     end
     local tag = options.tag and tostring(options.tag) or nil
     if tag == "" then tag = nil end
-    local rarity = options.rarity and tostring(options.rarity) or nil
-    if rarity == "" then rarity = nil end
-    local origin = options.origin and tostring(options.origin) or nil
-    if origin == "" then origin = nil end
-    local craft = options.craft and tostring(options.craft) or nil
-    if craft == "" then craft = nil end
-    local trade = options.trade and tostring(options.trade) or nil
-    if trade == "" then trade = nil end
-    local tier = options.tier and tostring(options.tier) or nil
-    if tier == "" then tier = nil end
-    local role = options.role and tostring(options.role) or nil
-    if role == "" then role = nil end
-    local theme = options.theme and tostring(options.theme) or nil
-    if theme == "" then theme = nil end
+    local rarity = normalizeFilterValue(options.rarity)
+    local origin = normalizeFilterValue(options.origin)
+    local craft = normalizeFilterValue(options.craft)
+    local trade = normalizeFilterValue(options.trade)
+    local tier = normalizeFilterValue(options.tier)
+    local minTier = tonumber(options.minTier)
+    local maxTier = tonumber(options.maxTier)
+    local role = normalizeFilterValue(options.role)
+    local theme = normalizeFilterValue(options.theme)
     local excludeTags = type(options.excludeTags) == "table" and options.excludeTags or nil
 
     local obtainableOnly = options.obtainableOnly == nil and true or (options.obtainableOnly == true)
@@ -532,7 +661,8 @@ function Query.sample(options)
     local hasPostFilter = needCategoryCheck or needSubcategoryCheck or needTagCheck
         or needObtainableCheck or needModdedCheck or vanillaOnly
         or rarity ~= nil or origin ~= nil or craft ~= nil or trade ~= nil
-        or tier ~= nil or role ~= nil or theme ~= nil or excludeTags ~= nil
+        or tier ~= nil or minTier ~= nil or maxTier ~= nil
+        or role ~= nil or theme ~= nil or excludeTags ~= nil
         or minPrice ~= nil or maxPrice ~= nil
 
     local catalog = Registry.state.catalog
@@ -566,9 +696,8 @@ function Query.sample(options)
                 if ok and rarity ~= nil and not entryMatchesRarity(entry, rarity) then
                     ok = false
                 end
-                if ok and origin ~= nil then
-                    local entryOrigin = tostring(entry.origin or entry.sourceModId or "Vanilla")
-                    if string.lower(entryOrigin) ~= string.lower(origin) then ok = false end
+                if ok and origin ~= nil and not entryMatchesOrigin(entry, origin) then
+                    ok = false
                 end
                 if ok and craft ~= nil and not entryMatchesAxis(entry, "Craft.", craft) then
                     ok = false
@@ -578,6 +707,14 @@ function Query.sample(options)
                 end
                 if ok and tier ~= nil and not entryMatchesAxis(entry, "Tier.", tier) then
                     ok = false
+                end
+                if ok and (minTier ~= nil or maxTier ~= nil) then
+                    local entryTier = entryTierNumber(entry)
+                    if minTier ~= nil and entryTier < minTier then
+                        ok = false
+                    elseif maxTier ~= nil and entryTier > maxTier then
+                        ok = false
+                    end
                 end
                 if ok and role ~= nil and not entryMatchesAxis(entry, "Role.", role) then
                     ok = false

@@ -23,6 +23,9 @@ local categories = {
     "Resource", "Misc",
 }
 
+local CRAFT_AXIS = { "Craft.Improvised", "Craft.Handcrafted", "Craft.Manufactured", "Craft.Forged", "Craft.Military" }
+local TRADE_AXIS = { "Trade.Staple", "Trade.Specialty", "Trade.Luxury" }
+
 local items = {}
 for index = 1, 4412 do
     local prefixChar = string.char(65 + ((math.floor((index - 1) / 13) + index - 1) % 26))
@@ -30,7 +33,12 @@ for index = 1, 4412 do
     local cat = categories[((index - 1) % #categories) + 1]
     local sub = (cat == "Liquid" and "Fuel") or (cat == "Beverage" and "Water") or "General"
     local isModded = (index % 5 == 0)
-    local rarityTag = (index % 25 == 0) and "Rarity.Rare" or "Rarity.Common"
+    local rarityTag = (index % 25 == 0) and "Rarity.Rare"
+        or ((index % 7 == 0) and "Rarity.Uncommon" or "Rarity.Common")
+    local tierTag = "Tier." .. tostring(((index - 1) % 5) + 1)
+    local craftTag = CRAFT_AXIS[((index - 1) % #CRAFT_AXIS) + 1]
+    local tradeTag = (index % 97 == 0) and "Trade.Unsellable"
+        or TRADE_AXIS[((index - 1) % #TRADE_AXIS) + 1]
     items[fullType] = {
         fullType = fullType,
         moduleName = prefixChar .. "Mod",
@@ -41,8 +49,11 @@ for index = 1, 4412 do
         primary = cat,
         price = 10 + (index % 200),
         stock = { min = 1, max = 5 + (index % 4) },
-        tags = { cat, rarityTag },
-        expandedTags = { cat, rarityTag, (index % 10 == 0) and "Theme.Winter" or "Theme.General" },
+        tags = { cat, rarityTag, tierTag, craftTag, tradeTag },
+        expandedTags = {
+            cat, rarityTag, tierTag, craftTag, tradeTag,
+            (index % 10 == 0) and "Theme.Winter" or "Theme.General",
+        },
         policyBlocked = (index == 100),
         availability = {
             status = (index % 73 == 0) and "unobtainable" or "obtainable",
@@ -139,6 +150,54 @@ T.truthy(#rareWinter > 0, "tag+rarity+price filter finds items")
 for _, r in ipairs(rareWinter) do
     T.truthy(r.price >= 20 and r.price <= 150, "price bounds enforced")
     T.truthy(type(r.expandedTags) == "table", "includeTags returns expandedTags")
+end
+
+-- 5b. Orthogonal multi-value axis lists + minTier/maxTier + excludeTags
+local lowTier = api.SampleItems({
+    category = "Weapon",
+    craft = { "Improvised", "Handcrafted", "Manufactured" },
+    trade = { "Staple", "Specialty" },
+    rarity = { "Common", "Uncommon" },
+    maxTier = 2,
+    excludeTags = { "Trade.Unsellable", "Hazard.Broken" },
+    includeTags = true,
+    seed = 77,
+    limit = 16,
+})
+T.truthy(#lowTier > 0, "multi-axis maxTier=2 finds items")
+local function hasTag(list, want)
+    for i = 1, #(list or {}) do
+        if list[i] == want then return true end
+    end
+    return false
+end
+for _, r in ipairs(lowTier) do
+    T.truthy(hasTag(r.tags, "Tier.1") or hasTag(r.tags, "Tier.2"), "maxTier=2 enforces Tier 1..2")
+    T.truthy(
+        hasTag(r.tags, "Craft.Improvised")
+            or hasTag(r.tags, "Craft.Handcrafted")
+            or hasTag(r.tags, "Craft.Manufactured"),
+        "craft array filter enforced"
+    )
+    T.truthy(hasTag(r.tags, "Trade.Staple") or hasTag(r.tags, "Trade.Specialty"), "trade array filter enforced")
+    T.truthy(hasTag(r.tags, "Rarity.Common") or hasTag(r.tags, "Rarity.Uncommon"), "rarity array filter enforced")
+    T.truthy(not hasTag(r.tags, "Trade.Unsellable"), "excludeTags enforced")
+end
+
+local highTier = api.SampleItems({
+    minTier = 4,
+    maxTier = 5,
+    craft = { Military = true, Forged = true },
+    excludeTags = { ["Trade.Unsellable"] = true },
+    includeTags = true,
+    seed = 88,
+    limit = 12,
+})
+T.truthy(#highTier > 0, "set-based craft + minTier=4..5 finds items")
+for _, r in ipairs(highTier) do
+    T.truthy(hasTag(r.tags, "Tier.4") or hasTag(r.tags, "Tier.5"), "minTier=4 enforces Tier 4..5")
+    T.truthy(hasTag(r.tags, "Craft.Military") or hasTag(r.tags, "Craft.Forged"), "craft set filter enforced")
+    T.truthy(not hasTag(r.tags, "Trade.Unsellable"), "set-based excludeTags enforced")
 end
 
 -- 6. Revision invalidation & stale catalog guard
