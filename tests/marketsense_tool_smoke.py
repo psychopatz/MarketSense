@@ -118,6 +118,13 @@ def main() -> int:
     )
     assert not (liquid_pricing_root / "MS_FluidPricing.lua").exists()
     assert not (liquid_pricing_root / "MS_LiquidPricing_Data.lua").exists()
+    assert not (liquid_pricing_root / "MS_PricingConfig_Data.lua").exists()
+    assert not (liquid_pricing_root / "MS_PricingConfig_Categories.lua").exists()
+    versioned_pricing_root = (
+        ROOT / "Contents" / "mods" / "MarketSense" / "42.23" / "media"
+        / "lua" / "shared" / "MarketSense" / "Pricing"
+    )
+    assert not (versioned_pricing_root / "MS_RecipeConservation.lua").exists()
     sandbox_options = (
         ROOT / "Contents" / "mods" / "MarketSense" / "42.23" / "media"
         / "sandbox-options.txt"

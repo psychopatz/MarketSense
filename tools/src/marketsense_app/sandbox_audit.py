@@ -4,20 +4,18 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from .config import DEFAULT_GAME_VERSION, MOD_ROOT
 from .sandbox_catalog import (
     SANDBOX_CATALOG_PATH,
     SandboxOption,
-    _catalog_number,
     _mod_version_root,
-    _option_key,
     _recommendation_records,
     load_sandbox_catalog,
     load_sandbox_option_specs,
 )
-from .lua_rules import load_rules
+
 
 def _same_number(left: Any, right: Any) -> bool:
     try:
@@ -30,8 +28,6 @@ def _load_lua_document(path: Path) -> tuple[dict[str, Any], str | None]:
     """Read a small returned Lua table for audit-only purposes."""
 
     try:
-        # Keep Lua parsing identical to the rule editor and avoid a second,
-        # subtly different parser for generated MarketSense data files.
         from .lua_rules import load_rules
 
         value = load_rules(path)
@@ -40,31 +36,17 @@ def _load_lua_document(path: Path) -> tuple[dict[str, Any], str | None]:
     return (value if isinstance(value, dict) else {}), None
 
 
-def _pricing_data_paths(mod_root: Path) -> tuple[Path, Path]:
-    pricing_root = (
-        mod_root / "common" / "media" / "lua" / "shared" / "MarketSense" / "Pricing"
-    )
+def _generated_overrides_path(mod_root: Path) -> Path:
     return (
-        pricing_root / "MS_PricingConfig_Data.lua",
-        pricing_root / "MS_SandboxOverrides_Data.lua",
+        mod_root
+        / "common"
+        / "media"
+        / "lua"
+        / "shared"
+        / "MarketSense"
+        / "Pricing"
+        / "MS_SandboxOverrides_Data.lua"
     )
-
-
-def _typed_tag_values(document: Mapping[str, Any]) -> dict[str, float]:
-    values: dict[str, float] = {}
-    modifiers = document.get("market_modifiers")
-    if not isinstance(modifiers, dict):
-        return values
-    additions = modifiers.get("tag_modifiers", modifiers.get("tagModifiers"))
-    if not isinstance(additions, dict):
-        return values
-    for path, rule in additions.items():
-        if not isinstance(rule, dict):
-            continue
-        number = _catalog_number(rule.get("add"))
-        if isinstance(path, str) and number is not None:
-            values[_option_key(path, "Price", "Value")] = number
-    return values
 
 
 def sandbox_definition_audit(
@@ -73,7 +55,7 @@ def sandbox_definition_audit(
     mod_root: Path = MOD_ROOT,
     catalog_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Compare live declarations, generated pricing data, and JSON defaults.
+    """Compare live declarations, generated override data, and JSON defaults.
 
     The audit intentionally separates ``warnings`` from
     ``recommendation_gaps``.  A large taxonomy is useful for the GUI, but only
@@ -87,12 +69,10 @@ def sandbox_definition_audit(
     declared_by_key = {spec.key: spec for spec in declared}
     catalog = load_sandbox_catalog(catalog_path)
     records = _recommendation_records(catalog)
-    config_path, generated_path = _pricing_data_paths(mod_root)
-    pricing, pricing_error = _load_lua_document(config_path)
-    generated, generated_error = _load_lua_document(generated_path)
-    pricing_sandbox = pricing.get("sandbox")
-    pricing_sandbox = pricing_sandbox if isinstance(pricing_sandbox, dict) else {}
-    tag_values = _typed_tag_values(pricing)
+    generated_path = _generated_overrides_path(mod_root)
+    generated, generated_error = (
+        _load_lua_document(generated_path) if generated_path.is_file() else ({}, None)
+    )
 
     warnings: list[dict[str, Any]] = []
 
@@ -111,13 +91,6 @@ def sandbox_definition_audit(
             str(catalog["error"]),
             source=str(catalog_path or SANDBOX_CATALOG_PATH),
         )
-    if pricing_error:
-        warn(
-            "pricing-source-error",
-            "MS_PricingConfig_Data.lua",
-            pricing_error,
-            source=str(config_path),
-        )
     if generated_error and generated_path.is_file():
         warn(
             "generated-source-error",
@@ -125,38 +98,6 @@ def sandbox_definition_audit(
             generated_error,
             source=str(generated_path),
         )
-
-    # The generated pricing table is the current category-definition source
-    # for the live sandbox declarations. A conflict here catches stale
-    # category additions that disagree with their declared sandbox value.
-    for key, tag_value in sorted(tag_values.items()):
-        sandbox_value = pricing_sandbox.get(key)
-        if sandbox_value is not None and not _same_number(sandbox_value, tag_value):
-            warn(
-                "pricing-definition-mismatch",
-                key,
-                f"pricing tag value {tag_value:g} differs from sandbox value {float(sandbox_value):g}",
-                categoryPath=key.removeprefix("Price").removesuffix("Value"),
-                expected=tag_value,
-                actual=sandbox_value,
-                source="MS_PricingConfig_Data.lua",
-            )
-
-    for key, value in sorted(pricing_sandbox.items()):
-        spec = declared_by_key.get(key)
-        if spec is None or not isinstance(value, (int, float)):
-            continue
-        if spec.declared_default is not None and not _same_number(
-            spec.declared_default, value
-        ):
-            warn(
-                "sandbox-declaration-mismatch",
-                key,
-                f"sandbox-options.txt default {spec.declared_default} differs from pricing data {value}",
-                expected=value,
-                actual=spec.declared_default,
-                source="sandbox-options.txt vs MS_PricingConfig_Data.lua",
-            )
 
     recommendation_gaps: list[dict[str, Any]] = []
     recommendation_drift: list[dict[str, Any]] = []
@@ -227,7 +168,6 @@ def sandbox_definition_audit(
             "sandboxOptions": str(
                 _mod_version_root(mod_root, game_version) / "media" / "sandbox-options.txt"
             ),
-            "pricingConfig": str(config_path),
             "generatedOverrides": str(generated_path),
             "pythonCatalog": str(catalog_path or SANDBOX_CATALOG_PATH),
         },

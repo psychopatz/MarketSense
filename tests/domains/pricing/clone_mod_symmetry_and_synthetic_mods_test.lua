@@ -8,7 +8,7 @@ T.addPackagePaths()
 local AutoTag = assert(T.load("MarketSense/MS_AutoTag.lua"))
 local Pricing = assert(T.load("MarketSense/MS_Pricing.lua"))
 assert(T.load("MarketSense/MS_PublicAPI.lua"))
-local Conservation = assert(T.load("MarketSense/Pricing/MS_RecipeConservation.lua"))
+local TransformPricing = assert(T.load("MarketSense/Pricing/MS_TransformPricing.lua"))
 local ModOrigin = assert(T.load("MarketSense/MS_ModOriginResolver.lua"))
 local debugQueryPath = string.gsub(
     T.path("MarketSense/MS_AutoTag.lua"),
@@ -428,29 +428,44 @@ local luaSpawnedRifle = evaluate({
 T.truthy(hasTag(luaSpawnedRifle.tags, "Rarity.Rare") or hasTag(luaSpawnedRifle.tags, "Rarity.UltraRare"),
     "Synthetic mod (d): Lua-spawned military rifle still gets Rare/UltraRare via capability fallback")
 
--- (e) Craft-loop / disassembly / bundle exploit mod -> caught & bounded by conservation
-local impPrice, impInfo = Conservation.applySingle(450, {
-    fullType = "ExploitMod.ImprovisedMoneyPrinter",
-    tags = { "Craft.Improvised" },
-}, { minInputCost = 10, reqSkill = 0 })
-T.truthy(impPrice <= 25 and impInfo and impInfo.improvisedCapped == true,
-    "Synthetic mod (e): conservation caps improvised craft money-printer")
-
-local salvPrice, salvInfo = Conservation.applySingle(10, {
-    fullType = "ExploitMod.UnderpricedSalvageBox",
-    tags = { "Craft.Manufactured" },
-}, { disassemblySalvage = 100 })
-T.truthy(salvPrice >= 90 and salvInfo and salvInfo.salvageFloored == true,
-    "Synthetic mod (e): conservation raises disassembly salvage floor")
-
-local bundlePrice, bundleInfo = Conservation.applySingle(3196, {
-    fullType = "ExploitMod.NailsBoxClone",
-    tags = { "Craft.Manufactured" },
-}, { unitPrice = 2, bundleYield = 100 })
-T.equal(bundlePrice, 176,
-    "Synthetic mod (e): conservation enforces exact 0.88x bundle dollar conservation")
-T.truthy(bundleInfo and bundleInfo.bundleConserved == true,
-    "Synthetic mod (e): bundleConserved flag is recorded")
+-- (e) Multi-output bundle conservation via live MS_TransformPricing
+local origPropReader = MarketSense.PropertyReader
+local origCalcDetails = Pricing.calculateDetails
+local origModifiers = MarketSense.MarketModifiers
+MarketSense.PropertyReader = {
+    buildContext = function(fullType)
+        return { fullType = fullType, item = { id = fullType } }
+    end,
+}
+MarketSense.MarketModifiers = {
+    apply = function(_, _, rawVal) return rawVal, {} end,
+}
+Pricing.calculateDetails = function(childCtx)
+    return {
+        fullType = childCtx.fullType,
+        rawScore = 2,
+        intrinsicDollarPrice = 2,
+        price = 2,
+        category = "Material",
+        primary = "Hardware",
+    }
+end
+local bundleDetails = {
+    yieldResolution = {
+        status = "resolved",
+        outputs = {
+            { fullType = "ExploitMod.SingleNail", quantity = 100, chance = 1.0, resolution = "exact" },
+        },
+    },
+}
+local bundleScore, bundleMeta = TransformPricing.evaluate({ fullType = "ExploitMod.NailsBoxClone" }, bundleDetails, {})
+MarketSense.PropertyReader = origPropReader
+Pricing.calculateDetails = origCalcDetails
+MarketSense.MarketModifiers = origModifiers
+T.truthy(bundleScore ~= nil and bundleMeta and bundleMeta.mode == "multi_output_bundle",
+    "Synthetic mod (e): TransformPricing values multi-output bundle deterministically")
+T.equal(bundleDetails._conservedBundlePrice, 144,
+    "Synthetic mod (e): TransformPricing enforces exact 0.72x large-bundle dollar conservation (100 * $2 * 0.72 = $144)")
 
 -- ============================================================================
 -- 3. MOD ORIGIN RESOLVER & origin:<modname> FILTERING TEST
